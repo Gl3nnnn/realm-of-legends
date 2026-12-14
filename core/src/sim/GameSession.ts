@@ -7,6 +7,7 @@ import {
   DODGE_SPEED,
   INTERACT_RANGE,
   INVENTORY_SIZE,
+  LOOT_WARN_SECONDS,
   PICKUP_RANGE,
   PERFECT_DODGE_WINDOW,
   PLAYER_RADIUS,
@@ -39,7 +40,7 @@ import { ALL_GEM_ITEM_IDS, gemFuseTarget, getGem, isGem } from "../data/gems";
 import { getVillageBuilding, villageEffects, villageLevel, villageRows, VILLAGE_MAX_TIER } from "../data/village";
 import { getPetGear, getPetSkill, petLoadoutBonus, petSkillsAvailable, type PetGearSlot } from "../data/companions";
 import { forgedRunewords, runewordRows } from "../data/runewords";
-import { petStageFor, nextPetStage } from "../data/pets";
+import { petStageFor, nextPetStage, petTrait } from "../data/pets";
 import { achievementReward, getAchievement } from "../data/achievements";
 import { TORMENT_TIERS, tormentTier, unlockedTorment } from "../data/torment";
 import { AWAKENING_MAX, awakeningRank, awakeningXpToNext } from "../data/awakening";
@@ -78,7 +79,7 @@ import * as bountyBoard from "./bounties";
 import type { BountyDef } from "./bounties";
 import { blessingDay as blessingDayOf, getBlessing } from "../data/blessings";
 import { bossLore } from "../data/boss-lore";
-import { isWeaknessHit, monsterWeakness, weaknessMultiplier } from "../data/weakness";
+import { isWeaknessHit, monsterResistance, monsterWeakness, weaknessMultiplier, elementMultiplier } from "../data/weakness";
 import { arenaWave, gauntletBoss, gauntletReward, GAUNTLET_BOSSES } from "../data/arena";
 import {
   DESCENT_SEED_MAX,
@@ -179,6 +180,9 @@ export class GameSession {
   invulnerable = 0;
   perfectDodgeTimer = 0;
   potionCooldown = 0;
+  /** Drink a healing potion by itself when health falls under this fraction (0 = off).
+   *  Set from the client's preference so the rule lives with the rest of the fight maths. */
+  autoPotionBelow = 0;
   dead = false;
   respawnTimer = 0;
   facing: Direction = "down";
@@ -213,6 +217,18 @@ export class GameSession {
   /** The biggest hit the hero has taken recently, shown on the death screen. */
   lastHitSource = "";
   lastHitAmount = 0;
+  /** The heaviest single blow taken since the last recovery, for the death card. */
+  private biggestHitSource = "";
+  private biggestHitAmount = 0;
+  /** Everything that has hurt the hero since the last recovery, newest last. */
+  private hitLedger: { source: string; damage: number; type: DamageType }[] = [];
+  /**
+   * The lifetime counters as they stood when this sitting began, so the Journal
+   * can show what the last few hours actually added instead of only totals.
+   */
+  private sittingStart: Record<string, number> = {};
+  /** When this sitting began, in milliseconds, for the pace lines. */
+  private sittingStartedAt = Date.now();
   /** Seconds since the hero's feet last moved, used to count the distance walked. */
   private walkedSinceSample = 0;
   private lastStepX = 0;
@@ -290,6 +306,10 @@ export class GameSession {
   constructor(save: CharacterSave) {
     this.save = save;
     this.classDef = getClass(save.classId);
+    // A sitting is measured from here, so the Journal can report what this stretch
+    // of play added rather than repeating the lifetime totals.
+    this.sittingStart = { ...save.stats };
+    this.sittingStartedAt = Date.now();
     this.rng = new Rng(save.rngState);
     this.zone = getZone(save.zone);
     this.loadZone();
@@ -329,6 +349,36 @@ export class GameSession {
       out.push({ label: "Temporary buffs", value: named, tone: "legendary" });
     }
     return out;
+  }
+
+  /**
+   * What this sitting has added to the hero's record, next to how long it has run.
+   * Lifetime totals only ever climb, so without this a player who just cleared two
+   * zones sees the same numbers they saw yesterday. Sorted by what moved most.
+   */
+  get sittingStats(): { label: string; value: string; note?: string }[] {
+    const now = this.save.stats as unknown as Record<string, number>;
+    const start = this.sittingStart;
+    const gained = (key: string): number => Math.max(0, Math.round((now[key] ?? 0) - (start[key] ?? 0)));
+    const rows: { label: string; value: string; note?: string; weight: number }[] = [];
+    const add = (label: string, key: string, suffix = "", weight = 1): void => {
+      const amount = gained(key);
+      if (amount > 0) rows.push({ label, value: `${amount.toLocaleString()}${suffix}`, weight: amount * weight });
+    };
+    add("Monsters defeated", "monstersSlain", "", 1);
+    add("Bosses defeated", "bossesSlain", "", 600);
+    add("Quests finished", "questsCompleted", "", 200);
+    add("Chests opened", "chestsOpened", "", 60);
+    add("Gold earned", "goldEarned", "g", 0.4);
+    add("Items found", "itemsFound", "", 20);
+    add("Potions drunk", "potionsUsed", "", 15);
+    add("Distance walked", "distanceWalked", " m", 1);
+    add("Perfect dodges", "perfectDodges", "", 25);
+    add("Times fallen", "deaths", "", 300);
+    const minutes = Math.max(0, (Date.now() - this.sittingStartedAt) / 60000);
+    rows.sort((a, b) => b.weight - a.weight);
+    const timeNote = minutes >= 1 ? `in ${minutes < 60 ? `${Math.round(minutes)} min` : `${(minutes / 60).toFixed(1)} h`}` : "just started";
+    return rows.slice(0, 6).map((row, index) => (index === 0 ? { ...row, note: timeNote } : { label: row.label, value: row.value }));
   }
 
   /**
@@ -415,6 +465,11 @@ export class GameSession {
   get petXpToNext(): number {
     if (this.petLevel >= 20) return 0;
     return 140 - (this.save.petXp % 140);
+  }
+
+  /** The species trait the companion was born with: element, bite, tempo and what it leaves behind. */
+  get petTrait() {
+    return petTrait(this.save.companion?.species);
   }
 
   /** How much the companion's own hits grow with its level, its stage and what it wears. */
@@ -565,17 +620,17 @@ export class GameSession {
    * always available, but never during a boss fight so it cannot be used to skip one.
    */
   recallHome(): boolean {
-    if (this.dead) return false;
-    if (this.elapsed < this.recallBlockedUntil) {
+    const blocked = this.recallBlock;
+    if (blocked === "dead") return false;
+    if (blocked === "cooldown") {
       this.emit({ type: "log", text: "You cannot gather yourself yet. Steady your breath.", tone: "info" });
       return false;
     }
-    const inBossFight = this.monsters.some((monster) => monster.state !== "dead" && getMonster(monster.defId).boss && length(this.save.x - monster.x, this.save.y - monster.y) < 320);
-    if (inBossFight) {
+    if (blocked === "boss") {
       this.emit({ type: "log", text: "Something will not let you leave. Deal with it first.", tone: "bad" });
       return false;
     }
-    if (this.save.zone === "village") {
+    if (blocked === "home") {
       this.emit({ type: "log", text: "You are already home.", tone: "info" });
       return false;
     }
@@ -592,9 +647,27 @@ export class GameSession {
     return true;
   }
 
-  /** Whether the recall is off its short cooldown right now. */
+  /** Whether the recall would work right now. */
   get canRecall(): boolean {
-    return !this.dead && this.elapsed >= this.recallBlockedUntil;
+    return this.recallBlock === "ready";
+  }
+
+  /** Seconds until the recall's short cooldown runs out, for the HUD chip. */
+  get recallCooldownRemaining(): number {
+    return Math.max(0, this.recallBlockedUntil - this.elapsed);
+  }
+
+  /**
+   * Why a recall would be refused, or "ready". The HUD chip and `recallHome` both read this, so
+   * what the button claims and what it does can never drift apart.
+   */
+  get recallBlock(): "ready" | "dead" | "cooldown" | "boss" | "home" {
+    if (this.dead) return "dead";
+    if (this.elapsed < this.recallBlockedUntil) return "cooldown";
+    const nearBoss = this.monsters.some((monster) => monster.state !== "dead" && getMonster(monster.defId).boss && length(this.save.x - monster.x, this.save.y - monster.y) < 320);
+    if (nearBoss) return "boss";
+    if (this.save.zone === "village") return "home";
+    return "ready";
   }
 
   /** Put on one of the earned titles, or fall back to the default one. */
@@ -794,10 +867,11 @@ export class GameSession {
     // its collar, charm and taught skill add a little more on top.
     const pet = petStageFor(this.petLevel).bonus;
     const petLoadout = this.petLoadout;
-    attack += pet.attack + petLoadout.attack;
-    maxHp += pet.maxHp + petLoadout.maxHp;
-    moveSpeed += pet.moveSpeed + petLoadout.moveSpeed;
-    defense += petLoadout.defense;
+    const petGift = this.petTrait.hero;
+    attack += pet.attack + petLoadout.attack + Math.round((pet.attack + petLoadout.attack) * ((petGift.attack ?? 0) / 100));
+    maxHp += pet.maxHp + petLoadout.maxHp + Math.round((pet.maxHp + petLoadout.maxHp) * ((petGift.maxHp ?? 0) / 100));
+    moveSpeed += pet.moveSpeed + petLoadout.moveSpeed + Math.round((pet.moveSpeed + petLoadout.moveSpeed) * ((petGift.moveSpeed ?? 0) / 100));
+    defense += petLoadout.defense + Math.round(petLoadout.defense * ((petGift.defense ?? 0) / 100));
     return {
       maxHp: Math.floor(maxHp),
       maxResource: base.maxResource,
@@ -1123,6 +1197,7 @@ export class GameSession {
     this.dodgeCooldown = Math.max(0, this.dodgeCooldown - clamped);
     this.invulnerable = Math.max(0, this.invulnerable - clamped);
     this.potionCooldown = Math.max(0, this.potionCooldown - clamped);
+    this.maybeAutoPotion();
     // The hit chain fades on its own if the hero stops swinging, so it cannot be banked.
     if (this.comboTimer > 0) {
       this.comboTimer = Math.max(0, this.comboTimer - clamped);
@@ -1325,8 +1400,11 @@ export class GameSession {
   private updateSurprises(dt: number): void {
     if (this.dead) return;
     // Dead thieves are swept out of the floor, so a long session does not fill up with ghosts.
-    if (this.monsters.some((monster) => monster.state === "dead" && monster.uid.startsWith("imp_"))) {
-      this.monsters = this.monsters.filter((monster) => !(monster.state === "dead" && monster.uid.startsWith("imp_")));
+    // An imp sent by a zone event carries an `event_` uid, and an escaped one is marked dead,
+    // so both prefixes are swept or an escaped cart would wait for the next zone trip.
+    const isThief = (monster: MonsterInstance): boolean => monster.uid.startsWith("imp_") || (monster.defId === "loot_imp" && monster.uid.startsWith("event_"));
+    if (this.monsters.some((monster) => monster.state === "dead" && isThief(monster))) {
+      this.monsters = this.monsters.filter((monster) => !(monster.state === "dead" && isThief(monster)));
     }
     this.fleeTimer -= dt;
     if (this.fleeTimer <= 0) {
@@ -1496,6 +1574,27 @@ export class GameSession {
     if (list.length >= 8) return false;
     list.push(affixId);
     return true;
+  }
+
+  /** True when this bag slot is locked against bulk selling. */
+  isLocked(slotIndex: number): boolean {
+    return Boolean(this.save.inventory[slotIndex]?.locked);
+  }
+
+  /** Lock or unlock a bag slot, so junk-selling can never take a favourite. */
+  toggleLock(slotIndex: number): boolean | null {
+    const stack = this.save.inventory[slotIndex];
+    if (!stack) return null;
+    stack.locked = !stack.locked;
+    return Boolean(stack.locked);
+  }
+
+  /** Rename the hero. Returns the name actually kept, or null when the input was unusable. */
+  renameHero(rawName: string): string | null {
+    const name = rawName.replace(/\s+/g, " ").trim().slice(0, 16);
+    if (name.length === 0) return null;
+    this.save.name = name;
+    return name;
   }
 
   /** True when an item on the ground carries at least one wanted affix. */
@@ -3019,6 +3118,24 @@ export class GameSession {
     return { type: weak.type, note: weak.note, bonus: weak.bonus };
   }
 
+  /**
+   * Resistance: the element a creature is made of and barely feels. The bestiary and
+   * the boss card print it next to the weakness, so a fight has two answers written
+   * down instead of one.
+   */
+  resistanceFor(monsterId: string): { type: string; note: string; cut: number } {
+    const resist = monsterResistance(monsterId);
+    return { type: resist.type, note: resist.note, cut: Math.max(0, Math.round((1 - resist.factor) * 100)) };
+  }
+
+  /** Count a resisted hit, and explain it once so the rule is learned, not guessed. */
+  recordResistedHit(_monsterId: string): void {
+    this.save.stats.resistedHits += 1;
+    if (this.save.stats.resistedHits === 1) {
+      this.emit({ type: "log", text: "It shrugged that off. Try another element.", tone: "info" });
+    }
+  }
+
   /** Count a weakness hit, and pay the little feedback that teaches the rule. */
   recordWeaknessHit(_monsterId: string): void {
     this.save.stats.weaknessHits += 1;
@@ -3035,6 +3152,11 @@ export class GameSession {
   /** How much a matching element multiplies damage by, for the damage maths. */
   weaknessFactor(monsterId: string, damageType: string): number {
     return weaknessMultiplier(monsterId, damageType as Parameters<typeof weaknessMultiplier>[1]);
+  }
+
+  /** What one element is worth against one creature: above 1 weak, below 1 resistant. */
+  elementFactor(monsterId: string, damageType: string): number {
+    return elementMultiplier(monsterId, damageType as Parameters<typeof elementMultiplier>[1]);
   }
 
   /** Save the gear the hero is wearing as a named set, ready to put back on later. */
@@ -3089,6 +3211,12 @@ export class GameSession {
 
   private respawn(): void {
     respawn(this);
+    // A fresh life starts a fresh ledger, so the next death card only shows that life's damage.
+    this.hitLedger = [];
+    this.biggestHitSource = "";
+    this.biggestHitAmount = 0;
+    this.lastHitSource = "";
+    this.lastHitAmount = 0;
   }
 
   private respawnMonster(monster: MonsterInstance): void {
@@ -3102,18 +3230,22 @@ export class GameSession {
     this.hatchlingAttackTimer = Math.max(0, this.hatchlingAttackTimer - dt);
     const target = this.nearestMonster(this.save.x, this.save.y, 150, true);
     if (!target || this.hatchlingAttackTimer > 0) return;
-    this.hatchlingAttackTimer = 1.6;
+    // A species bites at its own pace, from the slow heavy breeds to the quick light ones.
+    this.hatchlingAttackTimer = 1.6 * this.petTrait.tempo;
     this.hatchlingHitting = true;
-    // The companion grows with the hero: its level raises its damage.
-    this.hitMonster(target, (4 + this.save.level) * this.petPower, false, "physical", this.petHitStatuses());
+    // The companion grows with the hero: its level raises its damage, and its species sets what the bite is made of.
+    this.hitMonster(target, (4 + this.save.level) * this.petPower * this.petTrait.bite, false, this.petTrait.element, this.petHitStatuses());
     this.hatchlingHitting = false;
   }
 
-  /** The status a taught companion skill leaves on whatever it bites. */
+  /** The status a taught companion skill leaves on whatever it bites, plus whatever its species carries. */
   private petHitStatuses(): StatusInstance[] {
+    const out: StatusInstance[] = [];
+    const born = this.petTrait.status;
+    if (born) out.push({ kind: born.kind, remaining: born.seconds, value: born.value });
     const skill = getPetSkill(this.save.petSkill);
-    if (!skill?.status) return [];
-    return [{ kind: skill.status.kind, remaining: skill.status.seconds, value: skill.status.value }];
+    if (skill?.status) out.push({ kind: skill.status.kind, remaining: skill.status.seconds, value: skill.status.value });
+    return out;
   }
 
   private updatePets(dt: number): void {
@@ -3224,9 +3356,32 @@ export class GameSession {
     this.emit({ type: "log", text: `${name} missed: no enemy was hit.`, tone: "info" });
   }
 
+  /**
+   * Drops the floor never reclaims: enhanced gear, and anything currently wished for.
+   * A timer on a rare find only ever punishes the player for fighting the pack that dropped it.
+   */
+  lootKeepsForever(drop: GroundLoot): boolean {
+    const def = ITEMS[drop.itemId];
+    if (!def) return false;
+    if (def.rarity === "rare" || def.rarity === "epic" || def.rarity === "legendary") return true;
+    return Boolean(drop.instance && this.isWanted(drop.instance));
+  }
+
   private updateLoot(dt: number): void {
     for (const drop of this.loot) {
-      drop.ttl -= dt;
+      // Gear worth chasing does not rot on the floor. A rare drop carrying rolled stats is
+      // not lost to a timer the player never saw, so it waits until the hero walks over it.
+      // Only the timer is skipped - the pickup below always runs, or the drop could never be taken.
+      const permanent = this.lootKeepsForever(drop);
+      if (!permanent) {
+        drop.ttl -= dt;
+        // Ten seconds out from fading a drop says so once, so nothing good disappears unannounced.
+        if (!drop.warned && drop.ttl <= LOOT_WARN_SECONDS && drop.ttl > 0) {
+          drop.warned = true;
+          const name = ITEMS[drop.itemId]?.name ?? "that drop";
+          this.emit({ type: "log", text: `${name} will fade in a few seconds - walk over it.`, tone: "info" });
+        }
+      }
       const reach = PICKUP_RANGE + AUTOLOOT_RADIUS;
       if (dist2(this.save.x, this.save.y, drop.x, drop.y) <= reach * reach) {
         // The junk filter pays junk out as ore on the spot, so the bag stops filling with
@@ -3310,7 +3465,16 @@ export class GameSession {
       const after = this.stats;
       this.save.hp = Math.min(after.maxHp, this.save.hp + (after.maxHp - before.maxHp));
       this.save.resource = Math.min(after.maxResource, this.save.resource + (after.maxResource - before.maxResource));
-      this.emit({ type: "levelup", level: this.save.level });
+      this.emit({
+        type: "levelup",
+        level: this.save.level,
+        gains: {
+          maxHp: after.maxHp - before.maxHp,
+          maxResource: after.maxResource - before.maxResource,
+          attack: after.attack - before.attack,
+          defense: after.defense - before.defense,
+        },
+      });
       this.emit({ type: "log", text: `Level up! You are now level ${this.save.level}.`, tone: "good" });
       writeDiary(this.save, "level", `Reached level ${this.save.level}.`);
       for (const ability of this.classDef.abilities) {
@@ -3633,18 +3797,50 @@ export class GameSession {
     }
   }
 
-  /** Remember the last big hit for the death screen. */
-  rememberHit(source: string, damage: number): void {
+  /** Remember the last hit for the death screen, and keep a ledger of everything that landed. */
+  rememberHit(source: string, damage: number, damageType: DamageType = "physical"): void {
     if (damage <= 0) return;
+    const amount = Math.round(damage);
     this.lastHitSource = source;
-    this.lastHitAmount = Math.round(damage);
+    this.lastHitAmount = amount;
+    if (amount > this.biggestHitAmount) {
+      this.biggestHitSource = source;
+      this.biggestHitAmount = amount;
+    }
+    this.hitLedger.push({ source, damage: amount, type: damageType });
+    if (this.hitLedger.length > 40) this.hitLedger.shift();
+  }
+
+  /**
+   * What has been hurting the hero lately, grouped by attacker, heaviest first. The death
+   * card reads it so a fall shows the whole story instead of only the final blow.
+   */
+  get damageTaken(): { source: string; damage: number; hits: number; type: DamageType }[] {
+    const totals = new Map<string, { source: string; damage: number; hits: number; type: DamageType }>();
+    for (const entry of this.hitLedger) {
+      const found = totals.get(entry.source);
+      if (found) {
+        found.damage += entry.damage;
+        found.hits += 1;
+      } else {
+        totals.set(entry.source, { source: entry.source, damage: entry.damage, hits: 1, type: entry.type });
+      }
+    }
+    return [...totals.values()].sort((a, b) => b.damage - a.damage).slice(0, 5);
+  }
+
+  /** Total damage taken since the last reset, and how many separate blows that was. */
+  get damageTakenTotal(): { total: number; hits: number } {
+    let total = 0;
+    for (const entry of this.hitLedger) total += entry.damage;
+    return { total, hits: this.hitLedger.length };
   }
 
   /**
    * What killed the hero and what to try next, built when the hero falls. It exists so a
    * death reads as a lesson rather than a four-second wait with nothing to look at.
    */
-  get deathRecap(): { source: string; damage: number; tip: string; level: number } {
+  get deathRecap(): { source: string; damage: number; biggestSource: string; tip: string; level: number } {
     const source = this.lastHitSource || "the dark";
     const damage = this.lastHitAmount;
     const stats = this.stats;
@@ -3653,7 +3849,7 @@ export class GameSession {
     if (this.statuses.some((status) => status.kind === "burn")) tip = "You burned down. Step out of the fire before it stacks.";
     else if (this.inventoryEmptyOfPotions) tip = "Your bag had no potions left. The village shop sells them cheap.";
     else if (damage >= stats.maxHp * 0.6) tip = "That was one huge blow. Shrine blessings give you a bigger health pool for fights like this.";
-    return { source, damage, tip, level: this.save.level };
+    return { source, damage, biggestSource: this.biggestHitSource || source, tip, level: this.save.level };
   }
 
   /** True when there is nothing in the bag that can heal the hero. */
@@ -4006,6 +4202,66 @@ export class GameSession {
     return moved;
   }
 
+  /** Store every piece of gear in the backpack in one trip, leaving locked pieces and materials alone. */
+  depositAllGear(): number {
+    let moved = 0;
+    let keptLocked = 0;
+    for (let i = 0; i < this.save.inventory.length; i += 1) {
+      const stack = this.save.inventory[i];
+      if (!stack) continue;
+      if (getItem(stack.itemId).type === "material") continue;
+      if (stack.locked) {
+        keptLocked += 1;
+        continue;
+      }
+      const leftover = this.insertIntoStash(stack.itemId, stack.qty, stack.instance);
+      const placed = stack.qty - leftover;
+      if (placed <= 0) continue;
+      moved += placed;
+      stack.qty -= placed;
+      if (stack.qty <= 0) this.save.inventory[i] = null;
+    }
+    if (moved <= 0) {
+      this.emit({
+        type: "log",
+        text: keptLocked > 0 ? "Every piece of gear left is locked." : "There is no gear to store, or the vault has no room.",
+        tone: "info",
+      });
+      return 0;
+    }
+    this.refreshCollectQuests();
+    const kept = keptLocked > 0 ? `, kept ${keptLocked} locked` : "";
+    this.emit({ type: "log", text: `Stored ${moved} pieces in the vault${kept}.`, tone: "good" });
+    return moved;
+  }
+
+  /** Take every stored piece back into the backpack, stopping when the pack runs out of room. */
+  withdrawAllFromStash(): number {
+    let moved = 0;
+    let packFull = false;
+    for (let i = 0; i < this.stashCapacity; i += 1) {
+      const stack = this.save.stash[i];
+      if (!stack) continue;
+      const leftover = this.insertIntoInventory(stack.itemId, stack.qty, stack.instance);
+      const placed = stack.qty - leftover;
+      if (placed <= 0) {
+        packFull = true;
+        continue;
+      }
+      moved += placed;
+      stack.qty -= placed;
+      if (stack.qty <= 0) this.save.stash[i] = null;
+    }
+    if (moved <= 0) {
+      this.emit({ type: "log", text: "The vault is empty, or your backpack has no room.", tone: "info" });
+      return 0;
+    }
+    this.refreshCollectQuests();
+    const full = packFull ? " - the pack is now full" : "";
+    this.emit({ type: "log", text: `Took ${moved} pieces from the vault${full}.`, tone: "good" });
+    return moved;
+  }
+
   /** Sort the unlocked half of the vault the same way the backpack sorts. */
   sortStash(): boolean {
     const capacity = this.stashCapacity;
@@ -4128,6 +4384,7 @@ export class GameSession {
   sellAllJunk(): number {
     let gold = 0;
     let sold = 0;
+    let skipped = 0;
     const worn = new Set(Object.values(this.save.equipment).filter((stack): stack is ItemStack => Boolean(stack)));
     for (let i = 0; i < this.save.inventory.length; i += 1) {
       const stack = this.save.inventory[i];
@@ -4136,16 +4393,22 @@ export class GameSession {
       if (!def || def.type === "consumable" || def.type === "material") continue;
       if (def.rarity !== "common" && def.rarity !== "uncommon") continue;
       if (worn.has(stack)) continue;
+      if (stack.locked) {
+        skipped += stack.qty;
+        continue;
+      }
       gold += itemSellValue(stack) * stack.qty;
       sold += stack.qty;
       this.save.inventory[i] = null;
     }
     if (sold === 0) {
-      this.emit({ type: "log", text: "No junk gear to sell. Everything left is rare or better.", tone: "info" });
+      const kept = skipped > 0 ? ` ${skipped} locked piece${skipped === 1 ? " stays" : "s stay"} with you.` : "";
+      this.emit({ type: "log", text: `No junk gear to sell. Everything left is rare or better.${kept}`, tone: "info" });
       return 0;
     }
     const gained = this.gainGold(gold);
-    this.emit({ type: "log", text: `Sold ${sold} pieces of junk gear for ${gained} gold.`, tone: "good" });
+    const kept = skipped > 0 ? ` ${skipped} locked piece${skipped === 1 ? " was" : "s were"} kept.` : "";
+    this.emit({ type: "log", text: `Sold ${sold} pieces of junk gear for ${gained} gold.${kept}`, tone: "good" });
     this.refreshCollectQuests();
     return gained;
   }
@@ -4178,6 +4441,27 @@ export class GameSession {
       return false;
     }
     return this.useItem(best.index);
+  }
+
+  /** Sips the best healing potion by itself when the hero drops under the chosen line.
+   *  Stays quiet when there is nothing to do, so a normal fight never fills the log. */
+  private maybeAutoPotion(): void {
+    if (this.autoPotionBelow <= 0 || this.dead || this.potionCooldown > 0) return;
+    if (this.descentActive && this.pact.noPotions) return;
+    if (this.save.hp >= this.stats.maxHp * this.autoPotionBelow) return;
+    let bestIndex = -1;
+    let bestHeal = 0;
+    this.save.inventory.forEach((stack, index) => {
+      if (!stack) return;
+      const def = ITEMS[stack.itemId];
+      if (!def || def.type !== "consumable" || !def.heal) return;
+      if (def.heal > bestHeal) {
+        bestHeal = def.heal;
+        bestIndex = index;
+      }
+    });
+    if (bestIndex < 0) return;
+    this.useItem(bestIndex);
   }
 
   useItem(slotIndex: number): boolean {
@@ -4668,9 +4952,36 @@ export class GameSession {
     return true;
   }
 
+  /**
+   * What the village bought from you recently, so a misclick on a legendary is not final.
+   * Kept in memory only: it is a short undo, not a second bank.
+   */
+  private soldBack: { stack: ItemStack; unit: number; at: number }[] = [];
+
+  /** How long a sale can be undone, in seconds. */
+  readonly buybackWindow = 300;
+
+  /** The sales still undoable, newest first. */
+  get buybackList(): { stack: ItemStack; unit: number; at: number; secondsLeft: number }[] {
+    this.trimBuyback();
+    return this.soldBack
+      .map((entry) => ({ ...entry, secondsLeft: Math.max(0, Math.ceil(this.buybackWindow - (this.elapsed - entry.at))) }))
+      .reverse();
+  }
+
+  /** Forget sales past the window, and never keep more than eight of them. */
+  private trimBuyback(): void {
+    this.soldBack = this.soldBack.filter((entry) => this.elapsed - entry.at < this.buybackWindow);
+    if (this.soldBack.length > 8) this.soldBack.splice(0, this.soldBack.length - 8);
+  }
+
   sell(slotIndex: number, qty = 1): boolean {
     const stack = this.save.inventory[slotIndex];
     if (!stack || !Number.isInteger(qty) || qty < 1) return false;
+    if (stack.locked) {
+      this.emit({ type: "log", text: "That item is locked. Unlock it before selling.", tone: "bad" });
+      return false;
+    }
     if (this.save.gold >= MAX_GOLD) {
       this.emit({ type: "log", text: "Your gold is already at its limit.", tone: "bad" });
       return false;
@@ -4678,12 +4989,77 @@ export class GameSession {
     const amount = Math.max(1, Math.min(qty, stack.qty));
     const def = getItem(stack.itemId);
     const gold = itemSellValue(stack) * amount;
+    // Remember exactly what was sold, with its rolled stats, before anything is removed.
+    const sold: ItemStack = {
+      itemId: stack.itemId,
+      qty: amount,
+      ...(stack.instance ? { instance: { ...stack.instance, affixes: [...stack.instance.affixes], ...(stack.instance.gems ? { gems: [...stack.instance.gems] } : {}) } } : {}),
+    };
     stack.qty -= amount;
     if (stack.qty <= 0) this.save.inventory[slotIndex] = null;
     const gained = this.gainGold(gold);
+    if (gained > 0) {
+      this.trimBuyback();
+      this.soldBack.push({ stack: sold, unit: Math.max(1, Math.round(gained / amount)), at: this.elapsed });
+    }
     this.emit({ type: "log", text: `Sold ${amount}x ${def.name} for ${gained} gold.`, tone: "good" });
     this.refreshCollectQuests();
     return true;
+  }
+
+  /**
+   * Buy a sale back at the price it went for. The window is short and the pack has to
+   * have room, so this undoes a misclick rather than becoming a second inventory.
+   */
+  buyBack(index: number, qty?: number): boolean {
+    this.trimBuyback();
+    const newestFirst = [...this.soldBack].reverse();
+    const entry = newestFirst[index];
+    if (!entry) {
+      this.emit({ type: "log", text: "That sale is no longer undoable.", tone: "bad" });
+      return false;
+    }
+    const realIndex = this.soldBack.length - 1 - index;
+    const amount = Math.max(1, Math.min(qty ?? entry.stack.qty, entry.stack.qty));
+    const cost = entry.unit * amount;
+    const def = getItem(entry.stack.itemId);
+    if (this.save.gold < cost) {
+      this.emit({ type: "log", text: `You need ${cost} gold to buy ${def.name} back.`, tone: "bad" });
+      return false;
+    }
+    if (entry.stack.instance) {
+      if (!this.save.inventory.some((slot) => slot === null)) {
+        this.emit({ type: "log", text: "Free a square before buying that back.", tone: "bad" });
+        return false;
+      }
+      this.addItem(entry.stack.itemId, 1, entry.stack.instance);
+      this.save.gold -= cost;
+      this.soldBack.splice(realIndex, 1);
+    } else {
+      if (!this.canAdd(entry.stack.itemId, amount)) {
+        this.emit({ type: "log", text: "Your pack is full.", tone: "bad" });
+        return false;
+      }
+      this.addItem(entry.stack.itemId, amount);
+      this.save.gold -= cost;
+      entry.stack.qty -= amount;
+      if (entry.stack.qty <= 0) this.soldBack.splice(realIndex, 1);
+    }
+    this.emit({ type: "log", text: `Bought back ${amount}x ${def.name} for ${cost} gold.`, tone: "good" });
+    return true;
+  }
+
+  /** Buy every sale still inside the window back in one go. */
+  buyBackAll(): number {
+    this.trimBuyback();
+    let bought = 0;
+    let guard = 0;
+    while (this.soldBack.length > 0 && guard < 40) {
+      guard += 1;
+      if (!this.buyBack(this.soldBack.length - 1)) break;
+      bought += 1;
+    }
+    return bought;
   }
 
   buy(shopId: string, itemId: string, qty = 1): boolean {
@@ -4863,6 +5239,10 @@ export class GameSession {
 
   turnInQuest(questId: string): boolean {
     return quests.turnInQuest(this, questId);
+  }
+
+  turnInReadyQuests(npcId: string): number {
+    return quests.turnInReadyQuests(this, npcId);
   }
 
   /** Hatch the saved egg companion once. Returns false if there is no unhatched egg. */

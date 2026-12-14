@@ -142,6 +142,24 @@ export function acceptQuest(session: GameSession, questId: string): boolean {
   return true;
 }
 
+/**
+ * Turn in every finished quest at one NPC at once. Quests that make the player
+ * pick a reward are skipped, because a bulk claim cannot choose for them.
+ * Returns how many were actually turned in.
+ */
+export function turnInReadyQuests(session: GameSession, npcId: string): number {
+  const ready = getNpcQuestStates(session, npcId).filter((entry) => {
+    if (!entry.canTurnIn) return false;
+    const quest = QUESTS[entry.questId];
+    return !quest?.choose;
+  });
+  let turnedIn = 0;
+  for (const entry of ready) {
+    if (turnInQuest(session, entry.questId)) turnedIn += 1;
+  }
+  return turnedIn;
+}
+
 export function turnInQuest(session: GameSession, questId: string): boolean {
   const quest = QUESTS[questId];
   if (!quest) return false;

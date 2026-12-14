@@ -1,5 +1,6 @@
 import {
   DESCENT_SEED_MAX,
+  DODGE_COOLDOWN,
   MAX_CHARACTERS,
   MONSTERS,
   parseDescentSeed,
@@ -18,18 +19,23 @@ import {
   STATUS_DISPLAY,
   portraitFrame,
   xpToNext,
+  weatherEffectChips,
+  weatherSecondsLeft,
   type CharacterSave,
   type ClassId,
   type GameSession,
   type MemorialEntry,
   type SimEvent,
+  type WeatherState,
+  type ZoneId,
 } from "@realm/core";
 import type { MusicTheme, Sfx } from "../audio/sfx";
-import { downloadJson, readJsonFile, type SaveRepository } from "../persistence/db";
+import { downloadJson, readJsonFile, type BrokenSave, type SaveRepository } from "../persistence/db";
 import { addMemorialEntry, readMemorial } from "../persistence/memorial";
 import { STORAGE_ADVICE, classifyStorageError, storageSummary } from "../persistence/storageMessages";
 import { downloadShareCard } from "./shareCard";
 import { composePhoto, deliverPhoto } from "./photo";
+import { addShot, clearShots, deliverShot, loadShots, makeThumb, removeShot, shotWhen } from "./photoGallery";
 import { classColor, classPortrait, charIconHtml, esc, formatNumber, questObjectiveText, bountyLabel } from "./helpers";
 import { LATEST_UPDATE, hasUnreadUpdates, markUpdatesSeen, unreadUpdateCount, updateBoardHtml } from "./changelog";
 import { t } from "./text";
@@ -44,13 +50,19 @@ import {
   npcPanelHtml,
   quickbarHtml,
   questsPanelHtml,
+  findSectionHtml,
+  codexSectionHtml,
   bestiarySectionHtml,
+  diarySectionHtml,
   settingsPanelHtml,
   controlsPanelHtml,
   shopPanelHtml,
   stashPanelHtml,
   gamblePanelHtml,
   talentsPanelHtml,
+  pausePanelHtml,
+  photosPanelHtml,
+  mapPanelHtml,
   villageSection,
   companionSection,
   runewordSection,
@@ -70,6 +82,7 @@ import {
   keyNameFromEvent,
   loadPreferences,
   updatePreferences,
+  resetPreferences,
   type GamePreferences,
   type KeybindAction,
   type PadAction,
@@ -88,7 +101,10 @@ type PanelState =
   | { kind: "companion" }
   | { kind: "runewords" }
   | { kind: "memorial" }
-  | { kind: "gamble"; id: string };
+  | { kind: "gamble"; id: string }
+  | { kind: "map" }
+  | { kind: "photos" }
+  | { kind: "pause" };
 
 interface UIOptions {
   repo: SaveRepository;
@@ -101,6 +117,14 @@ interface UIOptions {
 
 const IMPORTS_MAX_BYTES = 2 * 1024 * 1024;
 const AUTOSAVE_MS = 30_000;
+
+/** How a temporary buff reads on the HUD: what it touches, and the word a player knows it by. */
+const BUFF_STATS: Record<string, { label: string; icon: string }> = {
+  attack: { label: "attack", icon: "\u2694" },
+  defense: { label: "defence", icon: "\u26E8" },
+  moveSpeed: { label: "speed", icon: "\u27A4" },
+  maxHp: { label: "health", icon: "\u2764" },
+};
 
 // One person standing in a conversation: their picture, their name, and the colour of their name plate.
 interface StorySceneActor {
@@ -138,6 +162,8 @@ export class UIManager {
   private session: GameSession | null = null;
   private panel: PanelState | null = null;
   private saves: CharacterSave[] = [];
+  /** Heroes whose save could not be read. Kept visible so they are never lost in silence. */
+  private brokenSaves: BrokenSave[] = [];
   private selectedClass: ClassId = "warrior";
   private hardcoreChoice = false;
   /** The hardcore hero who just died, if it happened this session. */
@@ -147,6 +173,22 @@ export class UIManager {
   private classRoleFilter = "all";
   private classSearch = "";
   private bestiarySearch = "";
+  private codexSearch = "";
+  private findSearch = "";
+  /** Which diary kind the hero's page is narrowed to. "all" shows everything. */
+  private diaryFilter = "all";
+  /** True once the pause screen has asked before leaving the run. */
+  private confirmExit = false;
+
+  /** How many of a line the shop buys at once, so a stack is not a click-fest. */
+  private shopQty = 1;
+  /** How many of a square the pack sells at once, the mirror of the buy amount. */
+  private sellQty = 1;
+  private stashFilter: InventoryFilter = "all";
+  /** A name search over the vault shelf, matching the backpack's own field. */
+  private stashSearch = "";
+  /** A name search over the backpack grid, so sixty pieces are a few letters away. */
+  private inventorySearch = "";
   /** Set once the chain reaches the ultimate threshold, so the cue plays only once. */
   private comboChimed = false;
   private selectedSlot: number | null = null;
@@ -169,8 +211,11 @@ export class UIManager {
   private buffSignature = "";
   private statusSignature = "";
   private weatherSignature = "";
+  private weatherKind: string | null = null;
   private bountySignature = "";
   private talentSignature = "";
+  private dodgeSignature = "";
+  private recallSignature = "";
   private deathSignature = "";
   private bossIntroTimer = 0;
   private lowHealthShown = false;
@@ -260,6 +305,9 @@ export class UIManager {
     bountyChip: must("bounty-chip"),
     petChip: must("pet-chip"),
     talentChip: must("talent-chip"),
+    dodgeChip: must("dodge-chip"),
+    recallChip: must("recall-chip"),
+    fpsChip: must("fps-chip"),
     deathRecap: must("death-recap"),
     bossIntro: must("boss-intro"),
     bossIntroKicker: must("boss-intro-kicker"),
@@ -294,6 +342,8 @@ export class UIManager {
     this.updateMinimapLabel();
     this.bindEvents();
     this.updateBoardBadge();
+    this.updateFpsVisibility();
+    this.startFpsLoop();
 
     window.setInterval(() => {
       if (this.session && !this.session.dead) void this.persist();
@@ -369,9 +419,35 @@ export class UIManager {
     return fired;
   }
 
+  /** A card per unreadable hero, so it can be rescued or cleared instead of vanishing. */
+  private brokenSavesHtml(): string {
+    if (this.brokenSaves.length === 0) return "";
+    const rows = this.brokenSaves
+      .map(
+        (entry) => `<div class="broken-save" data-id="${esc(entry.id)}">
+          <div class="broken-save-text">
+            <strong>${esc(entry.name || "Unnamed hero")}</strong>
+            <span class="small muted">${esc(entry.reason)}</span>
+          </div>
+          <div class="broken-save-actions">
+            <button class="btn small" data-action="rescue-save" data-id="${esc(entry.id)}">Download it</button>
+            <button class="btn small danger" data-action="delete-save" data-id="${esc(entry.id)}">Delete</button>
+          </div>
+        </div>`,
+      )
+      .join("");
+    return `<div class="broken-saves">
+      <div class="small-title">Heroes that could not be opened</div>
+      <p class="small muted">Their data is still on this device. Download the file to keep it, or delete it to clear the slot.</p>
+      ${rows}
+    </div>`;
+  }
+
   private async renderSelect(): Promise<void> {
     try {
-      this.saves = await this.repo.list();
+      const { saves, broken } = await this.repo.listWithProblems();
+      this.saves = saves;
+      this.brokenSaves = broken;
     } catch (err) {
       const advice = STORAGE_ADVICE[classifyStorageError(err)];
       this.dom.saveList.innerHTML = `<div class="empty-state storage-advice"><strong>${esc(advice.title)}</strong><ul>${advice.steps.map((step) => `<li>${esc(step)}</li>`).join("")}</ul></div>`;
@@ -379,7 +455,7 @@ export class UIManager {
       return;
     }
     this.setSaveStatus(t("heroesLoaded"), "good");
-    this.dom.saveList.innerHTML = characterSelectHtml(this.saves);
+    this.dom.saveList.innerHTML = characterSelectHtml(this.saves) + this.brokenSavesHtml();
     this.dom.saveCount.textContent = `${this.saves.length}/${MAX_CHARACTERS} heroes`;
   }
 
@@ -426,6 +502,7 @@ export class UIManager {
 
   attachSession(session: GameSession): void {
     this.session = session;
+    this.applyAutoPotion();
     this.panel = null;
     this.closeConfirm(false);
     this.dom.overlay.classList.add("hidden");
@@ -514,7 +591,7 @@ export class UIManager {
       this.closeUpdateBoard();
       return;
     }
-    this.openPanel("settings");
+    this.openPanel("pause");
   }
 
   /** B closes the current panel or confirm, the same way Escape does on a keyboard. */
@@ -558,6 +635,11 @@ export class UIManager {
       if (!this.session) return;
       this.openPanel("talents");
     });
+    this.dom.questTracker.addEventListener("click", (event) => {
+      if (!(event.target as HTMLElement).closest("[data-quest-fold]")) return;
+      this.preferences = updatePreferences({ questTrackerCollapsed: !this.preferences.questTrackerCollapsed });
+      this.applyQuestFold();
+    });
 
     this.dom.charSelect.addEventListener("click", (event) => {
       const target = (event.target as HTMLElement).closest<HTMLElement>("[data-action='open-memorial']");
@@ -593,6 +675,9 @@ export class UIManager {
 
     must("btn-import-save").addEventListener("click", () => this.dom.importFile.click());
     must("minimap-toggle").addEventListener("click", () => this.toggleMinimap());
+    // Tapping the small map itself opens the full one: big enough to plan a route on.
+    this.dom.minimap.addEventListener("click", () => this.openPanel("map"));
+    this.dom.minimap.style.cursor = "pointer";
     this.dom.confirmKeep.addEventListener("click", () => this.closeConfirm());
     this.dom.confirmDelete.addEventListener("click", () => void this.acceptConfirm());
     // Clicking the dim backdrop behind the box cancels, like Escape does.
@@ -682,7 +767,37 @@ export class UIManager {
       const input = event.target as HTMLInputElement;
       if (input.id === "volume-range") this.sfx.setVolume(Number(input.value) / 100);
       if (input.id === "music-range") this.sfx.setMusicVolume(Number(input.value) / 100);
-      if (input.matches("[data-bestiary-search]")) {
+      if (input.id === "settings-search") this.filterSettings(input.value);
+      if (input.matches("[data-inv-search]")) {
+        this.inventorySearch = input.value;
+        this.redrawPanelKeepingFocus("[data-inv-search]");
+      }
+      if (input.matches("[data-stash-search]")) {
+        this.stashSearch = input.value;
+        this.redrawPanelKeepingFocus("[data-stash-search]");
+      }
+      if (input.matches("[data-find-search]")) {
+        this.findSearch = input.value;
+        const section = this.dom.overlay.querySelector("#journal-find");
+        if (section && this.session) {
+          const caret = input.selectionStart ?? input.value.length;
+          section.outerHTML = findSectionHtml(this.session, this.findSearch);
+          const again = this.dom.overlay.querySelector<HTMLInputElement>("[data-find-search]");
+          if (again) {
+            again.focus();
+            again.setSelectionRange(caret, caret);
+          }
+        }
+      } else if (input.matches("[data-codex-search]")) {
+        this.codexSearch = input.value;
+        const section = this.dom.overlay.querySelector("#journal-codex");
+        if (section && this.session) {
+          section.outerHTML = codexSectionHtml(this.session, this.codexSearch);
+          const again = this.dom.overlay.querySelector<HTMLInputElement>("[data-codex-search]");
+          again?.focus();
+          again?.setSelectionRange(again.value.length, again.value.length);
+        }
+      } else if (input.matches("[data-bestiary-search]")) {
         this.bestiarySearch = input.value;
         const section = this.dom.overlay.querySelector("#journal-bestiary");
         if (section && this.session) {
@@ -723,6 +838,15 @@ export class UIManager {
       if (input.id === "autoaim-toggle") this.preferences = updatePreferences({ autoAim: input.checked });
       if (input.id === "haptics-toggle") this.preferences = updatePreferences({ haptics: input.checked });
       if (input.id === "performance-toggle") this.preferences = updatePreferences({ performanceMode: input.checked });
+      if (input.id === "fps-toggle") {
+        this.preferences = updatePreferences({ showFps: input.checked });
+        this.updateFpsVisibility();
+      }
+      if (input.id === "flash-toggle") this.preferences = updatePreferences({ reduceFlash: input.checked });
+      if (input.id === "autopotion-toggle") {
+        this.preferences = updatePreferences({ autoPotion: input.checked });
+        this.applyAutoPotion();
+      }
       if (input.id === "zoom-select") {
         const zoom = Number(input.value) === 1.5 ? 1.5 : Number(input.value) === 2.5 ? 2.5 : 2;
         this.preferences = updatePreferences({ cameraZoom: zoom });
@@ -996,7 +1120,7 @@ export class UIManager {
       }
       if (!this.dom.tutorial.classList.contains("hidden")) this.dismissTutorial();
       else if (this.panel) this.closePanel();
-      else if (!this.session.dead) this.openPanel("settings");
+      else if (!this.session.dead) this.openPanel("pause");
       return;
     }
     if (!this.dom.tutorial.classList.contains("hidden")) return;
@@ -1075,6 +1199,18 @@ export class UIManager {
     try {
       const frame = await this.onSnapshot();
       const picture = composePhoto(frame, card);
+      try {
+        addShot({
+          thumb: makeThumb(picture),
+          zone: card.zone,
+          name: card.name,
+          className: card.className,
+          level: card.level,
+          at: Date.now(),
+        });
+      } catch {
+        // A locked-down browser can refuse a second canvas; the download below still works.
+      }
       this.toast(await deliverPhoto(picture, filename), "good");
     } catch {
       this.toast("The picture could not be taken. Try again.", "bad");
@@ -1160,6 +1296,16 @@ export class UIManager {
     if (action === "select-class" && classId) {
       this.selectedClass = classId;
       this.renderCreate("");
+      return;
+    }
+    if (action === "rescue-save" && id) {
+      const raw = await this.repo.raw(id);
+      if (!raw) {
+        this.toast("That hero's data could not be found on this device.", "bad");
+        return;
+      }
+      downloadJson(`realm-broken-${id.slice(0, 8)}.json`, raw);
+      this.toast("Downloaded. Keep that file — it is the hero's whole save.", "good");
       return;
     }
     if (!id) return;
@@ -1307,6 +1453,13 @@ export class UIManager {
     const freshTitle = fresh.querySelector<HTMLElement>(".section-title");
     const titles = this.dom.createPanel.querySelectorAll<HTMLElement>(".section-title");
     if (freshTitle && titles[0]) titles[0].replaceWith(freshTitle);
+    const freshDescription = fresh.querySelector<HTMLElement>(".class-description");
+    const description = this.dom.createPanel.querySelector<HTMLElement>(".class-description");
+    if (freshDescription && description) description.replaceWith(freshDescription);
+    // The footer names the picked class's weapon, resource and difficulty, so it has to change too.
+    const freshFooter = fresh.querySelector<HTMLElement>(".create-footer");
+    const footer = this.dom.createPanel.querySelector<HTMLElement>(".create-footer");
+    if (freshFooter && footer) footer.replaceWith(freshFooter);
   }
 
   private updateClassListing(): void {
@@ -1425,10 +1578,14 @@ export class UIManager {
     else if (kind === "runewords") this.panel = { kind: "runewords" };
     else if (kind === "gamble" && id) this.panel = { kind: "gamble", id };
     else if (kind === "memorial") this.panel = { kind: "memorial" };
+    else if (kind === "map") this.panel = { kind: "map" };
+    else if (kind === "photos") this.panel = { kind: "photos" };
+    else if (kind === "pause") this.panel = { kind: "pause" };
     else if (kind === "controls") this.panel = { kind: "controls" };
     else this.panel = { kind: "settings" };
     this.selectedSlot = null;
     this.selectedEquip = null;
+    this.confirmExit = false;
     this.renderPanel();
     this.updateCompass();
     this.refreshTouchVisibility();
@@ -1486,55 +1643,91 @@ export class UIManager {
     let title = "Panel";
     let body = "";
     let narrow = false;
-    if (this.panel.kind === "inventory" && this.session) {
-      title = "Backpack & Equipment";
-      body = inventoryPanelHtml(this.session, this.selectedSlot, this.selectedEquip, this.inventoryFilter, this.inventorySort);
-    } else if (this.panel.kind === "quests" && this.session) {
-      title = "Journal";
-      body = questsPanelHtml(this.session, this.bestiarySearch);
+    try {
+      if (this.panel.kind === "inventory" && this.session) {
+        title = "Backpack & Equipment";
+        body = inventoryPanelHtml(this.session, this.selectedSlot, this.selectedEquip, this.inventoryFilter, this.inventorySort, this.inventorySearch);
+      } else if (this.panel.kind === "quests" && this.session) {
+        title = "Journal";
+        body = questsPanelHtml(this.session, this.bestiarySearch, this.diaryFilter, this.codexSearch, this.findSearch);
+        narrow = true;
+      } else if (this.panel.kind === "talents" && this.session) {
+        title = "Talents";
+        body = talentsPanelHtml(this.session);
+      } else if (this.panel.kind === "pause" && this.session) {
+        title = "Paused";
+        body = pausePanelHtml(this.session, this.confirmExit);
+        narrow = true;
+      } else if (this.panel.kind === "map" && this.session) {
+        const zone = this.session.zone;
+        title = "Map";
+        body = mapPanelHtml(
+          zone.name,
+          {
+            rooms: zone.portals.length,
+            hostiles: this.session.monsters.filter((m) => m.state !== "dead" && !m.invulnerable).length,
+            loot: zone.chests.filter((c) => !this.session!.save.openedChests.includes(c.id) && !c.id.startsWith("hunt_")).length,
+          },
+        );
+        narrow = false;
+      } else if (this.panel.kind === "photos") {
+        title = "Photos";
+        body = photosPanelHtml(loadShots().map((shot) => ({
+          id: shot.id,
+          thumb: shot.thumb,
+          zone: shot.zone,
+          name: shot.name,
+          className: shot.className,
+          level: shot.level,
+          when: shotWhen(shot),
+        })));
+        narrow = false;
+      } else if (this.panel.kind === "settings") {
+        title = "Settings";
+        body = settingsPanelHtml(this.session, this.sfx.currentVolume, this.sfx.isMuted, this.sfx.currentMusicVolume, this.preferences, this.rebinding, this.padListening);
+        narrow = true;
+      } else if (this.panel.kind === "npc" && this.session) {
+        const npc = NPCS[this.panel.id];
+        title = npc?.name ?? "Conversation";
+        body = npcPanelHtml(this.session, this.panel.id);
+        narrow = true;
+      } else if (this.panel.kind === "shop") {
+        title = SHOPS[this.panel.id]?.name ?? "Shop";
+        body = this.session ? shopPanelHtml(this.session, this.panel.id, this.shopQty, this.sellQty) : "";
+      } else if (this.panel.kind === "stash" && this.session) {
+        title = "Mira's Vault";
+        body = stashPanelHtml(this.session, this.stashFilter, this.stashSearch);
+      } else if (this.panel.kind === "village" && this.session) {
+        title = "Rebuild Eldoria";
+        body = villageSection(this.session);
+        narrow = true;
+      } else if (this.panel.kind === "companion" && this.session) {
+        title = "Companion";
+        body = companionSection(this.session);
+        narrow = true;
+      } else if (this.panel.kind === "runewords" && this.session) {
+        title = "Runewords";
+        body = runewordSection(this.session);
+        narrow = true;
+      } else if (this.panel.kind === "memorial") {
+        title = "Memorial Wall";
+        body = memorialSection(readMemorial());
+        narrow = true;
+      } else if (this.panel.kind === "gamble" && this.session) {
+        title = NPCS[this.panel.id]?.name ?? "Gambler";
+        body = gamblePanelHtml(this.session, this.panel.id);
+        narrow = true;
+      } else if (this.panel.kind === "controls") {
+        title = "Controls";
+        body = controlsPanelHtml(this.preferences, this.session);
+        narrow = true;
+      }
+    } catch (err) {
+      console.warn(`[panel] ${this.panel.kind} could not be built`, err);
       narrow = true;
-    } else if (this.panel.kind === "talents" && this.session) {
-      title = "Talents";
-      body = talentsPanelHtml(this.session);
-    } else if (this.panel.kind === "settings") {
-      title = "Settings";
-      body = settingsPanelHtml(this.session, this.sfx.currentVolume, this.sfx.isMuted, this.sfx.currentMusicVolume, this.preferences, this.rebinding, this.padListening);
-      narrow = true;
-    } else if (this.panel.kind === "npc" && this.session) {
-      const npc = NPCS[this.panel.id];
-      title = npc?.name ?? "Conversation";
-      body = npcPanelHtml(this.session, this.panel.id);
-      narrow = true;
-    } else if (this.panel.kind === "shop") {
-      title = SHOPS[this.panel.id]?.name ?? "Shop";
-      body = this.session ? shopPanelHtml(this.session, this.panel.id) : "";
-    } else if (this.panel.kind === "stash" && this.session) {
-      title = "Mira's Vault";
-      body = stashPanelHtml(this.session);
-    } else if (this.panel.kind === "village" && this.session) {
-      title = "Rebuild Eldoria";
-      body = villageSection(this.session);
-      narrow = true;
-    } else if (this.panel.kind === "companion" && this.session) {
-      title = "Companion";
-      body = companionSection(this.session);
-      narrow = true;
-    } else if (this.panel.kind === "runewords" && this.session) {
-      title = "Runewords";
-      body = runewordSection(this.session);
-      narrow = true;
-    } else if (this.panel.kind === "memorial") {
-      title = "Memorial Wall";
-      body = memorialSection(readMemorial());
-      narrow = true;
-    } else if (this.panel.kind === "gamble" && this.session) {
-      title = NPCS[this.panel.id]?.name ?? "Gambler";
-      body = gamblePanelHtml(this.session, this.panel.id);
-      narrow = true;
-    } else if (this.panel.kind === "controls") {
-      title = "Controls";
-      body = controlsPanelHtml(this.preferences, this.session);
-      narrow = true;
+      body = `<div class="panel-fallback"><div class="qtitle">This page could not be opened</div>
+        <div class="small muted">Something went wrong putting it together. Your hero, your gold and your gear are safe. Close this panel and try again, or open another one.</div>
+        <button class="btn" data-action="close-panel">Close</button></div>`;
     }
     this.dom.overlay.innerHTML = `<section class="panel ${narrow ? "narrow" : ""}" role="document">
       <header class="panel-head"><h2 id="overlay-title">${esc(title)}</h2><button class="panel-close" data-action="close-panel" aria-label="Close">X</button></header>
@@ -1572,10 +1765,146 @@ export class UIManager {
           )
         : null;
       (focusTarget ?? panel.querySelector<HTMLElement>(".panel-close"))?.focus();
+      if (this.panel?.kind === "map") {
+        this.drawFullMap();
+        this.wireFullMap();
+      }
     });
   }
 
-  private listenForPadButton(): void {
+
+  /** The map is a picture until its doors can be used: tapping one walks you to the next ground. */
+  private mapDoorHits: { x: number; y: number; zone: ZoneId; name: string }[] = [];
+
+  private wireFullMap(): void {
+    const canvas = document.getElementById("fullmap") as HTMLCanvasElement | null;
+    const session = this.session;
+    if (!canvas || !session) return;
+    const doors = this.mapDoorHits;
+    const hint = document.getElementById("fullmap-hint");
+    const canvasBox = () => canvas.getBoundingClientRect();
+
+    const findDoor = (event: MouseEvent) => {
+      const box = canvasBox();
+      const mx = ((event.clientX - box.left) / box.width) * canvas.width;
+      const my = ((event.clientY - box.top) / box.height) * canvas.height;
+      return doors.find((door) => Math.abs(door.x - mx) <= 14 && Math.abs(door.y - my) <= 14) ?? null;
+    };
+
+    canvas.style.cursor = "default";
+    canvas.addEventListener("mousemove", (event) => {
+      const door = findDoor(event);
+      canvas.style.cursor = door ? "pointer" : "default";
+      if (!hint) return;
+      if (!door) {
+        hint.textContent = "Tap a gold door to travel there.";
+        return;
+      }
+
+      const unlocked = session.save.waypoints.includes(door.zone);
+      hint.textContent = unlocked ? `Travel to ${door.name}` : `${door.name} - not found yet`;
+    });
+
+    canvas.addEventListener("click", (event) => {
+      const door = findDoor(event);
+      if (!door) return;
+
+      if (!session.save.waypoints.includes(door.zone)) {
+        this.toast(`${door.name} is not found yet.`, "bad");
+        return;
+      }
+
+      const moved = session.fastTravel(door.zone);
+      if (!moved) return;
+
+      this.closePanel();
+      this.toast(`Travelled to ${door.name}.`, "good");
+    });
+  }
+
+  /** Draws the whole zone into the map panel: walls, portals, chests, monsters and you. */
+  private drawFullMap(): void {
+    const session = this.session;
+    const canvas = document.getElementById("fullmap") as HTMLCanvasElement | null;
+    if (!session || !canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const zone = session.zone;
+    const w = canvas.width;
+    const h = canvas.height;
+    const sx = w / zone.width;
+    const sy = h / zone.height;
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = "#8c7b5e";
+    ctx.fillRect(0, 0, w, h);
+    for (let y = 0; y < zone.height; y += 1) {
+      for (let x = 0; x < zone.width; x += 1) {
+        if (!zone.blocked[y * zone.width + x]) continue;
+        ctx.fillStyle = (x + y) % 2 === 0 ? "#1f1a13" : "#27211a";
+        ctx.fillRect(Math.floor(x * sx), Math.floor(y * sy), Math.ceil(sx), Math.ceil(sy));
+      }
+    }
+    const px = (x: number) => (x / (zone.width * zone.tileWidth)) * w;
+    const py = (y: number) => (y / (zone.height * zone.tileHeight)) * h;
+    this.mapDoorHits = [];
+    for (const portal of zone.portals) {
+      const dx = px(portal.x + portal.w / 2);
+      const dy = py(portal.y + portal.h / 2);
+      const target = ZONES[portal.targetZone];
+      const unlocked = session.save.waypoints.includes(portal.targetZone);
+
+      // A door you can use reads as a lit ring; one you have not found yet stays a plain square.
+      if (unlocked) {
+        ctx.beginPath();
+        ctx.arc(dx, dy, 7, 0, Math.PI * 2);
+        ctx.strokeStyle = "#ffe9a8";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        this.mapDoorHits.push({ x: dx, y: dy, zone: portal.targetZone, name: target?.name ?? "the next ground" });
+      }
+
+      ctx.fillStyle = unlocked ? "#ffd76a" : "#7a6a44";
+      ctx.fillRect(dx - 4, dy - 4, 8, 8);
+    }
+    for (const npc of zone.npcs) {
+      ctx.fillStyle = "#7fd4ff";
+      ctx.fillRect(px(npc.x) - 3, py(npc.y) - 3, 6, 6);
+    }
+    for (const chest of zone.chests) {
+      if (session.save.openedChests.includes(chest.id) || chest.id.startsWith("hunt_")) continue;
+      ctx.fillStyle = "#ffd76a";
+      ctx.fillRect(px(chest.x) - 3, py(chest.y) - 3, 6, 6);
+    }
+    for (const monster of session.monsters) {
+      if (monster.state === "dead") continue;
+      if (monster.invulnerable) {
+        ctx.fillStyle = "#b9a377";
+        ctx.fillRect(px(monster.x) - 3, py(monster.y) - 3, 6, 6);
+        continue;
+      }
+      const boss = MONSTERS[monster.defId]?.boss;
+      ctx.fillStyle = boss ? "#ff6b6b" : "#cf5f5f";
+      const size = boss ? 12 : 6;
+      ctx.fillRect(px(monster.x) - size / 2, py(monster.y) - size / 2, size, size);
+      if (boss) {
+        ctx.strokeStyle = "#000";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(px(monster.x) - size / 2, py(monster.y) - size / 2, size, size);
+      }
+    }
+    // You: a bright ring so the one you are looking for is never lost in the crowd.
+    const youX = px(session.save.x);
+    const youY = py(session.save.y);
+    ctx.beginPath();
+    ctx.arc(youX, youY, 9, 0, Math.PI * 2);
+    ctx.fillStyle = "#7fd4ff";
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(youX, youY, 15, 0, Math.PI * 2);
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }  private listenForPadButton(): void {
     const action = this.padListening;
     if (!action) return;
     const started = performance.now();
@@ -1619,6 +1948,16 @@ export class UIManager {
       this.closePanel();
       return;
     }
+    if (action === "diary-filter") {
+      // Redraw only the diary, so the page stays where the reader left it.
+      const next = target.dataset.value ?? "all";
+      this.diaryFilter = next;
+      if (this.session) {
+        const section = this.dom.overlay.querySelector("#journal-diary");
+        if (section) section.outerHTML = diarySectionHtml(this.session, this.diaryFilter);
+      }
+      return;
+    }
     if (action === "rebind-key") {
       this.rebinding = (target.dataset.key ?? "") as KeybindAction;
       this.renderPanel();
@@ -1634,6 +1973,14 @@ export class UIManager {
       this.preferences = updatePreferences({ padBinds: { ...DEFAULT_PAD_BINDS } });
       this.renderPanel();
       this.toast(t("gamepadReset"), "good");
+      return;
+    }
+    if (action === "reset-preferences") {
+      if (!window.confirm("Reset every setting, switch, slider and keybind to its default? Your heroes and saves are not touched.")) return;
+      this.preferences = resetPreferences();
+      this.keybindVersion += 1;
+      this.renderPanel();
+      this.toast("Settings reset to defaults.", "good");
       return;
     }
     if (action === "reset-keys") {
@@ -1661,6 +2008,12 @@ export class UIManager {
       this.closePanel(false);
       this.dom.tutorial.classList.remove("hidden");
       this.refreshTouchVisibility();
+      return;
+    }
+    if (this.panel?.kind === "stash" && action === "stash-filter") {
+      this.stashFilter = (target.dataset.value ?? "all") as InventoryFilter;
+      this.renderPanel();
+      this.sfx.ui();
       return;
     }
     if (this.panel?.kind === "inventory" && (action === "inv-filter" || action === "inv-sort")) {
@@ -1697,11 +2050,83 @@ export class UIManager {
       fileInput?.click();
       return;
     }
+    if (action === "resume") {
+      this.closePanel();
+      return;
+    }
+    if (action === "cancel-exit") {
+      this.confirmExit = false;
+      this.renderPanel();
+      return;
+    }
+    if (action === "save-now") {
+      await this.persist();
+      this.toast(t("progressSaved"), "good");
+      return;
+    }
+    if (action === "open-inventory" || action === "open-quests" || action === "open-talents") {
+      this.openPanel(action.replace("open-", "") as PanelState["kind"]);
+      return;
+    }
+    if (action === "open-settings" || action === "open-controls" || action === "open-photos") {
+      this.openPanel(action.replace("open-", "") as PanelState["kind"]);
+      return;
+    }
+    if (action === "share-photo" || action === "delete-photo") {
+      const id = target.dataset.photo ?? "";
+      const shot = loadShots().find((entry) => entry.id === id);
+      if (!shot) {
+        this.toast("That picture is no longer here.", "bad");
+        this.renderPanel();
+        return;
+      }
+      if (action === "delete-photo") {
+        removeShot(id);
+        this.toast("Shot deleted.", "info");
+        this.renderPanel();
+        return;
+      }
+      const stamp = new Date(shot.at).toISOString().slice(0, 10);
+      const filename = `realm-${shot.name}-${stamp}.png`.replace(/[^a-z0-9._-]/gi, "-").toLowerCase();
+      try {
+        this.toast(await deliverShot(shot, filename), "good");
+      } catch {
+        this.toast("That picture could not be saved again.", "bad");
+      }
+      return;
+    }
+    if (action === "clear-photos") {
+      clearShots();
+      this.toast("All shots cleared.", "info");
+      this.renderPanel();
+      return;
+    }
     if (action === "return-menu") {
+      if (!this.confirmExit) {
+        this.confirmExit = true;
+        this.renderPanel();
+        return;
+      }
+      this.confirmExit = false;
       await this.persist();
       this.closePanel(false);
       this.onExitToMenu();
       await this.showCharacterSelect();
+      return;
+    }
+    if (action === "rename-hero") {
+      const current = this.session;
+      if (!current) return;
+      const entered = window.prompt("New name for this hero (1-16 letters):", current.save.name);
+      if (entered === null) return;
+      const name = current.renameHero(entered);
+      this.renderPanel();
+      if (!name) {
+        this.toast("A name needs 1 to 16 letters.", "bad");
+        return;
+      }
+      this.toast(`Now known as ${name}.`, "good");
+      this.schedulePersist();
       return;
     }
     if (action === "delete-current") {
@@ -1722,6 +2147,14 @@ export class UIManager {
     if (this.panel?.kind === "inventory") {
       if (action === "use" && slot >= 0) changed = session.useItem(slot);
       else if (action === "equip" && slot >= 0) changed = session.equip(slot);
+      else if (action === "toggle-lock" && slot >= 0) {
+        const locked = session.toggleLock(slot);
+        if (locked !== null) {
+          changed = true;
+          this.sfx.ui();
+          this.toast(locked ? "Locked. Junk-selling will skip it." : "Unlocked.", "info");
+        }
+      }
       else if (action === "sell" && slot >= 0) changed = session.sell(slot);
       else if (action === "bind-quick" && slot >= 0) {
         const stack = session.save.inventory[slot];
@@ -1776,13 +2209,31 @@ export class UIManager {
       this.renderPanel();
     } else if (this.panel?.kind === "shop") {
       if (action === "buy" && target.dataset.item) {
-        changed = session.buy(this.panel.id, target.dataset.item);
+        const qty = Math.max(1, Number(target.dataset.qty) || 1);
+        changed = session.buy(this.panel.id, target.dataset.item, qty);
+      } else if (action === "shop-qty" && target.dataset.qty) {
+        this.shopQty = Math.max(1, Math.min(10, Number(target.dataset.qty) || 1));
+        this.sfx.ui();
+        changed = false;
+        this.renderPanel();
+      } else if (action === "sell-qty" && target.dataset.qty) {
+        this.sellQty = Math.max(1, Math.min(10, Number(target.dataset.qty) || 1));
+        this.sfx.ui();
+        changed = false;
+        this.renderPanel();
       } else if (action === "sell-slot" && slot >= 0) {
-        changed = session.sell(slot);
+        changed = session.sell(slot, this.sellQty);
       } else if (action === "upgrade-slot" && target.dataset.slot) {
         changed = session.upgradeEquipped(target.dataset.slot as keyof CharacterSave["equipment"]);
       } else if (action === "craft" && target.dataset.recipe) {
         changed = session.craft(target.dataset.recipe);
+      } else if (action === "buyback" && target.dataset.index) {
+        const index = Number(target.dataset.index);
+        if (Number.isInteger(index) && session.buyBack(index)) changed = true;
+      } else if (action === "buyback-all") {
+        const count = session.buyBackAll();
+        this.toast(count > 0 ? `Bought back ${count} sale${count === 1 ? "" : "s"}.` : "Nothing could be bought back.", count > 0 ? "good" : "info");
+        changed = count > 0;
       } else if (action === "sell-materials") {
         const gained = session.sellAllMaterials();
         changed = gained > 0;
@@ -1810,6 +2261,10 @@ export class UIManager {
         changed = session.withdrawFromStash(slot);
       } else if (action === "stash-materials") {
         changed = session.depositAllMaterials() > 0;
+      } else if (action === "stash-all") {
+        changed = session.depositAllGear() > 0;
+      } else if (action === "stash-take-all") {
+        changed = session.withdrawAllFromStash() > 0;
       } else if (action === "stash-sort") {
         changed = session.sortStash();
         if (!changed) this.toast("The vault is already tidy.", "info");
@@ -1993,6 +2448,15 @@ export class UIManager {
       } else if (action === "turnin-quest" && target.dataset.quest) {
         changed = session.turnInQuest(target.dataset.quest);
         if (changed) this.sfx.level();
+      } else if (action === "turnin-all-quests" && target.dataset.npc) {
+        const turnedIn = session.turnInReadyQuests(target.dataset.npc);
+        if (turnedIn > 0) {
+          this.sfx.level();
+          this.toast(`Turned in ${turnedIn} quest${turnedIn === 1 ? "" : "s"}.`, "good");
+        } else {
+          this.toast("Nothing here is ready to turn in.", "info");
+        }
+        changed = true;
       } else if (action === "pick-reward" && target.dataset.quest && target.dataset.index) {
         changed = session.pickQuestReward(target.dataset.quest, Number(target.dataset.index));
         if (changed) this.sfx.level();
@@ -2249,14 +2713,19 @@ export class UIManager {
     const hpPct = Math.max(0, Math.min(100, (save.hp / stats.maxHp) * 100));
     this.updateMusicTension();
     const resPct = Math.max(0, Math.min(100, (save.resource / stats.maxResource) * 100));
-    const next = xpToNext(save.level);
+    const awakening = session.awakeningInfo;
+    const next = awakening.atCap ? awakening.xpToNext : xpToNext(save.level);
     const xpPct = next <= 0 ? 100 : Math.max(0, Math.min(100, (save.xp / next) * 100));
     this.dom.hpFill.style.width = `${hpPct}%`;
     this.dom.hpText.textContent = `${Math.ceil(save.hp)} / ${stats.maxHp}`;
     this.dom.resFill.style.width = `${resPct}%`;
     this.dom.resText.textContent = `${Math.floor(save.resource)} / ${stats.maxResource}`;
     this.dom.xpFill.style.width = `${xpPct}%`;
-    this.dom.xpText.textContent = next <= 0 ? "Max level" : `${formatNumber(save.xp)} / ${formatNumber(next)} XP`;
+    this.dom.xpText.textContent = next <= 0
+      ? (awakening.atCap ? "Awakening complete" : "Max level")
+      : awakening.atCap
+        ? `${formatNumber(save.xp)} / ${formatNumber(next)} XP - Awakening ${awakening.rank + 1}`
+        : `${formatNumber(save.xp)} / ${formatNumber(next)} XP`;
     this.dom.name.textContent = save.name;
     this.dom.level.textContent = `Lv ${save.level}`;
     this.dom.heroTitle.textContent = save.title === DEFAULT_TITLE ? "" : save.title;
@@ -2264,13 +2733,18 @@ export class UIManager {
     this.dom.dayPart.textContent = `${phase.icon} ${phase.label}`;
     this.dom.dayPart.dataset.phase = phase.key;
     const weather = session.weather;
-    const weatherSignature = `${weather.kind}:${weather.label}`;
+    const secondsLeft = weatherSecondsLeft(session.save.playtime);
+    const weatherSignature = `${weather.kind}:${weather.label}:${secondsLeft}`;
     if (weatherSignature !== this.weatherSignature) {
       this.weatherSignature = weatherSignature;
-      this.dom.weatherTag.textContent = `${weather.icon} ${weather.label}`;
-      this.dom.weatherTag.title = weather.detail;
+      this.dom.weatherTag.textContent = `${weather.icon} ${weather.label} ${UIManager.clockish(secondsLeft)}`;
+      this.dom.weatherTag.title = UIManager.weatherTooltip(weather);
       this.dom.weatherTag.dataset.weather = weather.kind;
     }
+    if (this.weatherKind && this.weatherKind !== weather.kind) {
+      this.toast(`The sky turns: ${weather.label}. ${weatherEffectChips(weather.effects).join(", ") || "Nothing changes."}`, "info");
+    }
+    this.weatherKind = weather.kind;
     this.updateStreakChip();
     this.updateComboChip();
     this.updateArenaChip();
@@ -2278,7 +2752,10 @@ export class UIManager {
     this.updateDescentChip();
     this.updateBountyChip();
     this.updateTalentChip();
+    this.updateDodgeChip();
+    this.updateRecallChip();
     this.updatePetChip();
+    this.updateFpsVisibility();
     this.dom.zone.textContent = session.zone.name;
     this.dom.safe.textContent = session.zone.safe ? "Safe" : "Hostile";
     this.dom.safe.classList.toggle("danger", !session.zone.safe);
@@ -2292,7 +2769,11 @@ export class UIManager {
       const unlocked = save.level >= ability.unlockLevel;
       const button = this.dom.abilityBar.querySelector<HTMLElement>(`[data-cast="${ability.id}"]`);
       if (!button) continue;
-      button.classList.toggle("no-resource", unlocked && save.resource < ability.cost);
+      button.classList.toggle("no-resource", unlocked && save.resource < session.abilityCost(ability.id));
+
+      // The momentum chain reaching twenty is what the ultimate is for: the button
+      // brightens while the chain can carry it, so the gold shine means something.
+      if (ability.signature === true) button.classList.toggle("charged", session.ultimateCharged);
       const overlay = button.querySelector<HTMLElement>(`[data-cd="${ability.id}"]`);
       // The number in the middle of the sweep, so a long cooldown can be read at a
       // glance instead of guessed from how much of the square is shaded.
@@ -2369,6 +2850,55 @@ export class UIManager {
     this.dom.bountyChip.innerHTML = `<span class="chip-icon">📜</span> Bounty: ${esc(bountyLabel(next.monsterName))} ${done}/${next.need}`;
   }
 
+  /** Hands the auto-potion preference to the run, which owns the healing rule. */
+  private applyAutoPotion(): void {
+    if (!this.session) return;
+    this.session.autoPotionBelow = this.preferences.autoPotion ? 0.35 : 0;
+  }
+
+  /** The frame-rate readout only shows while the preference is on and a hero is in play. */
+  private updateFpsVisibility(): void {
+    const show = this.preferences.showFps && Boolean(this.session) && !this.session?.dead;
+    this.dom.fpsChip.classList.toggle("hidden", !show);
+  }
+
+  /** Counts real frames between refreshes, so the number reflects the device, not a guess. */
+  private startFpsLoop(): void {
+    let frames = 0;
+    let since = performance.now();
+    let worst = 0;
+
+    const count = (): void => {
+      frames += 1;
+      requestAnimationFrame(count);
+    };
+    requestAnimationFrame(count);
+
+    window.setInterval(() => {
+      if (this.dom.fpsChip.classList.contains("hidden")) {
+        frames = 0;
+        since = performance.now();
+        worst = 0;
+        return;
+      }
+
+      const now = performance.now();
+      const elapsed = now - since;
+      if (elapsed <= 0) return;
+
+      const fps = Math.round((frames * 1000) / elapsed);
+      worst = Math.max(worst, fps);
+      frames = 0;
+      since = now;
+
+      const tone = fps >= 50 ? "good" : fps >= 30 ? "warn" : "bad";
+      this.dom.fpsChip.classList.remove("good", "warn", "bad");
+      this.dom.fpsChip.classList.add(tone);
+      this.dom.fpsChip.textContent = `${fps} fps`;
+      this.dom.fpsChip.title = `${fps} frames per second (peak ${worst})`;
+    }, 500);
+  }
+
   /**
    * The open talent tier, waiting to be picked. A talent gets one toast when it opens
    * and then goes quiet, so this chip keeps the choice in front of the player until it
@@ -2393,6 +2923,74 @@ export class UIManager {
     this.dom.talentChip.innerHTML = `<span class="chip-icon">\u25C6</span> Talent ready: tier ${next.level}${more} \u2014 pick one`;
   }
 
+  /**
+   * Dodge readiness: the one defensive move in the game had a 1.2 second cooldown
+   * and no readout at all, so a refused dodge looked like a dropped keypress.
+   */
+  private updateDodgeChip(): void {
+    const session = this.session;
+    if (!session) return;
+    const left = session.dodgeCooldownRemaining;
+    const total = DODGE_COOLDOWN > 0 ? DODGE_COOLDOWN : 1;
+    const blurred = session.isInvulnerable;
+    const shown = Math.max(0, Math.round(left * 10) / 10);
+    const signature = `${shown}:${blurred ? 1 : 0}`;
+    if (signature === this.dodgeSignature) return;
+    this.dodgeSignature = signature;
+    const ready = left <= 0;
+    const chip = this.dom.dodgeChip;
+    chip.classList.toggle("ready", ready);
+    chip.classList.toggle("cooling", !ready);
+    chip.classList.toggle("blurred", blurred);
+    chip.style.setProperty("--fill", `${Math.min(100, Math.round((1 - left / total) * 100))}%`);
+    chip.title = ready
+      ? "Shift to dodge - you move through danger for a moment"
+      : `Dodge recharging - ${shown.toFixed(1)}s`;
+    chip.innerHTML = `<span class="dodge-fill" aria-hidden="true"></span>`
+      + `<span class="dodge-mark" aria-hidden="true">&#8679;</span>`
+      + `<span class="dodge-text">${ready ? "Dodge" : `${shown.toFixed(1)}s`}</span>`;
+  }
+
+  /**
+   * Say whether the way home is open. Recall sits on H with a short cooldown after each use and is
+   * refused near a living boss, and nothing on screen used to say either thing.
+   */
+  private updateRecallChip(): void {
+    const session = this.session;
+    if (!session) return;
+    const block = session.recallBlock;
+    const cooling = Math.max(0, Math.round(session.recallCooldownRemaining * 10) / 10);
+    const signature = `${block}:${cooling}`;
+    if (signature === this.recallSignature) return;
+    this.recallSignature = signature;
+    const chip = this.dom.recallChip;
+    const ready = block === "ready";
+    chip.classList.toggle("ready", ready);
+    chip.classList.toggle("blocked", block === "boss");
+    chip.classList.toggle("cooling", block === "cooldown");
+    chip.classList.toggle("athand", block === "home");
+    chip.title = ready
+      ? "H to go home - the village shrine, dropping nothing"
+      : block === "boss"
+        ? "Something will not let you leave. Deal with it first."
+        : block === "cooldown"
+          ? `You cannot gather yourself yet - ${cooling.toFixed(1)}s`
+          : block === "home"
+            ? "You are already home"
+            : "Not while you are down. Rise first.";
+    const label = ready
+      ? "Home"
+      : block === "cooldown"
+        ? `${cooling.toFixed(1)}s`
+        : block === "boss"
+          ? "Blocked"
+          : block === "home"
+            ? "Here"
+            : "Down";
+    chip.innerHTML = `<span class="recall-mark" aria-hidden="true">&#8962;</span>`
+      + `<span class="recall-text">${label}</span>`;
+  }
+
   /** Show the boss card for a moment when a new boss notices the hero. */
   private showBossIntro(name: string, text: string, warning: string, level: number, monsterId = ""): void {
     this.dom.bossIntroKicker.textContent = `Level ${level} · A great enemy`;
@@ -2400,8 +2998,10 @@ export class UIManager {
     this.dom.bossIntroText.textContent = text;
     // The weakness goes on the card, because it is the one thing that wins the fight.
     const weak = monsterId ? this.session?.weaknessFor(monsterId) : null;
+    const resist = monsterId ? this.session?.resistanceFor(monsterId) : null;
     const weakLine = weak && weak.bonus > 0 ? ` Weak to ${weak.type}.` : "";
-    this.dom.bossIntroWarning.textContent = `${warning}${weakLine}`;
+    const resistLine = resist && resist.cut > 0 ? ` Shrugs off ${resist.type}.` : "";
+    this.dom.bossIntroWarning.textContent = `${warning}${weakLine}${resistLine}`;
     this.dom.bossIntro.classList.remove("hidden");
     this.dom.bossIntro.classList.remove("leaving");
     window.clearTimeout(this.bossIntroTimer);
@@ -2432,13 +3032,72 @@ export class UIManager {
     const session = this.session;
     if (!session) return;
     const recap = session.deathRecap;
-    const signature = `${recap.source}:${recap.damage}:${recap.tip}`;
+    const taken = session.damageTaken;
+    const total = session.damageTakenTotal;
+    const signature = `${recap.source}:${recap.damage}:${recap.tip}:${total.total}:${total.hits}`;
     if (signature === this.deathSignature) return;
     this.deathSignature = signature;
     this.dom.deathRecap.innerHTML = `
       <div class="death-stat"><span class="death-label">Killed by</span><span class="death-value">${esc(recap.source)}</span></div>
-      <div class="death-stat"><span class="death-label">Biggest hit</span><span class="death-value">${formatNumber(recap.damage)}</span></div>
-      <p class="death-tip">${esc(recap.tip)}</p>`;
+      <div class="death-stat"><span class="death-label">Biggest hit</span><span class="death-value">${formatNumber(recap.damage)}${recap.biggestSource && recap.biggestSource !== recap.source ? ` from ${esc(recap.biggestSource)}` : ""}</span></div>
+      <p class="death-tip">${esc(recap.tip)}</p>
+      ${taken.length ? `<div class="death-ledger"><span class="death-label">What wore you down · ${formatNumber(total.total)} from ${total.hits} blow${total.hits === 1 ? "" : "s"}</span><ul class="death-source-list">${taken.map((entry) => `<li class="death-source" data-element="${entry.type}"><span class="death-source-name">${esc(entry.source)}</span><span class="death-source-hits">${entry.hits} hit${entry.hits === 1 ? "" : "s"}</span><span class="death-source-value">${formatNumber(entry.damage)}</span></li>`).join("")}</ul></div>` : ""}`;
+  }
+
+  /**
+   * Redraw the open panel and put the caret back in its field: a search box that loses
+   * focus on every keystroke cannot be typed into twice.
+   */
+  private redrawPanelKeepingFocus(selector: string): void {
+    const before = this.dom.overlay.querySelector<HTMLInputElement>(selector);
+    const caret = before?.selectionStart ?? before?.value.length ?? 0;
+    this.renderPanel();
+    const after = this.dom.overlay.querySelector<HTMLInputElement>(selector);
+    if (!after) return;
+    after.focus();
+    after.setSelectionRange(caret, caret);
+  }
+
+  /** Narrow the settings list to the rows whose words match what was typed. */
+  private filterSettings(query: string): void {
+    const groups = Array.from(this.dom.overlay.querySelectorAll<HTMLElement>(".settings-grid > .settings-group"));
+    const note = this.dom.overlay.querySelector<HTMLElement>("#settings-search-note");
+    const needle = query.trim().toLowerCase();
+    const stale = this.dom.overlay.querySelector(".settings-no-match");
+    if (stale) stale.remove();
+    if (!needle) {
+      for (const group of groups) {
+        group.classList.remove("settings-filtered");
+        for (const row of Array.from(group.querySelectorAll<HTMLElement>(".setting-line"))) {
+          row.classList.remove("settings-filtered");
+        }
+      }
+      if (note) note.textContent = "";
+      return;
+    }
+    let shown = 0;
+    for (const group of groups) {
+      let anyRow = false;
+      for (const row of Array.from(group.querySelectorAll<HTMLElement>(".setting-line"))) {
+        const hit = row.textContent?.toLowerCase().includes(needle) ?? false;
+        row.classList.toggle("settings-filtered", !hit);
+        if (hit) {
+          anyRow = true;
+          shown += 1;
+        }
+      }
+      group.classList.toggle("settings-filtered", !anyRow);
+    }
+    if (note) note.textContent = shown === 1 ? "1 setting" : `${shown} settings`;
+    if (shown === 0) {
+      const grid = this.dom.overlay.querySelector(".settings-grid");
+      if (grid) {
+        const message = document.createElement("p");
+        message.className = "settings-no-match";
+        message.textContent = `Nothing matches "${query.trim()}".`;
+        grid.appendChild(message);
+      }
+    }
   }
 
   /** Show the effects sitting on the hero as small chips, so a poison or a stun is never a mystery. */
@@ -2506,7 +3165,7 @@ export class UIManager {
     const warningCard = warnings.length
       ? `<div class="hud-warning">${warnings.map((line) => `<div>${esc(line)}</div>`).join("")}</div>`
       : "";
-    this.dom.questTracker.innerHTML = stepCard + warningCard + storyLine + active
+    const body = stepCard + warningCard + storyLine + active
       .map((state) => {
         const quest = QUESTS[state.id];
         const lines = quest.objectives
@@ -2524,6 +3183,19 @@ export class UIManager {
         return `<div class="quest-chip"><div class="qname">${esc(quest.name)}</div>${lines}${ready ? `<div class="qready">Ready to turn in</div>` : ""}</div>`;
       })
       .join("");
+    // The fold button only exists when there is something to fold, so an empty tracker
+    // never leaves a lone chevron floating on the screen.
+    const fold = body
+      ? `<button class="quest-fold" data-quest-fold type="button" aria-expanded="${this.preferences.questTrackerCollapsed ? "false" : "true"}" aria-controls="quest-tracker" aria-label="${this.preferences.questTrackerCollapsed ? "Show quest tracker" : "Hide quest tracker"}"><span class="quest-fold-mark">${this.preferences.questTrackerCollapsed ? "\u25BE" : "\u25B4"}</span>${this.preferences.questTrackerCollapsed ? "Quests" : ""}</button>`
+      : "";
+    this.dom.questTracker.innerHTML = fold + body;
+    this.applyQuestFold();
+  }
+
+  /** Fold the tracker to a single chip so it stops covering the view, and keep it folded. */
+  private applyQuestFold(): void {
+    const collapsed = this.preferences.questTrackerCollapsed;
+    this.dom.questTracker.classList.toggle("collapsed", collapsed);
   }
 
   /**
@@ -2551,11 +3223,26 @@ export class UIManager {
   private updateBuffs(): void {
     if (!this.session) return;
     const buffs = this.session.buffs.slice(0, 6);
-    const signature = buffs.map((buff) => `${buff.name}:${Math.ceil(buff.remaining)}`).join("|");
+    const signature = buffs
+      .map((buff) => `${buff.name}:${buff.stat}:${Math.round(buff.percent)}:${Math.ceil(buff.remaining)}`)
+      .join("|");
     if (signature === this.buffSignature) return;
     this.buffSignature = signature;
     this.dom.buffBar.innerHTML = buffs
-      .map((buff) => `<span class="buff-chip">${esc(buff.name)} ${Math.ceil(buff.remaining)}s</span>`)
+      .map((buff) => {
+        const stat = BUFF_STATS[buff.stat] ?? { label: buff.stat, icon: "\u2726" };
+        const rounded = Math.round(buff.percent);
+        const amount = `${rounded > 0 ? "+" : ""}${rounded}%`;
+        const seconds = Math.max(1, Math.ceil(buff.remaining));
+        return (
+          `<span class="buff-chip buff-chip-${buff.stat}" title="${esc(buff.name)}: ${amount} ${stat.label} for ${seconds}s">` +
+          `<i class="buff-icon">${stat.icon}</i>` +
+          `<b class="buff-amount">${amount}</b>` +
+          `<span class="buff-name">${esc(buff.name)}</span>` +
+          `<span class="buff-time">${seconds}s</span>` +
+          `</span>`
+        );
+      })
       .join("");
   }
 
@@ -2589,6 +3276,7 @@ export class UIManager {
     const maxHp = boss.maxHp ?? def.maxHp;
     this.dom.bossName.textContent = `${def.name}${boss.phase ? ` · Phase ${boss.phase + 1}` : ""}`;
     this.dom.bossHp.textContent = `${formatNumber(boss.hp)} / ${formatNumber(maxHp)}`;
+    this.dom.bossBar.dataset.phase = String(boss.phase ?? 0);
     this.dom.bossFill.style.width = `${Math.max(0, (boss.hp / maxHp) * 100)}%`;
     this.dom.bossBar.classList.remove("hidden");
   }
@@ -2605,6 +3293,22 @@ export class UIManager {
     }
     this.dom.prompt.textContent = `${this.preferences.keybinds.interact} · ${target.label}`;
     this.dom.prompt.classList.remove("hidden");
+  }
+
+  /** A short countdown for the weather tag: 2:40, then 45s under a minute. */
+  private static clockish(seconds: number): string {
+    const whole = Math.max(0, Math.round(seconds));
+    if (whole < 60) return `${whole}s`;
+    const mins = Math.floor(whole / 60);
+    const rest = whole % 60;
+    return `${mins}:${String(rest).padStart(2, "0")}`;
+  }
+
+  /** The weather tag's hover text: the flavour line plus the real percentages. */
+  private static weatherTooltip(weather: WeatherState): string {
+    const chips = weatherEffectChips(weather.effects);
+    const effects = chips.length ? ` (${chips.join(", ")})` : "";
+    return `${weather.detail}${effects}`;
   }
 
   /** The clean-kill streak, shown only once it is worth mentioning. */
@@ -2635,9 +3339,12 @@ export class UIManager {
       this.comboChimed = false;
     }
     if (!show) return;
-    const text = `${combo} hit chain${session.ultimateCharged ? " A� ready" : ""}`;
+    const left = Math.max(0, session.comboTimer);
+    const text = `${combo} hit chain \u00b7 ${left.toFixed(1)}s${session.ultimateCharged ? " \u26A1 ready" : ""}`;
     if (this.dom.comboChip.textContent !== text) this.dom.comboChip.textContent = text;
+    this.dom.comboChip.style.setProperty("--combo-left", String(Math.min(1, left / 4)));
     this.dom.comboChip.classList.toggle("hot", combo >= 20);
+    this.dom.comboChip.classList.toggle("expiring", left <= 1);
   }
 
   /** The Hollow Ring standing, while a run is live. */
@@ -3043,7 +3750,7 @@ export class UIManager {
         case "levelup":
           this.pushLog(`Level up! You are now level ${event.level}.`, "good");
           this.toast(t("levelUp", { level: event.level }), "good");
-          this.announceUnlocks(event.level);
+          this.announceUnlocks(event.level, event.gains);
           this.sfx.level();
           this.abilitySignature = "";
           shouldPersist = true;
@@ -3081,8 +3788,14 @@ export class UIManager {
           if (event.qty > 0) this.pushLog(`Picked up ${event.qty}x ${getItem(event.itemId).name}.`, "info");
           break;
         }
-        case "loot":
+        case "loot": {
+          const item = getItem(event.itemId);
+          const rank = UIManager.rarityRank.indexOf(item.rarity);
+          // Every drop gets a line, but only rare and better is worth interrupting you for.
+          this.pushLog(`Found ${event.qty > 1 ? `${event.qty}x ` : ""}${item.name}.`, rank >= 2 ? "good" : "info");
+          if (rank >= 2) this.toast(`${item.rarity.toUpperCase()} — ${item.name}`, "good");
           break;
+        }
         case "reaction":
           this.pushLog(`${event.name}! ${event.text}`, "good");
           break;
@@ -3164,13 +3877,27 @@ export class UIManager {
 
   private logLines: { text: string; tone: string }[] = [];
 
+  /** Rarity ranking, so a drop can be compared without importing the screen table. */
+  private static readonly rarityRank: readonly string[] = ["common", "uncommon", "rare", "epic", "legendary"];
+
   /**
    * On a level-up, say what the player actually gained: a new skill, a new talent tier, or both.
    * Otherwise a level-up is just a number and the new button goes unnoticed.
    */
-  private announceUnlocks(level: number): void {
+  private announceUnlocks(
+    level: number,
+    gains?: { maxHp: number; maxResource: number; attack: number; defense: number },
+  ): void {
     const session = this.session;
     if (!session) return;
+    if (gains) {
+      const parts: string[] = [];
+      if (gains.maxHp) parts.push(`${gains.maxHp} health`);
+      if (gains.attack) parts.push(`${gains.attack} attack`);
+      if (gains.defense) parts.push(`${gains.defense} defence`);
+      if (gains.maxResource) parts.push(`${gains.maxResource} resource`);
+      if (parts.length) this.pushLog(`Level ${level} gave you ${parts.join(", ")}.`, "good");
+    }
     const skills = session.classInfo.abilities.filter((ability) => ability.unlockLevel === level);
     for (const skill of skills) {
       this.toast(`New skill: ${skill.name}. Press ${session.classInfo.abilities.indexOf(skill) + 1}.`, "good");
@@ -3184,6 +3911,16 @@ export class UIManager {
     }
     if (level % 10 === 0) {
       this.pushLog(`Level ${level}. Master Kael will have something to say about that.`, "info");
+    }
+    const nextSkill = session.classInfo.abilities
+      .filter((ability) => ability.unlockLevel > level)
+      .sort((a, b) => a.unlockLevel - b.unlockLevel)[0];
+    if (nextSkill) {
+      this.pushLog(`Next skill: ${nextSkill.name} at level ${nextSkill.unlockLevel}.`, "info");
+    } else {
+      const nextTier = tree.tiers.filter((entry) => (entry.choices[0]?.level ?? 0) > level).sort((a, b) => (a.choices[0]?.level ?? 0) - (b.choices[0]?.level ?? 0))[0];
+      const at = nextTier?.choices[0]?.level;
+      if (at) this.pushLog(`Next talent tier at level ${at}.`, "info");
     }
   }
 

@@ -35,6 +35,7 @@ const itemStackSchema = z.object({
   itemId: z.string().min(1),
   qty: z.number().int().min(1).max(9999),
   instance: itemInstanceSchema.optional(),
+  locked: z.boolean().optional(),
 });
 
 const equipmentSchema = z.object({
@@ -77,6 +78,7 @@ const statsSchema = z.object({
   flawlessFights: z.number().int().min(0).default(0),
   bestCombo: z.number().int().min(0).default(0),
   weaknessHits: z.number().int().min(0).default(0),
+  resistedHits: z.number().int().min(0).default(0),
   bestDummyHit: z.number().int().min(0).default(0),
   bestDummyCombo: z.number().int().min(0).default(0),
   gemsFused: z.number().int().min(0).default(0),
@@ -350,7 +352,7 @@ export function createCharacter(name: string, classId: ClassId, options: { id?: 
     rngState: (Math.floor(Math.random() * 0xffffffff) >>> 0) || 1,
     createdAt: now,
     updatedAt: now,
-    stats: { monstersSlain: 0, bossesSlain: 0, deaths: 0, chestsOpened: 0, questsCompleted: 0, goldEarned: 0, itemsFound: 0, potionsUsed: 0, perfectDodges: 0, bestHit: 0, distanceWalked: 0, bestStreak: 0, bountyGold: 0, flawlessFights: 0, bestCombo: 0, weaknessHits: 0, bestDummyHit: 0, bestDummyCombo: 0, gemsFused: 0, tellsDodged: 0, mimicsSprung: 0, bloodMoons: 0, gambledGold: 0, gambledItems: 0 },
+    stats: { monstersSlain: 0, bossesSlain: 0, deaths: 0, chestsOpened: 0, questsCompleted: 0, goldEarned: 0, itemsFound: 0, potionsUsed: 0, perfectDodges: 0, bestHit: 0, distanceWalked: 0, bestStreak: 0, bountyGold: 0, flawlessFights: 0, bestCombo: 0, weaknessHits: 0, resistedHits: 0, bestDummyHit: 0, bestDummyCombo: 0, gemsFused: 0, tellsDodged: 0, mimicsSprung: 0, bloodMoons: 0, gambledGold: 0, gambledItems: 0 },
     achievements: [],
     waypoints: ["village"],
     petXp: 0,

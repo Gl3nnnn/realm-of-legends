@@ -1245,13 +1245,44 @@ input[type="text"]:focus {
 }
 
 .buff-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   font-size: 10px;
   background: rgba(30, 24, 40, 0.9);
   border: 1px solid #51425f;
+  border-left-width: 3px;
   border-radius: 4px;
-  padding: 4px 7px;
+  padding: 3px 7px;
   color: #d9c8ff;
+  white-space: nowrap;
 }
+/* The buff's own colour, so a defence buff and a speed buff are told apart at a glance. */
+.buff-chip-attack { border-left-color: #ff7a59; }
+.buff-chip-defense { border-left-color: #6fa8ff; }
+.buff-chip-moveSpeed { border-left-color: #6fe0c0; }
+.buff-chip-maxHp { border-left-color: #ff6f8e; }
+
+.buff-icon {
+  font-style: normal;
+  font-size: 9px;
+  opacity: 0.75;
+}
+
+.buff-amount {
+  font-weight: 700;
+  color: #fff3c4;
+}
+
+.buff-name {
+  opacity: 0.82;
+}
+
+.buff-time {
+  font-variant-numeric: tabular-nums;
+  color: #a996c4;
+}
+
 
 /* One left-hand column for every small chip: streak, bounty, companion, then effects.
    Each one takes its own row, so they queue instead of landing on top of each other. */
@@ -1269,7 +1300,8 @@ input[type="text"]:focus {
 
 /* The hit chain: the one HUD line that says "do not get hit right now". */
 .combo-chip {
-  position: static;
+  position: relative;
+  overflow: hidden;
   font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.04em;
@@ -8328,4 +8360,2093 @@ html[data-performance="on"] .panel.panel-swap .panel-body > * {
 
 @media (prefers-reduced-motion: reduce) {
   .screen-fade.enter { animation-duration: 0.12s; }
+}
+
+/* Narrow screens: the top bar stacks instead of squeezing. The vitals keep the
+   full width on the first row, and the buttons, zone card and map line up in a
+   full-width row underneath, so the zone name can never be clipped again. */
+@media (max-width: 560px) {
+  .hud-top-left {
+    width: 100%;
+  }
+
+  .hud-top-left > .portrait-frame {
+    width: 40px;
+    height: 40px;
+  }
+
+  .hud-top-right,
+  #hud.map-collapsed .hud-top-right {
+    top: calc(max(8px, env(safe-area-inset-top)) + 100px);
+    left: max(8px, env(safe-area-inset-left));
+    right: max(8px, env(safe-area-inset-right));
+    width: auto;
+    max-width: none;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 5px;
+    justify-items: stretch;
+  }
+
+  .hud-controls {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .zone-card {
+    grid-column: 1;
+    grid-row: 2;
+    width: 100%;
+    max-width: none;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    text-align: left;
+  }
+
+  #hud-zone {
+    text-align: left;
+    flex: 1 1 100%;
+    overflow-wrap: anywhere;
+  }
+
+  #minimap,
+  #hud.map-collapsed #minimap {
+    grid-column: 2;
+    grid-row: 2;
+    width: 76px;
+    height: 57px;
+    align-self: start;
+  }
+
+  .minimap-key,
+  #hud.map-collapsed .minimap-key {
+    display: none;
+  }
+
+  /* The bars under the top bar move down with it, so nothing hides behind it. */
+  .boss-bar {
+    top: calc(max(8px, env(safe-area-inset-top)) + 190px);
+    width: min(84vw, 360px);
+  }
+
+  .buff-bar {
+    top: calc(max(8px, env(safe-area-inset-top)) + 240px);
+    left: max(8px, env(safe-area-inset-left));
+    max-width: 60vw;
+  }
+
+  .chip-stack {
+    top: calc(max(8px, env(safe-area-inset-top)) + 278px);
+    left: max(8px, env(safe-area-inset-left));
+    max-width: 62vw;
+  }
+}
+
+
+/* -- The pause screen: who you are, then everywhere you might want to go. */
+.pause-hero {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px;
+  margin-bottom: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.05), rgba(0, 0, 0, 0.18));
+  border-left: 3px solid var(--pause-tint, #d4af37);
+}
+
+.pause-portrait {
+  flex: 0 0 auto;
+  width: 54px;
+  height: 54px;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-display, Georgia, serif);
+  font-size: 26px;
+  color: #12100c;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff, var(--pause-tint, #d4af37));
+  box-shadow: 0 0 14px -3px var(--pause-tint, #d4af37);
+}
+
+.pause-who { min-width: 0; }
+.pause-name {
+  font-family: var(--font-display, Georgia, serif);
+  font-size: 19px;
+  line-height: 1.2;
+  margin-bottom: 3px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pause-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.pause-stat {
+  padding: 8px 6px;
+  text-align: center;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(0, 0, 0, 0.22);
+}
+
+.pause-stat-label {
+  display: block;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-dim, #9a9a9a);
+  margin-bottom: 3px;
+}
+
+.pause-stat-value {
+  display: block;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.pause-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.pause-action {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 10px 12px;
+  text-align: left;
+  min-height: 0;
+}
+
+.pause-action-label { font-size: 14px; }
+.pause-action-hint {
+  font-size: 11px;
+  opacity: 0.62;
+  font-weight: 400;
+}
+
+.pause-footer {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.pause-footer .btn { flex: 1 1 0; min-width: 130px; }
+.pause-save { border-color: rgba(120, 200, 140, 0.4); }
+.pause-exit { border-color: rgba(200, 120, 120, 0.34); }
+.pause-hint { text-align: center; }
+
+@media (max-width: 560px) {
+  .pause-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pause-grid { grid-template-columns: minmax(0, 1fr); }
+  .pause-footer .btn { flex: 1 1 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pause-action, .pause-portrait { transition: none; }
+}
+/* -- Frame-rate readout: only there when you switch it on --------------- */
+.fps-chip {
+  align-self: flex-start;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 0.68rem;
+  letter-spacing: 0.06em;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(10, 12, 18, 0.72);
+  color: #cfd6e4;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.fps-chip.good { color: #8ef0b0; border-color: rgba(142, 240, 176, 0.4); }
+.fps-chip.warn { color: #ffcf7a; border-color: rgba(255, 207, 122, 0.4); }
+.fps-chip.bad { color: #ff8f8f; border-color: rgba(255, 143, 143, 0.45); }
+
+/* -- A locked bag slot: a small padlock mark, and no bulk sell ---------- */
+.slot-lock {
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  font-size: 0.55rem;
+  line-height: 1;
+  color: #ffd79a;
+  text-shadow: 0 0 6px rgba(255, 190, 90, 0.6);
+  pointer-events: none;
+}
+
+.inv-slot:has(.slot-lock) {
+  box-shadow: inset 0 0 0 1px rgba(255, 200, 120, 0.45);
+}
+
+/* -- The full zone map: one canvas big enough to plan a route on. */
+.fullmap-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin-bottom: 10px;
+}
+
+.fullmap-title {
+  font-family: var(--font-display, serif);
+  font-size: 20px;
+  letter-spacing: 0.04em;
+  color: var(--gold, #e8c05a);
+}
+
+#fullmap {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line, rgba(232, 192, 90, 0.28));
+  border-radius: 10px;
+  background: #8c7b5e;
+  image-rendering: pixelated;
+}
+
+.fullmap-key {
+  margin-top: 10px;
+}
+
+/* -- The death card's damage ledger: what actually wore the hero down. */
+
+.death-ledger {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  text-align: left;
+}
+
+.death-ledger > .death-label {
+  display: block;
+  margin-bottom: 6px;
+}
+
+.death-source-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.death-source {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: baseline;
+  gap: 8px;
+  padding: 3px 6px 3px 8px;
+  border-radius: 4px;
+  border-left: 3px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.04);
+  font-size: 0.82em;
+}
+
+.death-source[data-element="fire"] { border-left-color: #ff8a3d; }
+.death-source[data-element="ice"] { border-left-color: #7fd4ff; }
+.death-source[data-element="shadow"] { border-left-color: #a97bff; }
+.death-source[data-element="holy"] { border-left-color: #ffe08a; }
+.death-source[data-element="nature"] { border-left-color: #7fdc8a; }
+.death-source[data-element="poison"] { border-left-color: #9dff6b; }
+.death-source[data-element="arcane"] { border-left-color: #c58cff; }
+.death-source[data-element="lightning"] { border-left-color: #8fb6ff; }
+.death-source[data-element="wind"] { border-left-color: #b8e8e0; }
+.death-source[data-element="physical"] { border-left-color: #cfd6e0; }
+
+.death-source-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.death-source-hits {
+  font-size: 0.86em;
+  opacity: 0.62;
+}
+
+.death-source-value {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: #ff9fa0;
+}
+
+/* -- Settings search: one box that hides every row it does not match. */
+
+.settings-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.settings-search input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(0, 0, 0, 0.35);
+  color: inherit;
+  font: inherit;
+  font-size: 0.88em;
+}
+
+.settings-search input:focus {
+  outline: none;
+  border-color: rgba(255, 214, 130, 0.55);
+  box-shadow: 0 0 0 2px rgba(255, 214, 130, 0.14);
+}
+
+.settings-search-note {
+  font-size: 0.78em;
+  opacity: 0.62;
+  white-space: nowrap;
+}
+
+.settings-no-match {
+  padding: 14px;
+  text-align: center;
+  font-size: 0.88em;
+  opacity: 0.7;
+}
+.settings-filtered {
+  display: none !important;
+}
+
+/* -- The kit preview on the creation screen: one card per skill,
+      carrying its icon, element colour, cost, reach and description. -- */
+.kit-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kit-card {
+  display: flex;
+  gap: 9px;
+  padding: 8px 9px;
+  background: linear-gradient(180deg, #241d2e, #1b1622);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-left: 2px solid var(--kit-el, #7a7288);
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35);
+}
+
+.kit-icon {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  background: radial-gradient(circle at 50% 40%, rgba(255, 255, 255, 0.09), rgba(0, 0, 0, 0.5));
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07), 0 0 10px -4px var(--kit-el, #7a7288);
+}
+
+.kit-body {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.kit-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.kit-head b {
+  color: #ecdfcf;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.kit-band {
+  flex: 0 0 auto;
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--kit-el, #9a92a8);
+  opacity: 0.9;
+}
+
+.kit-meta {
+  font-size: 9px;
+  color: #8d8499;
+  letter-spacing: 0.01em;
+}
+
+.kit-text {
+  font-size: 10px;
+  line-height: 1.35;
+  color: #b6adc2;
+}
+
+.kit-card:hover {
+  border-color: rgba(255, 255, 255, 0.12);
+  border-left-color: var(--kit-el, #7a7288);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35), 0 0 14px -6px var(--kit-el, #7a7288);
+}
+
+@media (max-width: 720px) {
+  .kit-list {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Phase marks: bosses turn at 66% and 33%, so show those lines on the bar. */
+.bar.boss {
+  position: relative;
+  overflow: hidden;
+}
+
+.bar.boss .bar-fill {
+  position: relative;
+  z-index: 1;
+}
+
+.boss-notch {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  z-index: 2;
+  background: rgba(0, 0, 0, 0.72);
+  box-shadow: 0 0 0 1px rgba(255, 226, 168, 0.4);
+  pointer-events: none;
+}
+
+/* The bar heats up as the fight turns: calm, then ember, then white-hot. */
+#boss-bar[data-phase="1"] .bar.boss .bar-fill {
+  background: linear-gradient(180deg, #d4622c, #8a2c14);
+}
+
+#boss-bar[data-phase="2"] .bar.boss .bar-fill {
+  background: linear-gradient(180deg, #f0a24a, #a83a12);
+  box-shadow: 0 0 10px rgba(240, 120, 60, 0.55);
+}
+
+
+/* -- The photo roll: the last shots taken in photo mode ------------------------------ */
+
+.photos-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.photos-clear {
+  flex: 0 0 auto;
+}
+
+.photos-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 48px 20px;
+  text-align: center;
+}
+
+.photos-empty-art {
+  font-size: 40px;
+  color: var(--gold, #d6b260);
+  opacity: 0.5;
+}
+
+.photos-empty-title {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.photos-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 14px;
+}
+
+.photo-card {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid rgba(214, 178, 96, 0.22);
+  border-radius: 10px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.03);
+  transition: border-color 140ms ease, transform 140ms ease;
+}
+
+.photo-card:hover,
+.photo-card:focus-within {
+  border-color: rgba(214, 178, 96, 0.5);
+  transform: translateY(-1px);
+}
+
+.photo-thumb {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  background: #0b0a10;
+}
+
+.photo-meta {
+  padding: 8px 10px 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.photo-place {
+  font-size: 13px;
+  font-weight: 700;
+  color: #f4efe6;
+}
+
+.photo-actions {
+  display: flex;
+  gap: 6px;
+  padding: 6px 10px 10px;
+}
+
+.photo-share,
+.photo-drop {
+  flex: 1 1 auto;
+  font-size: 12px;
+  padding: 5px 8px;
+}
+
+.photo-drop {
+  flex: 0 0 auto;
+  color: rgba(244, 239, 230, 0.7);
+}
+
+.photo-drop:hover,
+.photo-drop:focus-visible {
+  color: #ff9b8a;
+}
+
+@media (max-width: 560px) {
+  .photos-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* What the next level brings, so a hero can see the reward before the bar fills. */
+.pause-next {
+  color: #e8c87a;
+  margin-top: 2px;
+  letter-spacing: 0.01em;
+}
+
+/* The line under the big map: tells you a door is a door before you tap it. */
+.fullmap-hint {
+  margin: 8px 0 2px;
+  text-align: center;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: var(--parchment-dim, #b9a377);
+}
+
+/* Gear sets on the character sheet: which tiers are live, and what the next
+   piece would add, so a three-of-four set is visible instead of silent. */
+.set-section {
+  margin-top: 12px;
+}
+
+.set-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.set-card {
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-left: 3px solid rgba(255, 255, 255, 0.16);
+  border-radius: 8px;
+  background: rgba(12, 14, 22, 0.55);
+  padding: 8px 10px;
+}
+
+.set-card.active {
+  border-left-color: var(--gold, #e8c05a);
+  background: linear-gradient(90deg, rgba(232, 192, 90, 0.1), rgba(12, 14, 22, 0.55) 45%);
+}
+
+.set-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 5px;
+}
+
+.set-name {
+  font-weight: 700;
+  color: #f2e7c8;
+  font-size: 13px;
+}
+
+.set-count {
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: rgba(242, 231, 200, 0.6);
+}
+
+.set-tier {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  padding: 2px 0;
+  opacity: 0.42;
+  font-size: 12px;
+  color: #cfd6e4;
+}
+
+.set-tier.on {
+  opacity: 1;
+  color: #e9eefc;
+}
+
+.set-tier-count {
+  flex: 0 0 16px;
+  height: 16px;
+  line-height: 16px;
+  text-align: center;
+  border-radius: 50%;
+  font-size: 10px;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.set-tier.on .set-tier-count {
+  background: var(--gold, #e8c05a);
+  color: #1a1408;
+}
+
+.set-next {
+  margin-top: 5px;
+  font-size: 11px;
+  color: rgba(232, 192, 90, 0.82);
+}
+
+.set-next.complete {
+  color: #7ee0a5;
+}
+
+/* Diary filter chips: one row that narrows the page by kind. */
+.diary-chips {
+  margin: 8px 0 10px;
+  flex-wrap: wrap;
+}
+.diary-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+}
+.diary-chip-count {
+  min-width: 15px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.35);
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 15px;
+  text-align: center;
+}
+.diary-chip.active .diary-chip-count {
+  background: rgba(0, 0, 0, 0.5);
+  color: var(--gold);
+}
+/* Buy amount chips: one potion or a full stack, chosen before you press Buy. */
+.shop-qty-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 0 8px;
+}
+
+.qty-chip {
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(232, 192, 90, 0.28);
+  background: rgba(0, 0, 0, 0.28);
+  color: var(--muted);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: border-color 120ms ease, color 120ms ease, background 120ms ease;
+}
+
+.qty-chip:hover,
+.qty-chip:focus-visible {
+  border-color: rgba(232, 192, 90, 0.7);
+  color: var(--gold);
+  outline: none;
+}
+
+.qty-chip.active {
+  border-color: var(--gold);
+  background: rgba(232, 192, 90, 0.18);
+  color: var(--gold);
+}
+
+/* Quest tracker fold: one small chevron that folds the whole stack away, remembered
+   between sessions so a player who does not want it never sees it twice. */
+.quest-fold {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  justify-self: end;
+  min-width: 26px;
+  padding: 3px 9px;
+  border: 1px solid rgba(201, 169, 95, 0.4);
+  border-radius: 999px;
+  background: rgba(20, 17, 27, 0.9);
+  color: var(--gold);
+  font: inherit;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  opacity: 0.5;
+  transition: opacity 0.15s ease, background 0.15s ease, transform 0.12s ease;
+}
+
+.quest-fold:hover,
+.quest-fold:focus-visible {
+  opacity: 1;
+  background: rgba(38, 31, 47, 0.95);
+}
+
+.quest-fold:active {
+  transform: translateY(1px);
+}
+
+.quest-fold-mark {
+  font-size: 11px;
+  line-height: 1;
+}
+
+.quest-tracker.collapsed .quest-fold {
+  opacity: 0.85;
+}
+
+.quest-tracker.collapsed > *:not(.quest-fold) {
+  display: none;
+}
+
+:root[data-motion="reduced"] .quest-fold {
+  transition: none;
+}
+
+/* The vault's filter row and the muted squares behind it. */
+.vault-chips {
+  margin: 0 0 10px;
+  flex-wrap: wrap;
+}
+
+/* A stack the chosen filter excludes: still tappable, just stepped back. */
+.vault-muted {
+  opacity: 0.28;
+  filter: saturate(0.3);
+}
+
+.vault-muted:hover,
+.vault-muted:focus-visible {
+  opacity: 0.75;
+  filter: saturate(0.8);
+}
+
+/* What one temper actually buys, so gold and ore are spent knowing the number. */
+.temper-preview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin: 4px 0 2px;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.temper-gain {
+  padding: 1px 6px;
+  border: 1px solid rgba(232, 192, 90, 0.45);
+  border-radius: 4px;
+  background: rgba(232, 192, 90, 0.12);
+  color: var(--gold);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.temper-gain.socket {
+  border-color: rgba(140, 200, 255, 0.5);
+  background: rgba(140, 200, 255, 0.12);
+  color: #a8d8ff;
+}
+
+/* The sitting block on the Records page: what this stretch of play added, sat
+   above the lifetime totals so a fresh hero's progress is not buried in history. */
+.sitting-grid .stat-cell {
+  border-left: 2px solid rgba(226, 180, 96, 0.45);
+  background: linear-gradient(180deg, rgba(226, 180, 96, 0.07), rgba(0, 0, 0, 0));
+}
+
+.sitting-grid .stat-cell.lead {
+  border-left-color: var(--gold);
+  box-shadow: 0 0 0 1px rgba(226, 180, 96, 0.16) inset;
+}
+
+.sitting-grid .stat-cell.lead .stat-value {
+  color: var(--gold);
+}
+
+.sitting-grid .stat-note {
+  color: rgba(226, 180, 96, 0.85);
+}
+
+/* -- The hero list: one press back into your last hero, and what each one needs -- */
+.save-continue {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  margin: 0 0 18px;
+  padding: 14px 18px;
+  text-align: left;
+  cursor: pointer;
+  color: var(--ink);
+  background:
+    linear-gradient(120deg, color-mix(in srgb, var(--gold) 14%, transparent), transparent 62%),
+    var(--panel-2);
+  border: 1px solid color-mix(in srgb, var(--gold) 46%, transparent);
+  border-radius: var(--r-lg);
+  box-shadow: 0 12px 26px -20px var(--gold);
+  transition: transform 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.save-continue:hover,
+.save-continue:focus-visible {
+  transform: translateY(-2px);
+  border-color: var(--gold);
+  box-shadow: 0 16px 30px -18px var(--gold);
+}
+
+.save-continue-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.save-continue-label {
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--gold);
+  font-family: var(--font-pixel);
+}
+
+.save-continue-name {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.save-continue-where {
+  font-size: 11.5px;
+  color: var(--ink-dim);
+}
+
+.save-continue-go {
+  flex-shrink: 0;
+  padding: 7px 14px;
+  border-radius: 999px;
+  font-family: var(--font-pixel);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: #1b1409;
+  background: linear-gradient(180deg, var(--gold-bright), var(--gold));
+}
+
+.save-card.last-played {
+  border-color: color-mix(in srgb, var(--gold) 40%, transparent);
+}
+
+.save-last {
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-family: var(--font-pixel);
+  font-size: 8px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  vertical-align: middle;
+  color: var(--gold);
+  border: 1px solid color-mix(in srgb, var(--gold) 42%, transparent);
+  background: color-mix(in srgb, var(--gold) 12%, transparent);
+}
+
+.save-needs {
+  margin-top: 7px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  font-size: 11.5px;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--gold) 10%, transparent);
+  border-left: 2px solid color-mix(in srgb, var(--gold) 62%, transparent);
+}
+
+.reduce-motion .save-continue:hover,
+.reduce-motion .save-continue:focus-visible {
+  transform: none;
+}
+
+/* The bag and vault search boxes sit inside the chip toolbar rather than on their own
+   line, so they take the shelf width and a slightly smaller field than the class picker. */
+.bag-search {
+  max-width: none;
+  margin: 8px 0 2px;
+}
+
+.bag-search input {
+  min-height: 36px;
+  padding: 7px 11px;
+  font-size: 13px;
+}
+
+/* A skill's real numbers, read with your own attack, above the cost line. */
+.ability-power {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 2px 0 8px;
+}
+
+.ability-power-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.05);
+  font-size: 11px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.ability-power-chip i {
+  font-style: normal;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-size: 9px;
+  opacity: 0.66;
+}
+
+.ability-power-chip b {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--card-element, #fff);
+}
+
+/* Leaving a run is the one pause button that can cost you something, so it asks first. */
+.pause-footer {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+.pause-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid rgba(200, 120, 120, 0.34);
+  border-radius: 10px;
+  background: linear-gradient(180deg, rgba(60, 26, 26, 0.5), rgba(28, 18, 18, 0.5));
+  animation: pauseConfirmIn 160ms ease-out both;
+}
+@keyframes pauseConfirmIn {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.pause-confirm-text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #f0d9d2;
+}
+.pause-confirm-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.pause-confirm-row .btn {
+  flex: 1 1 0;
+  min-width: 132px;
+}
+@media (max-width: 560px) {
+  .pause-confirm-row .btn { flex: 1 1 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pause-confirm { animation: none; }
+}
+
+/* Where a piece comes from, so a rare drop has a destination instead of a wish */
+.item-source {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 0.82rem;
+}
+
+.item-source-label {
+  color: var(--gold);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-size: 0.68rem;
+}
+
+.item-source-row {
+  color: var(--text-dim, #b9b4a8);
+}
+
+.item-source-row b {
+  color: var(--text, #f2ede0);
+  font-weight: 600;
+}
+
+/* A counter and an anvil read differently from a corpse, so the eye can sort them */
+.item-source-row.src-vendor {
+  color: #9fd0c4;
+}
+
+.item-source-row.src-craft {
+  color: #d9b48a;
+}
+
+.item-source.none {
+  color: var(--text-dim, #b9b4a8);
+  font-style: italic;
+}
+
+/* A shaved cost or cooldown shows the saving beside the real number, so a mastered
+   skill reads as cheaper than the class table instead of looking untouched. */
+.ability-card-stat .stat-cut {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 0 4px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 700;
+  color: #7ee0a8;
+  background: rgba(126, 224, 168, 0.14);
+  border: 1px solid rgba(126, 224, 168, 0.35);
+  vertical-align: middle;
+}
+
+/* -- Dodge readiness: the one defensive move gets a readout --------------- */
+.dodge-chip {
+  position: relative;
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  overflow: hidden;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 0.68rem;
+  letter-spacing: 0.06em;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(10, 12, 18, 0.72);
+  color: #cfd6e4;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+  transition: color 120ms ease, border-color 120ms ease;
+}
+
+.dodge-chip .dodge-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--fill, 100%);
+  background: rgba(255, 255, 255, 0.1);
+  transition: width 90ms linear;
+}
+
+.dodge-chip .dodge-mark,
+.dodge-chip .dodge-text {
+  position: relative;
+}
+
+.dodge-chip .dodge-mark {
+  font-size: 0.8rem;
+  line-height: 1;
+}
+
+/* Ready: a quiet steady state, so a dodge you can use never grabs the eye. */
+.dodge-chip.ready {
+  color: #cfe6ff;
+  border-color: rgba(143, 200, 255, 0.42);
+}
+
+.dodge-chip.ready .dodge-fill {
+  display: none;
+}
+
+/* Recharging: the fill crawls across and the seconds count down. */
+.dodge-chip.cooling {
+  color: #9aa4b6;
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+/* Mid-roll: the hero is briefly untouchable, so the chip says so. */
+.dodge-chip.blurred {
+  color: #a8f0ff;
+  border-color: rgba(168, 240, 255, 0.7);
+  box-shadow: 0 0 8px rgba(168, 240, 255, 0.35);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dodge-chip,
+  .dodge-chip .dodge-fill {
+    transition: none;
+  }
+}
+
+/* The chain's clock: how long you have before the momentum drops. */
+.combo-chip::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 2px;
+  width: calc(var(--combo-left, 0) * 100%);
+  background: currentColor;
+  opacity: 0.7;
+  transition: width 0.1s linear;
+}
+
+.combo-chip.expiring {
+  border-color: #e8a33a;
+  color: #ffd68a;
+  background: rgba(60, 36, 8, 0.95);
+  box-shadow: 0 0 16px rgba(232, 163, 58, 0.5);
+  animation: streak-pop 0.22s ease-out, combo-warn 0.6s ease-in-out infinite;
+}
+
+@keyframes combo-warn {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.72; }
+}
+/* The way home: the recall on H has a short cooldown and a boss block, and neither was ever shown. */
+.recall-chip {
+  position: relative;
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  overflow: hidden;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 0.68rem;
+  letter-spacing: 0.06em;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(10, 12, 18, 0.72);
+  color: #cfd6e4;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+  transition: color 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.recall-chip .recall-mark {
+  color: #8fa2c0;
+  font-size: 0.78rem;
+  line-height: 1;
+  transition: color 120ms ease;
+}
+
+.recall-chip.ready .recall-mark {
+  color: #7fd6a6;
+}
+
+.recall-chip.ready {
+  border-color: rgba(127, 214, 166, 0.42);
+}
+
+.recall-chip.cooling {
+  color: #b9a06a;
+  border-color: rgba(212, 168, 84, 0.4);
+}
+
+.recall-chip.cooling .recall-mark {
+  color: #b9a06a;
+}
+
+.recall-chip.blocked {
+  color: #e08a7a;
+  border-color: rgba(224, 138, 122, 0.55);
+  box-shadow: 0 0 10px rgba(224, 138, 122, 0.18);
+}
+
+.recall-chip.blocked .recall-mark {
+  color: #e08a7a;
+}
+
+.recall-chip.athand {
+  color: #8fa2c0;
+  border-color: rgba(143, 162, 192, 0.28);
+  opacity: 0.72;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .recall-chip {
+    transition: none;
+  }
+}
+
+/* Narrow screens already stack the top bar, so the chip cluster folds with it. */
+@media (max-width: 560px) {
+  .recall-chip {
+    font-size: 0.64rem;
+    padding: 2px 7px;
+  }
+}
+
+/* The ultimate's shine used to sweep at full strength on every hero, always, which
+   made the gold rim mean nothing. The quiet state is now a faint glint and the
+   charged state is the real sweep, so the gold says the momentum chain is high.
+   The skill is never locked either way - this is a look, not a gate. */
+.ultimate-shine {
+  opacity: 0.32;
+}
+
+.ability-slot.ultimate.charged .ultimate-shine {
+  opacity: 1;
+}
+
+.ability-slot.ultimate.charged {
+  border-color: #ffe6a3;
+  box-shadow: 0 0 0 1px rgba(255, 231, 163, 0.7), 0 0 16px rgba(232, 192, 90, 0.5) inset,
+    0 0 10px rgba(255, 214, 110, 0.45);
+}
+
+/* Reduced motion keeps the brightness change but never animates it. */
+html[data-motion="reduced"] .ability-slot.ultimate.charged .ultimate-shine {
+  opacity: 1;
+}
+/* How far along each goal is: "12 of 25" beside the name, plus a thin bar that
+   fills as the count climbs, so a long goal reads as progress, not a wall. */
+.achv-count {
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(180, 160, 120, 0.35);
+  background: rgba(20, 18, 14, 0.55);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #cbbd9a;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.achv-row.earned .achv-count {
+  display: none;
+}
+
+.achv-row.stalled .achv-count {
+  border-color: rgba(180, 70, 60, 0.45);
+  color: #c98b7f;
+}
+
+.achv-bar {
+  display: block;
+  height: 4px;
+  margin-top: 6px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.45);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+}
+
+.achv-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #6b5a34, #d8b55c);
+  box-shadow: 0 0 6px rgba(216, 181, 92, 0.45);
+  transition: width 220ms ease-out;
+}
+
+.achv-row.stalled .achv-bar > span {
+  background: linear-gradient(90deg, #5a2a26, #a5564b);
+}
+
+body.reduce-motion .achv-bar > span {
+  transition: none;
+}
+
+/* -- The story so far: five chapters, the boss that gates each, and the road ahead -- */
+.story-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.story-row {
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-left: 3px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  padding: 9px 12px;
+  background: rgba(0, 0, 0, 0.22);
+}
+
+.story-row.done {
+  border-left-color: #6fbf73;
+  background: rgba(111, 191, 115, 0.06);
+}
+
+.story-row.current {
+  border-left-color: #d8b25a;
+  background: rgba(216, 178, 90, 0.09);
+  box-shadow: 0 0 0 1px rgba(216, 178, 90, 0.18) inset;
+}
+
+.story-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.story-act {
+  font-size: 10px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: #8d8577;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 999px;
+  padding: 1px 7px;
+}
+
+.story-state {
+  margin-left: auto;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.story-state.done { color: #6fbf73; }
+.story-state.now { color: #d8b25a; }
+.story-state.dim { color: #6d675d; }
+
+.story-text {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #bdb5a6;
+}
+
+.story-gate {
+  margin-top: 6px;
+  font-size: 11px;
+  color: #8d8577;
+}
+
+.story-row.done .story-gate { color: #5f8d62; }
+.story-row.current .story-gate { color: #c9a44f; }
+
+.story-next {
+  margin-top: 10px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px dashed rgba(216, 178, 90, 0.4);
+  background: rgba(216, 178, 90, 0.06);
+  font-size: 12px;
+  color: #cdc4b4;
+}
+
+.story-next strong { color: #e2cd92; }
+
+/* Heroes whose save could not be read. Shown under the roster so nothing is
+   silently dropped: the player can download the raw data or free the slot. */
+.broken-saves {
+  margin-top: 18px;
+  padding: 14px 16px;
+  border: 1px solid rgba(220, 90, 80, 0.45);
+  border-radius: 10px;
+  background: linear-gradient(180deg, rgba(60, 16, 16, 0.55), rgba(28, 12, 14, 0.7));
+}
+
+.broken-saves .small-title {
+  color: var(--danger, #ff8b7d);
+  margin-bottom: 4px;
+}
+
+.broken-save {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.broken-save:first-of-type {
+  margin-top: 10px;
+}
+
+.broken-save-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.broken-save-text strong {
+  font-size: 0.95rem;
+}
+
+.broken-save-text .small {
+  overflow-wrap: anywhere;
+}
+
+.broken-save-actions {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+@media (max-width: 560px) {
+  .broken-save {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .broken-save-actions {
+    justify-content: flex-end;
+  }
+}
+
+/* The screen a player gets when the game itself cannot start. */
+.boot-fail {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px max(16px, env(safe-area-inset-left));
+  overflow-y: auto;
+  background: radial-gradient(circle at 50% 0%, #2b2136 0%, #14101a 55%, #0b0810 100%);
+  color: #e8e2f0;
+  text-align: center;
+  animation: boot-fail-in 260ms ease-out both;
+}
+
+@keyframes boot-fail-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.boot-fail h1 {
+  margin: 0;
+  font-size: clamp(1.1rem, 2.6vw, 1.55rem);
+  letter-spacing: 0.02em;
+  color: #f3d9a4;
+}
+
+.boot-fail-detail {
+  max-width: 44ch;
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.5;
+  color: #c9bfda;
+}
+
+.boot-fail-steps {
+  max-width: 44ch;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+  text-align: left;
+}
+
+.boot-fail-steps li {
+  position: relative;
+  padding: 7px 10px 7px 26px;
+  border: 1px solid #33283f;
+  border-radius: 8px;
+  background: #1a1422;
+  font-size: 0.82rem;
+  line-height: 1.4;
+  color: #cec5dd;
+}
+
+.boot-fail-steps li::before {
+  content: "";
+  position: absolute;
+  left: 11px;
+  top: 13px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #f3d9a4;
+}
+
+.boot-fail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.boot-fail-note {
+  min-height: 1.2em;
+  font-size: 0.78rem;
+  color: #9f94b4;
+}
+
+.boot-fail-tech {
+  width: min(44ch, 100%);
+  border: 1px solid #2c2337;
+  border-radius: 8px;
+  background: #150f1d;
+  text-align: left;
+}
+
+.boot-fail-tech summary {
+  padding: 7px 10px;
+  font-size: 0.78rem;
+  color: #a99cbe;
+  cursor: pointer;
+}
+
+.boot-fail-tech pre {
+  margin: 0;
+  padding: 0 10px 10px;
+  max-height: 120px;
+  overflow: auto;
+  font-size: 0.72rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: #8d82a2;
+}
+
+.boot-fail-keep {
+  max-width: 44ch;
+  margin: 2px 0 0;
+  font-size: 0.76rem;
+  line-height: 1.5;
+  color: #7f7593;
+}
+
+@media (max-height: 620px) {
+  .boot-fail { justify-content: flex-start; }
+  .boot-fail-steps li:nth-child(n + 3) { display: none; }
+}
+
+/* Codex: every class and every skill, searchable. */
+.codex-search { margin: 10px 0 12px; }
+.codex-search input {
+  width: 100%;
+  padding: 8px 11px;
+  border-radius: 8px;
+  border: 1px solid var(--panel-2);
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+}
+.codex-search input:focus { outline: 2px solid var(--gold, #e8c05a); outline-offset: 1px; }
+.codex-grid { display: flex; flex-direction: column; gap: 8px; }
+
+.codex-class {
+  border: 1px solid var(--panel-2);
+  border-left: 3px solid var(--class-tint, var(--panel-2));
+  border-radius: 9px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--class-tint, transparent) 10%, transparent), transparent 40%);
+}
+.codex-class.mine { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--class-accent, gold) 35%, transparent); }
+.codex-summary {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  cursor: pointer;
+  list-style: none;
+}
+.codex-summary::-webkit-details-marker { display: none; }
+.codex-summary:hover { background: rgba(255, 255, 255, 0.03); }
+.codex-name { font-weight: 700; color: var(--class-accent, var(--ink)); display: flex; align-items: center; gap: 7px; }
+.codex-you {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--class-accent, gold) 55%, transparent);
+  color: var(--class-accent, gold);
+}
+.codex-tags { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
+.codex-tags span {
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--muted, #9aa);
+}
+.codex-body { padding: 2px 11px 11px; }
+.codex-desc { margin: 0 0 6px; color: var(--ink); font-size: 13px; line-height: 1.45; }
+.codex-stats { font-size: 11px; color: var(--muted, #9aa); margin-bottom: 9px; }
+.codex-skills { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 7px; }
+.codex-skill { display: flex; gap: 9px; align-items: flex-start; padding: 6px 8px; border-radius: 7px; background: rgba(0, 0, 0, 0.22); }
+.codex-skill.hit { background: color-mix(in srgb, var(--gold, #e8c05a) 16%, rgba(0, 0, 0, 0.25)); }
+.codex-skill-body { min-width: 0; }
+.codex-skill-head { display: flex; align-items: baseline; gap: 8px; }
+.codex-skill-head strong { font-size: 13px; }
+.codex-band { font-size: 10px; color: var(--muted, #9aa); }
+.codex-skill-meta { font-size: 10px; color: var(--muted, #9aa); margin: 1px 0 2px; }
+.codex-skill-text { font-size: 12px; line-height: 1.4; color: var(--ink); opacity: 0.9; }
+
+@media (max-width: 560px) {
+  .codex-summary { flex-wrap: wrap; }
+  .codex-tags { margin-left: 0; width: 100%; }
+}
+
+/* A section the journal could not build - quiet, never alarming. */
+.journal-fallback {
+  border-left: 2px solid #8a6a3a;
+  background: rgba(138, 106, 58, 0.08);
+  padding: 10px 14px;
+  border-radius: 6px;
+}
+.panel-fallback {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 18px;
+  border: 1px solid rgba(200, 160, 96, 0.35);
+  border-radius: 10px;
+  background: rgba(30, 24, 16, 0.5);
+}
+/* Talent effects on the character sheet: what the picks add up to in a fight. */
+.sheet-effects { margin-top: 4px; }
+.sheet-effect {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.03);
+  border-left: 2px solid rgba(120, 200, 255, 0.5);
+  margin-top: 4px;
+  font-size: 12px;
+}
+.sheet-effect-label { flex: 0 0 auto; color: var(--muted, #9aa4b2); }
+.sheet-effect-value { flex: 0 0 auto; font-weight: 700; color: #7fd4ff; font-variant-numeric: tabular-nums; }
+.sheet-effect-note { flex: 1 1 auto; color: var(--muted, #9aa4b2); font-size: 11px; text-align: right; }
+.sheet-effects-empty {
+  margin-top: 4px;
+  padding: 7px 9px;
+  border-radius: 6px;
+  border: 1px dashed rgba(255, 255, 255, 0.14);
+  color: var(--muted, #9aa4b2);
+  font-size: 11px;
+}
+@media (max-width: 560px) {
+  .sheet-effect { flex-wrap: wrap; }
+  .sheet-effect-note { flex-basis: 100%; text-align: left; }
+}
+
+/* Buy back: the short undo under the sell grid. */
+.buyback-card {
+  margin-top: 14px;
+}
+
+.buyback-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.buyback-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.buyback-row.hurry {
+  border-color: rgba(255, 120, 110, 0.45);
+  background: rgba(255, 90, 80, 0.07);
+}
+
+.buyback-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  flex: 0 0 auto;
+  background: rgba(0, 0, 0, 0.3);
+}
+
+.buyback-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.buyback-body strong {
+  font-size: 0.95rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.buyback-clock {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.55);
+  min-width: 44px;
+  text-align: right;
+}
+
+.buyback-row.hurry .buyback-clock {
+  color: #ff9fa0;
+}
+
+@media (max-width: 560px) {
+  .buyback-row {
+    flex-wrap: wrap;
+  }
+
+  .buyback-row .btn {
+    width: 100%;
+  }
+}
+
+/* The species traits of a companion: what its bite is made of and how it behaves. */
+.pet-species-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(232, 192, 125, 0.22);
+  background: linear-gradient(160deg, rgba(232, 192, 125, 0.08), rgba(12, 10, 18, 0.42));
+}
+
+.pet-species-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+
+.pet-species-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  box-shadow: 0 0 10px rgba(255, 255, 255, 0.35);
+  flex: 0 0 auto;
+}
+
+.pet-species-head strong {
+  font-size: 1rem;
+  letter-spacing: 0.02em;
+}
+
+.pet-species-tag {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(232, 192, 125, 0.4);
+  color: #e8c07d;
+}
+
+/* Work board: jobs nobody has handed you yet, with the place to walk to. */
+.board-group {
+  margin-top: 12px;
+}
+
+.board-group-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-dim, #9aa4b2);
+}
+
+.board-row {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.board-row.ready {
+  border-color: rgba(214, 178, 92, 0.42);
+  background: rgba(214, 178, 92, 0.07);
+}
+
+.board-row.locked {
+  opacity: 0.62;
+}
+
+.board-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.board-level {
+  font-size: 11px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--ink-dim, #9aa4b2);
+}
+
+.board-where {
+  font-size: 12px;
+  color: var(--ink-dim, #9aa4b2);
+}
+
+.board-place {
+  color: #d6b25c;
+  font-weight: 600;
+}
+
+.board-objectives {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.board-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+}
+
+.board-reward {
+  color: var(--ink-dim, #9aa4b2);
+}
+
+.board-ready {
+  color: #d6b25c;
+  font-weight: 700;
+}
+
+.board-locked {
+  font-style: italic;
+  color: var(--ink-dim, #9aa4b2);
+}
+
+
+/* Words: what each glowing keyword in a skill description actually does. */
+.glossary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.glossary-card {
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-left: 3px solid var(--kw, #c9c2e8);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.02);
+  padding: 9px 11px;
+}
+
+.glossary-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 4px;
+}
+
+.glossary-head strong {
+  color: var(--kw, #c9c2e8);
+  font-size: 0.95rem;
+  letter-spacing: 0.02em;
+}
+
+.glossary-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--kw, #c9c2e8);
+  box-shadow: 0 0 8px var(--kw, #c9c2e8);
+  flex: none;
+}
+
+.glossary-text {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: rgba(236, 232, 255, 0.74);
+}
+
+@media (max-width: 560px) {
+  .glossary-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Find anything: one search that answers where a thing is, across the whole game. */
+.find-group {
+  margin-top: 10px;
+}
+
+.find-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.find-row {
+  display: grid;
+  grid-template-columns: 26px minmax(90px, 1.1fr) minmax(80px, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.03);
+  border-left: 2px solid rgba(255, 255, 255, 0.1);
+  font-size: 0.85em;
+}
+
+.find-row .find-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.85;
+}
+
+.find-row .find-name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.find-row .find-where {
+  color: var(--gold);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.find-row .find-note {
+  color: var(--muted, #9aa4b2);
+  font-size: 0.92em;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.find-row.is-boss {
+  border-left-color: #d9736b;
+  background: rgba(217, 115, 107, 0.08);
+}
+
+.find-row.is-work {
+  border-left-color: #7fd18a;
+}
+
+@media (max-width: 560px) {
+  .find-row {
+    grid-template-columns: 22px 1fr;
+    grid-template-areas:
+      "icon name"
+      "icon where"
+      "icon note";
+    row-gap: 2px;
+  }
+
+  .find-row .find-icon {
+    grid-area: icon;
+  }
+
+  .find-row .find-name {
+    grid-area: name;
+  }
+
+  .find-row .find-where {
+    grid-area: where;
+  }
+
+  .find-row .find-note {
+    grid-area: note;
+    text-align: left;
+  }
 }

@@ -2,6 +2,7 @@ import {
   CLASS_LIST,
   FLAGSHIP_CLASSES,
   ITEMS,
+  GEAR_SETS,
   AFFIXES,
   DESCENT_BOONS,
   LORE_ENTRIES,
@@ -20,6 +21,7 @@ import {
   bloodMoonClock,
   canClassUse,
   deriveStats,
+  xpToNext,
   getClass,
   getItem,
   getTalentTree,
@@ -43,6 +45,7 @@ import {
   BLESSINGS,
   MAX_MASTERY,
   diaryRows,
+  DIARY_ICONS,
   masteredCount,
   DESCENT_PACTS,
   DESCENT_RELICS,
@@ -50,8 +53,11 @@ import {
   getGem,
   getPetGear,
   PET_STAGES,
+  petSpecies,
+  type DamageType,
   socketCount,
   socketedGems,
+  STORY_CHAPTERS,
   type CharacterSave,
   type ClassId,
   type AbilityDef,
@@ -72,6 +78,7 @@ import {
   formatTime,
   itemDef,
   itemDetailHtml,
+  itemWhereToFind,
   itemIconHtml,
   questObjectiveText,
   statLines,
@@ -98,20 +105,35 @@ const CLASS_CATEGORIES: { id: string; label: TextKey; classes: ClassId[] }[] = [
 ];
 
 export function characterSelectHtml(saves: CharacterSave[]): string {
-  const cards = saves
+  // Newest first, so the hero you just played is the one your eye lands on.
+  const ordered = [...saves].sort((a, b) => b.updatedAt - a.updatedAt);
+  const lastId = ordered[0]?.id ?? "";
+  const cards = ordered
     .map((save) => {
       const def = getClass(save.classId);
       const updated = new Date(save.updatedAt).toLocaleDateString();
-      return `<article class="save-card" data-id="${esc(save.id)}">
+      // The two things that actually pull a player back: a quest waiting on them, and a bag with no room.
+      const readyQuests = save.quests.filter((state) => {
+        const quest = QUESTS[state.id];
+        return Boolean(quest) && state.completed && (quest.repeatable || state.completions === 0);
+      }).length;
+      const freeSlots = save.inventory.filter((slot) => !slot).length;
+      const needs: string[] = [];
+      if (readyQuests > 0) needs.push(`${readyQuests} quest${readyQuests === 1 ? "" : "s"} ready to turn in`);
+      if (freeSlots <= 4) needs.push(freeSlots === 0 ? "backpack full" : `${freeSlots} bag slots left`);
+      const needsLine = needs.length ? `<div class="save-needs">${esc(needs.join(" \u00b7 "))}</div>` : "";
+      const lastChip = save.id === lastId && ordered.length > 1 ? `<span class="save-last">Last played</span>` : "";
+      return `<article class="save-card${save.id === lastId && ordered.length > 1 ? " last-played" : ""}" data-id="${esc(save.id)}">
         ${classPortrait(save.classId, 64)}
         <div>
-          <h3>${esc(save.name)}${save.hardcore ? ` <span class="hc-badge" title="One death and this hero is gone for good">Hardcore</span>` : ""}</h3>
+          <h3>${esc(save.name)}${save.hardcore ? ` <span class="hc-badge" title="One death and this hero is gone for good">Hardcore</span>` : ""}${lastChip}</h3>
           <div class="muted">${esc(def.name)} · Level ${save.level}${save.awakening > 0 ? ` · ${esc(awakeningRank(save.awakening).name)} ${save.awakening}` : ""}</div>
           <div class="meta">
             <span>${esc(ZONES[save.zone]?.name ?? save.zone)}</span>
             <span>Playtime ${formatTime(save.playtime)} · ${esc(updated)}</span>
             <span class="gold">${formatNumber(save.gold)} gold</span>
           </div>
+          ${needsLine}
           <div class="card-actions">
             <button class="btn small" data-action="play" data-id="${esc(save.id)}">${t("btnPlay")}</button>
             <button class="btn ghost small" data-action="export-save" data-id="${esc(save.id)}">${t("btnExport")}</button>
@@ -121,6 +143,20 @@ export function characterSelectHtml(saves: CharacterSave[]): string {
       </article>`;
     })
     .join("");
+  // One press back into the hero you were playing, without reading the list.
+  const last = ordered[0];
+  const continueCard =
+    last && ordered.length > 1
+      ? `<button class="save-continue" data-action="play" data-id="${esc(last.id)}">
+          ${classPortrait(last.classId, 44)}
+          <span class="save-continue-body">
+            <span class="save-continue-label">Continue where you left off</span>
+            <span class="save-continue-name">${esc(last.name)} \u00b7 ${esc(getClass(last.classId).name)} \u00b7 Level ${last.level}</span>
+            <span class="save-continue-where">${esc(ZONES[last.zone]?.name ?? last.zone)} \u00b7 ${formatTime(last.playtime)} played</span>
+          </span>
+          <span class="save-continue-go">Play \u203a</span>
+        </button>`
+      : "";
   const newCard =
     saves.length < MAX_CHARACTERS
       ? `<button class="save-card new" data-action="new-character">
@@ -129,7 +165,7 @@ export function characterSelectHtml(saves: CharacterSave[]): string {
           <span class="muted small">${saves.length}/${MAX_CHARACTERS} slots used</span>
         </button>`
       : "";
-  return `${cards}${newCard}`;
+  return `${continueCard}${cards}${newCard}`;
 }
 
 export function createPanelHtml(selectedClass: ClassId, roleFilter: string = "all", search = "", hardcore = false): string {
@@ -163,10 +199,25 @@ export function createPanelHtml(selectedClass: ClassId, roleFilter: string = "al
   ]
     .map(([label, value]) => `<span class="preview-stat"><b>${esc(String(value))}</b>${esc(String(label))}</span>`)
     .join("");
-  const previewAbilities = [
-    `<span class="preview-ability"><b>${esc(def.basic.name)}</b><span>Basic</span></span>`,
-    ...def.abilities.map((ability) => `<span class="preview-ability" title="${esc(ability.description)}"><b>${esc(ability.name)}</b><span>Lv ${ability.unlockLevel}</span><small>${esc(ability.description)}</small></span>`),
-  ].join("");
+  // Every skill the hero will ever own, drawn as a real card: icon, element,
+  // when it unlocks, how far it reaches and what it does.
+  const kitCard = (ability: AbilityDef, band: string): string => {
+    const element = primaryDamageType(ability);
+    const paid = ability.cost > 0 ? `${ability.cost} ${def.resource}` : "Free";
+    const reach = ability.range > 0 ? `${Math.round(ability.range)} reach` : "Self";
+    const cooldown = ability.cooldown > 0 ? `${ability.cooldown.toFixed(1)}s` : "no cooldown";
+    return `<li class="kit-card" style="--kit-el:${esc(damageColor(element))}">
+      <span class="kit-icon">${abilityIconHtml(ability.icon, 26)}</span>
+      <span class="kit-body">
+        <span class="kit-head"><b>${esc(ability.name)}</b><span class="kit-band">${esc(band)}</span></span>
+        <span class="kit-meta">${esc(paid)} - ${esc(reach)} - ${esc(cooldown)}</span>
+        <span class="kit-text">${descriptionHtml(ability.description)}</span>
+      </span>
+    </li>`;
+  };
+  const previewAbilities = `<ul class="kit-list">${kitCard(def.basic, "Basic")}${def.abilities
+    .map((ability) => kitCard(ability, ability.signature ? `Ultimate - Lv ${ability.unlockLevel}` : `Lv ${ability.unlockLevel}`))
+    .join("")}</ul>`;
   return `<div class="create-top">
     <div class="field">
       <label for="char-name">Hero name</label>
@@ -184,7 +235,7 @@ export function createPanelHtml(selectedClass: ClassId, roleFilter: string = "al
   </div>
   <div>
     <div class="section-title">Choose a class — ${esc(def.name)}</div>
-    <div class="muted small" style="margin-bottom:10px">${esc(def.description)}</div>
+    <div class="class-description muted small" style="margin-bottom:10px">${esc(def.description)}</div>
     <div class="class-filters">
       <label class="class-search"><span>${esc(t("classSearchLabel"))}</span><input type="search" data-class-search value="${esc(search)}" placeholder="${esc(t("classSearchPlaceholder"))}" aria-label="${esc(t("classSearchLabel"))}" /></label>
       <div class="role-filters" aria-label="${esc(t("classFiltersLabel"))}">${filterButtons}</div>
@@ -224,7 +275,7 @@ export function abilityBarHtml(session: GameSession): string {
   </button>`;
   const slots = session.classInfo.abilities.slice(0, 5).map((ability, i) => {
     const unlocked = session.save.level >= ability.unlockLevel;
-    const notEnough = unlocked && session.save.resource < ability.cost;
+    const notEnough = unlocked && session.save.resource < session.abilityCost(ability.id);
     // An ultimate gets a gold rim and a slow shine, so the big button stands out.
     const ultimate = ability.signature === true;
     return `<button class="ability-slot ${unlocked ? "ready" : "empty"} ${notEnough ? "no-resource" : ""} ${ultimate ? "ultimate" : ""}" data-cast="${unlocked ? ability.id : ""}" data-card="${ability.id}" data-element="${primaryDamageType(ability)}" style="--el:${damageColor(primaryDamageType(ability))}" title="${esc(ability.name)} — ${esc(ability.description)}">
@@ -232,7 +283,7 @@ export function abilityBarHtml(session: GameSession): string {
       <span class="ability-el" aria-hidden="true"></span>
       ${ultimate ? `<span class="ultimate-shine" aria-hidden="true"></span>` : ""}
       ${unlocked ? `<span style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)">${abilityIconHtml(ability.icon, 40)}</span>` : ""}
-      ${ability.cost > 0 && unlocked ? `<span class="ability-cost">${ability.cost}</span>` : ""}
+      ${ability.cost > 0 && unlocked ? `<span class="ability-cost">${session.abilityCost(ability.id)}</span>` : ""}
       ${!unlocked ? `<span class="lock">Lv ${ability.unlockLevel}</span>` : ""}
       <span class="cooldown" data-cd="${ability.id}" style="height:0%"></span>
       <span class="cd-sweep" data-cdsweep="${ability.id}" aria-hidden="true"></span>
@@ -282,13 +333,63 @@ function descriptionHtml(text: string): string {
   return html;
 }
 
+/** A skill's real numbers: damage is a flat amount plus the class's scaling times your attack. */
+function effectPowerChips(ability: AbilityDef, attack: number): string {
+  const chips: string[] = [];
+  const add = (label: string, value: string) => {
+    if (chips.length < 4) chips.push(`<span class="ability-power-chip"><i>${esc(label)}</i><b>${esc(value)}</b></span>`);
+  };
+
+  for (const effect of ability.effects) {
+    const flat = effect.amount ?? 0;
+    const scaled = flat + (effect.scaling ?? 0) * attack;
+
+    switch (effect.kind) {
+      case "damage":
+        if (flat > 0 || effect.scaling) add("Damage", `${Math.round(scaled)}`);
+        break;
+      case "heal":
+        if (flat > 0 || effect.scaling) add("Heals", `${Math.round(scaled)}`);
+        break;
+      case "dot":
+        if (flat > 0 || effect.scaling) add("Over time", `${Math.round(scaled)}/tick`);
+        break;
+      case "trap":
+        if (flat > 0 || effect.scaling) add("Trap", `${Math.round(scaled)}`);
+        break;
+      case "shield":
+        if (flat > 0) add("Shield", `${Math.round(flat)}`);
+        break;
+      case "buff":
+        if (effect.percent && effect.stat) add(`+${Math.round(effect.percent)}%`, effect.stat);
+        break;
+      case "slow":
+        if (effect.percent) add("Slow", `${Math.round(effect.percent)}%`);
+        break;
+      default:
+        break;
+    }
+  }
+
+  if (chips.length === 0) return "";
+  return `<div class="ability-power">${chips.join("")}</div>`;
+}
+
 /** One skill's card: what it does, what it costs, when it comes back and how far it reaches. */
-function abilityCardHtml(ability: AbilityDef, tint: string): string {
+function abilityCardHtml(session: GameSession, ability: AbilityDef): string {
+  const tint = classTint(session.save.classId, session.classInfo.accent);
+  const attack = session.stats.attack;
   const element = primaryDamageType(ability);
   const elementColor = damageColor(element);
   const elementLabel = `${element[0].toUpperCase()}${element.slice(1)}`;
   const reach = ability.range > 0 ? `${Math.round(ability.range)}` : "Self";
-  const cooldown = ability.cooldown > 0 ? `${ability.cooldown.toFixed(1)}s` : "None";
+  // Mastery, talents and the hero's own modifiers all shave the cost and the cooldown,
+  // so the card prints what a cast really takes instead of the raw class numbers.
+  const realCost = session.abilityCost(ability.id);
+  const realCooldown = session.abilityCooldownDuration(ability.id);
+  const costCut = ability.cost > 0 ? Math.max(0, Math.round((1 - realCost / ability.cost) * 100)) : 0;
+  const cooldownCut = ability.cooldown > 0 ? Math.max(0, Math.round((1 - realCooldown / ability.cooldown) * 100)) : 0;
+  const cooldown = ability.cooldown > 0 ? `${realCooldown.toFixed(1)}s` : "None";
   // An ultimate is worth one line of warning, so the card says so plainly.
   const band = ability.signature ? "Ultimate" : ability.basic ? "Auto attack" : `${ability.targeting[0].toUpperCase()}${ability.targeting.slice(1)}`;
   return `<div class="ability-card" data-card-id="${esc(ability.id)}" style="--card-tint:${esc(tint)};--card-element:${esc(elementColor)}">
@@ -300,10 +401,11 @@ function abilityCardHtml(ability: AbilityDef, tint: string): string {
       </span>
     </div>
     <p class="ability-card-text">${descriptionHtml(ability.description)}</p>
+    ${effectPowerChips(ability, attack)}
     <div class="ability-card-stats">
-      <span class="ability-card-stat"><i>Cost</i><b>${ability.cost > 0 ? ability.cost : "\u2014"}</b></span>
+      <span class="ability-card-stat"><i>Cost</i><b>${ability.cost > 0 ? realCost : "\u2014"}</b>${costCut > 0 ? `<em class="stat-cut">-${costCut}%</em>` : ""}</span>
       <span class="ability-card-stat"><i>Reach</i><b>${esc(reach)}</b></span>
-      <span class="ability-card-stat"><i>Cooldown</i><b>${esc(cooldown)}</b></span>
+      <span class="ability-card-stat"><i>Cooldown</i><b>${esc(cooldown)}</b>${cooldownCut > 0 ? `<em class="stat-cut">-${cooldownCut}%</em>` : ""}</span>
       <span class="ability-card-stat element"><i>Element</i><b>${esc(elementLabel)}</b></span>
     </div>
   </div>`;
@@ -311,12 +413,11 @@ function abilityCardHtml(ability: AbilityDef, tint: string): string {
 
 /** Every card an open hero needs, built in one go beside the bar. */
 export function abilityCardsHtml(session: GameSession): string {
-  const tint = classTint(session.save.classId, session.classInfo.accent);
   const parts = session.classInfo.abilities
     .slice(0, 5)
-    .map((ability) => abilityCardHtml(ability, tint))
+    .map((ability) => abilityCardHtml(session, ability))
     .join("");
-  return abilityCardHtml(session.classInfo.basic, tint) + parts;
+  return abilityCardHtml(session, session.classInfo.basic) + parts;
 }
 
 export function quickbarHtml(session: GameSession, keys: [string, string] = ["Z", "X"]): string {
@@ -344,6 +445,7 @@ function stackCell(stack: ItemStack | null, index: number, selected: boolean, co
     <span style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)">${itemIconHtml(def.icon, 32)}</span>
     <span class="slot-rarity"></span>
     ${verdict ? `<span class="slot-verdict ${verdict}" aria-hidden="true">${verdict === "up" ? "\u25b2" : "\u25bc"}</span>` : ""}
+${stack.locked ? `<span class="slot-lock" aria-hidden="true">\u25A0</span>` : ""}
     ${stack.qty > 1 ? `<span class="qty">${stack.qty}</span>` : ""}
   </button>`;
 }
@@ -375,12 +477,26 @@ export function inventoryPanelHtml(
   selectedEquip: string | null,
   filter: InventoryFilter = "all",
   sort: InventorySort = "default",
+  search = "",
 ): string {
   const save = session.save;
+  // A name search sits beside the kind chips: the bestiary already worked this way, and a
+  // bag of sixty pieces is faster to sweep by typing four letters than by reading the grid.
+  const needle = search.trim().toLowerCase();
+  const matches = (itemId: string): boolean => {
+    if (!needle) return true;
+    const def = getItem(itemId);
+    return (
+      def.name.toLowerCase().includes(needle) ||
+      def.type.toLowerCase().includes(needle) ||
+      def.rarity.toLowerCase().includes(needle)
+    );
+  };
   const entries = save.inventory
     .map((stack, index) => ({ stack, index }))
     .filter((entry): entry is { stack: ItemStack; index: number } => Boolean(entry.stack))
-    .filter(({ stack }) => filter === "all" || getItem(stack.itemId).type === filter);
+    .filter(({ stack }) => filter === "all" || getItem(stack.itemId).type === filter)
+    .filter(({ stack }) => matches(stack.itemId));
   if (sort === "rarity") entries.sort((a, b) => itemRarityOrder(getItem(b.stack.itemId).rarity) - itemRarityOrder(getItem(a.stack.itemId).rarity));
   else if (sort === "name") entries.sort((a, b) => getItem(a.stack.itemId).name.localeCompare(getItem(b.stack.itemId).name));
   else if (sort === "type") entries.sort((a, b) => getItem(a.stack.itemId).type.localeCompare(getItem(b.stack.itemId).type));
@@ -416,6 +532,7 @@ export function inventoryPanelHtml(
   const sortButtons = SORTS.map(
     (entry) => `<button class="chip-btn ${sort === entry.id ? "active" : ""}" data-action="inv-sort" data-value="${entry.id}">${entry.label}</button>`,
   ).join("");
+  const searchField = `<label class="class-search bag-search"><span>Search</span><input type="search" data-inv-search value="${esc(search)}" placeholder="Name, kind or rarity" aria-label="Search the backpack" /></label>`;
   const equipSlots: (keyof CharacterSave["equipment"])[] = ["weapon", "armor", "helm", "boots", "trinket"];
   const slotNames: Record<string, string> = { weapon: "Weapon", armor: "Armour", helm: "Helm", boots: "Boots", trinket: "Trinket" };
   const equipment = equipSlots
@@ -486,7 +603,8 @@ export function inventoryPanelHtml(
       if (!usableByClass) actions += `<span class="small" style="color:#ff9fa0;align-self:center">Not usable by ${esc(getClass(save.classId).name)}</span>`;
       else if (!meetsLevel) actions += `<span class="small" style="color:#ff9fa0;align-self:center">Requires level ${def.requiresLevel}</span>`;
     }
-    actions += `<button class="btn ghost small" data-action="sell" data-slot="${selectedSlot}">Sell for ${itemSellValue(stack)}g</button>`;
+    actions += `<button class="btn ghost small" data-action="toggle-lock" data-slot="${selectedSlot}">${stack.locked ? "Unlock" : "Lock"}</button>`;
+    actions += `<button class="btn ghost small" data-action="sell" data-slot="${selectedSlot}" ${stack.locked ? "disabled" : ""}>Sell for ${itemSellValue(stack)}g</button>`;
   }
   const rerollCost = stack ? session.rerollAffixCost(stack) : null;
   const affixes = stack?.instance?.affixes ?? [];
@@ -538,6 +656,10 @@ export function inventoryPanelHtml(
     : "";
   const usedSquares = save.inventory.reduce((count, slot) => (slot ? count + 1 : count), 0);
   const bagTone = usedSquares >= 24 ? "full" : usedSquares >= 20 ? "tight" : "";
+  // What a clear-out would pay: the whole pack summed, with the locked part named
+  // separately so a big number is never mistaken for gold you can actually collect.
+  const bagWorth = save.inventory.reduce((sum, slot) => (slot ? sum + itemSellValue(slot) * slot.qty : sum), 0);
+  const lockedWorth = save.inventory.reduce((sum, slot) => (slot?.locked ? sum + itemSellValue(slot) * slot.qty : sum), 0);
   const gemHeld = session.backpackGems.reduce((sum, row) => sum + row.qty, 0);
   // The detail column said nothing about what was in it, so the card head carries the
   // answer now: worn or in the bag, and which rarity you are looking at.
@@ -555,6 +677,7 @@ export function inventoryPanelHtml(
           <span class="settings-chip gold">${formatNumber(save.gold)} gold</span>
           <span class="settings-chip ${bagTone}">${usedSquares} of 24 squares</span>
           <span class="settings-chip">${gemHeld} gem${gemHeld === 1 ? "" : "s"} held</span>
+          <span class="settings-chip" title="What selling everything in the bag would pay${lockedWorth > 0 ? `, ${formatNumber(lockedWorth)}g of it locked` : ""}">${formatNumber(bagWorth - lockedWorth)}g worth${lockedWorth > 0 ? " +locked" : ""}</span>
         </div>
       </div>
       <div class="bag-tools inv-hero-tools">
@@ -574,9 +697,10 @@ export function inventoryPanelHtml(
           <div class="inv-toolbar">
             <div class="chip-row">${filterButtons}</div>
             <div class="chip-row sort-row"><span class="chip-label">Sort</span>${sortButtons}</div>
+            ${searchField}
           </div>
           <div class="inv-grid">${grid}${fillers}</div>
-          ${entries.length === 0 ? `<div class="small muted" style="margin-top:8px">No items match this filter.</div>` : ""}
+          ${entries.length === 0 ? `<div class="small muted" style="margin-top:8px">${needle ? `Nothing in the pack matches "${esc(search)}".` : "No items match this filter."}</div>` : ""}
         </section>
         <section class="inv-card">
           <div class="inv-card-head">
@@ -669,13 +793,15 @@ function shopCompareHtml(session: GameSession, itemId: string): string {
 }
 
 /** One line of stock: the item, what it does, what it costs, and why you cannot buy it. */
-function shopRow(session: GameSession, itemId: string): string {
+function shopRow(session: GameSession, itemId: string, qty = 1): string {
   const def = getItem(itemId);
-  const price = Math.max(1, Math.ceil((def.buy ?? 0) * (1 - session.shopDiscountPercent / 100)));
+  const amount = Math.max(1, Math.min(qty, Math.max(1, def.stack ?? 1)));
+  const unit = Math.max(1, Math.ceil((def.buy ?? 0) * (1 - session.shopDiscountPercent / 100)));
+  const price = unit * amount;
   const canAfford = session.save.gold >= price;
   const canUse = canClassUse(def, session.save.classId);
   const levelMet = !def.requiresLevel || session.save.level >= def.requiresLevel;
-  const hasSpace = session.canAdd(itemId, 1);
+  const hasSpace = session.canAdd(itemId, amount);
   const canBuy = canAfford && canUse && levelMet && hasSpace;
   const stats = statLines(def.stats).slice(0, 3).join(" · ");
   const blocked = !canUse ? "Not for this class" : !levelMet ? `Requires level ${def.requiresLevel}` : !hasSpace ? "Backpack full" : "";
@@ -698,14 +824,14 @@ function shopRow(session: GameSession, itemId: string): string {
     </div>
     <div class="stock-buy">
       <span class="stock-price${canAfford ? "" : " short"}">${goldAmount(price)}</span>
-      ${price < (def.buy ?? 0) ? `<span class="stock-was"><s>${formatNumber(def.buy ?? 0)} g</s></span>` : ""}
-      <button class="btn small" data-action="buy" data-item="${esc(def.id)}" ${canBuy ? "" : "disabled"}>${blocked ? "Locked" : "Buy"}</button>
+      ${price < (def.buy ?? 0) * amount ? `<span class="stock-was"><s>${formatNumber((def.buy ?? 0) * amount)} g</s></span>` : ""}
+      <button class="btn small" data-action="buy" data-item="${esc(def.id)}" data-qty="${amount}" ${canBuy ? "" : "disabled"}>${blocked ? "Locked" : amount > 1 ? `Buy x${amount}` : "Buy"}</button>
     </div>
   </article>`;
 }
 
 /** The buy side: every line on its shelf, with the shelf named. */
-function shopStockHtml(session: GameSession, shopId: string, shopName: string): string {
+function shopStockHtml(session: GameSession, shopId: string, shopName: string, qty = 1): string {
   const shop = SHOPS[shopId];
   const entries = shop.itemIds
     .map((id) => ({ id, group: stockGroup(id) }))
@@ -719,7 +845,7 @@ function shopStockHtml(session: GameSession, shopId: string, shopName: string): 
       current = entry.group.label;
       rows = "";
     }
-    rows += shopRow(session, entry.id);
+    rows += shopRow(session, entry.id, qty);
   }
   if (rows) shelfParts.push(`<div class="stock-group">${esc(current)}</div>${rows}`);
   const discount = session.shopDiscountPercent > 0
@@ -733,18 +859,26 @@ function shopStockHtml(session: GameSession, shopId: string, shopName: string): 
       </div>
       ${discount}
     </header>
+    <div class="shop-qty-row">
+      <span class="small muted">Buy amount</span>
+      ${[1, 5, 10].map((n) => `<button class="qty-chip${n === qty ? " active" : ""}" data-action="shop-qty" data-qty="${n}">${n === 1 ? "One" : `x${n}`}</button>`).join("")}
+      <span class="small muted">Stacks buy up to their limit.</span>
+    </div>
     <div class="stock-shelves">${shelfParts.join("")}</div>
   </section>`;
 }
 
 /** The sell side: your pack, priced per square, with the bulk buttons on top. */
-function shopSellHtml(session: GameSession): string {
+function shopSellHtml(session: GameSession, sellQty = 1): string {
   const cells = session.save.inventory
     .map((stack, i) => {
       if (!stack) return `<div class="inv-slot empty" aria-hidden="true"></div>`;
       const def = getItem(stack.itemId);
-      const worth = itemSellValue(stack);
-      return `<button class="inv-slot sell-slot" data-action="sell-slot" data-slot="${i}" title="Sell ${esc(itemDisplayName(stack))} for ${worth}g">
+      const unit = itemSellValue(stack);
+      const amount = Math.max(1, Math.min(sellQty, stack.qty));
+      const worth = unit * amount;
+      const label = amount > 1 ? `Sell ${amount}x ${esc(itemDisplayName(stack))} for ${worth}g` : `Sell ${esc(itemDisplayName(stack))} for ${worth}g`;
+      return `<button class="inv-slot sell-slot" data-action="sell-slot" data-slot="${i}" title="${label}">
         <span style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)">${itemIconHtml(def.icon, 32)}</span>
         ${stack.qty > 1 ? `<span class="qty">${stack.qty}</span>` : ""}
         <span class="sell-worth">${formatNumber(worth)}g</span>
@@ -755,21 +889,110 @@ function shopSellHtml(session: GameSession): string {
     <header class="shop-card-head">
       <div>
         <h4>Sell from the pack <span class="shop-count">${session.freeSlots()} free</span></h4>
-        <span class="small muted">Click a square to sell one. The small number is what it pays.</span>
+        <span class="small muted">Click a square to sell ${sellQty === 1 ? "one" : `up to ${sellQty}`}. The small number is what it pays.</span>
       </div>
       <div class="sell-tools">
         <button class="btn ghost small" data-action="sell-materials">Sell materials</button>
         <button class="btn ghost small" data-action="sell-junk">Sell junk gear</button>
       </div>
     </header>
+    <div class="shop-qty-row">
+      <span class="small muted">Sell amount</span>
+      ${[1, 5, 10].map((n) => `<button class="qty-chip${n === sellQty ? " active" : ""}" data-action="sell-qty" data-qty="${n}">${n === 1 ? "One" : `x${n}`}</button>`).join("")}
+      <span class="small muted">Stacks sell up to what the square holds.</span>
+    </div>
     <div class="inv-grid sell-grid">${cells}</div>
     <div class="small muted">Worn gear cannot be sold here, and quest items stay in the pack.</div>
+  </section>`;
+}
+
+/**
+ * Sales the village will undo. A misclicked legendary used to be gone for good; this card
+ * lists the last few sales with a five-minute clock, so a regret costs gold, not the item.
+ */
+function buyBackHtml(session: GameSession): string {
+  const list = session.buybackList;
+  if (list.length === 0) {
+    return `<section class="shop-card buyback-card">
+      <header class="shop-card-head">
+        <div>
+          <h4>Buy back</h4>
+          <span class="small muted">Nothing sold in the last few minutes. Anything sold here can be bought back for five minutes.</span>
+        </div>
+      </header>
+    </section>`;
+  }
+  const rows = list
+    .map((entry, index) => {
+      const def = getItem(entry.stack.itemId);
+      const cost = entry.unit * entry.stack.qty;
+      const hurry = entry.secondsLeft <= 60;
+      const clock = `${Math.floor(entry.secondsLeft / 60)}:${String(entry.secondsLeft % 60).padStart(2, "0")}`;
+      return `<div class="buyback-row${hurry ? " hurry" : ""}">
+        <span class="buyback-icon rarity-${def.rarity}">${itemIconHtml(def.icon, 28)}</span>
+        <span class="buyback-body">
+          <strong>${esc(entry.stack.qty > 1 ? `${entry.stack.qty}x ${itemDisplayName(entry.stack)}` : itemDisplayName(entry.stack))}</strong>
+          <span class="small muted">${esc(def.rarity)} \u00b7 sold for ${formatNumber(entry.unit * entry.stack.qty)}g${
+            entry.stack.instance?.affixes?.length ? ` \u00b7 ${entry.stack.instance.affixes.length} rolled stat${entry.stack.instance.affixes.length === 1 ? "" : "s"}` : ""
+          }</span>
+        </span>
+        <span class="buyback-clock">${clock}</span>
+        <button class="btn small${hurry ? " danger" : ""}" data-action="buyback" data-index="${index}" ${session.save.gold < cost ? "disabled" : ""}>Buy back \u00b7 ${formatNumber(cost)}g</button>
+      </div>`;
+    })
+    .join("");
+  return `<section class="shop-card buyback-card">
+    <header class="shop-card-head">
+      <div>
+        <h4>Buy back <span class="shop-count">${list.length}</span></h4>
+        <span class="small muted">Undo a sale for five minutes, at the price it went for. The clock is the time each one has left.</span>
+      </div>
+      <div class="sell-tools">
+        <button class="btn ghost small" data-action="buyback-all">Buy everything back</button>
+      </div>
+    </header>
+    <div class="buyback-list">${rows}</div>
   </section>`;
 }
 
 /** A row of pips that fills up as a piece of gear is tempered. */
 function benchPips(level: number): string {
   return `<div class="bench-pips">${Array.from({ length: MAX_UPGRADE }, (_, i) => `<span class="bench-pip${i < level ? " on" : ""}"></span>`).join("")}</div>`;
+}
+
+/** How a stat is named on the forge preview. */
+const TEMPER_LABELS: Record<string, string> = {
+  attack: "attack",
+  defense: "defence",
+  maxHp: "health",
+  maxResource: "resource",
+  crit: "crit",
+  moveSpeed: "speed",
+};
+
+/**
+ * What one temper actually buys: the forge listed a rank and a price and nothing else,
+ * so a hero spent gold and ore without knowing which number moved until afterwards.
+ */
+function temperPreviewHtml(stack: ItemStack, nextLevel: number): string {
+  const tempered: ItemStack = {
+    ...stack,
+    instance: { uid: stack.instance?.uid ?? "preview", affixes: stack.instance?.affixes ?? [], upgrade: nextLevel, gems: stack.instance?.gems },
+  };
+  const before = itemStats(stack);
+  const after = itemStats(tempered);
+  const gains: string[] = [];
+  for (const key of Object.keys(after) as (keyof typeof after)[]) {
+    const from = Number(before[key] ?? 0);
+    const to = Number(after[key] ?? 0);
+    if (Math.abs(to - from) < 0.01) continue;
+    const label = TEMPER_LABELS[key] ?? String(key);
+    const shown = key === "crit" ? `${Math.round(to * 100)}%` : String(Math.round(to * 10) / 10);
+    gains.push(`<span class="temper-gain">${esc(label)} ${esc(shown)}</span>`);
+  }
+  if (socketCount(tempered) > socketCount(stack)) gains.push(`<span class="temper-gain socket">+1 gem socket</span>`);
+  if (gains.length === 0) return `<div class="small muted">No stat moves this rank.</div>`;
+  return `<div class="temper-preview"><span class="small muted">Temper +${nextLevel} gives</span> ${gains.join(" ")}</div>`;
 }
 
 /** The gear you are wearing, one row each, with what the next temper costs. */
@@ -794,6 +1017,7 @@ function forgeUpgradesHtml(session: GameSession): string {
         <div class="bench-body">
           <div class="stock-name rarity-${getItem(stack.itemId).rarity}">${esc(itemDisplayName(stack))}</div>
           <span class="bench-slot">${esc(slotLabels[slot] ?? String(slot))}</span>
+          ${cost ? temperPreviewHtml(stack, cost.next) : `<div class="small muted">Every stat is already at its best.</div>`}
           ${cost
             ? `<div class="cost-chips">
                 <span class="cost-chip${goldOk ? " ok" : " short"}">${formatNumber(cost.gold)} g</span>
@@ -835,7 +1059,7 @@ function forgeRecipesHtml(session: GameSession): string {
       <div class="stock-icon">${itemIconHtml(result.icon, 26)}</div>
       <div class="bench-body">
         <div class="stock-name rarity-${result.rarity}">${esc(recipe.name)} <span class="tag r-${result.rarity}">${esc(result.rarity)}</span></div>
-        <span class="bench-slot">Gathered in ${esc(recipe.zone)}</span>
+        <span class="bench-slot">Parts sold in ${esc(recipe.zone)}</span>
         <div class="cost-chips">${chips}<span class="cost-chip${goldOk ? " ok" : " short"}">${formatNumber(recipe.gold)} g</span></div>
       </div>
       <div class="stock-buy">
@@ -865,46 +1089,77 @@ function forgeSectionHtml(session: GameSession): string {
   </section>`;
 }
 
-export function shopPanelHtml(session: GameSession, shopId: string): string {
+export function shopPanelHtml(session: GameSession, shopId: string, qty = 1, sellQty = 1): string {
   const shop = SHOPS[shopId];
   if (!shop) return `<div class="empty-state">This shop is closed.</div>`;
   return `<div class="shop-wrap">
     ${shopHeroHtml(session, shopId, shop.name)}
     <div class="shop-grid">
-      ${shopStockHtml(session, shopId, shop.name)}
-      ${shopSellHtml(session)}
+      ${shopStockHtml(session, shopId, shop.name, qty)}
+      ${shopSellHtml(session, sellQty)}
     </div>
+    ${buyBackHtml(session)}
     ${shopId === "forge" ? forgeSectionHtml(session) : ""}
   </div>`;
 }
 
 
 /** The village vault: a second grid that survives the trip into the wilds. */
-/** The village vault: a second grid that survives the trip into the wilds. */
-/** The village vault: a second grid that survives the trip into the wilds. */
-export function stashPanelHtml(session: GameSession): string {
+export function stashPanelHtml(session: GameSession, filter: InventoryFilter = "all", search = ""): string {
   const save = session.save;
   const capacity = session.stashCapacity;
   const used = session.stashUsed;
   const upgrade = session.stashUpgradeCost();
   const fillPct = capacity > 0 ? Math.round((used / capacity) * 100) : 0;
+  // A search narrows the shelf the same way the backpack does; a non-matching square dims
+  // in place, so a slot number still points at the square the withdraw action uses.
+  const needle = search.trim().toLowerCase();
+  const matches = (itemId: string): boolean => {
+    if (!needle) return true;
+    const def = getItem(itemId);
+    return (
+      def.name.toLowerCase().includes(needle) ||
+      def.type.toLowerCase().includes(needle) ||
+      def.rarity.toLowerCase().includes(needle)
+    );
+  };
+  // The vault keeps its square for every stack, filtered or not, so a slot number here still
+  // points at the same square the withdraw action uses. A filtered-out stack dims, never moves.
   const vaultCells = Array.from({ length: capacity }, (_, index) => {
     const stack = save.stash[index] ?? null;
     if (!stack) return `<div class="inv-slot empty" aria-hidden="true"></div>`;
     const def = getItem(stack.itemId);
-    return `<button class="inv-slot" data-action="stash-withdraw" data-slot="${index}" title="Take ${esc(itemDisplayName(stack))}">
+    const dimmed = def.type !== filter || !matches(stack.itemId);
+    return `<button class="inv-slot rarity-${def.rarity}${dimmed ? " vault-muted" : ""}" data-action="stash-withdraw" data-slot="${index}" title="Take ${esc(itemDisplayName(stack))} (${def.rarity})">
       <span style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)">${itemIconHtml(def.icon, 32)}</span>
+      <span class="slot-rarity"></span>
       ${stack.qty > 1 ? `<span class="qty">${stack.qty}</span>` : ""}
     </button>`;
   }).join("");
   const bagCells = save.inventory.map((stack, index) => {
     if (!stack) return `<div class="inv-slot empty" aria-hidden="true"></div>`;
     const def = getItem(stack.itemId);
-    return `<button class="inv-slot" data-action="stash-deposit" data-slot="${index}" title="Store ${esc(itemDisplayName(stack))}">
+    return `<button class="inv-slot rarity-${def.rarity}" data-action="stash-deposit" data-slot="${index}" title="Store ${esc(itemDisplayName(stack))} (${def.rarity})">
       <span style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)">${itemIconHtml(def.icon, 32)}</span>
+      <span class="slot-rarity"></span>
       ${stack.qty > 1 ? `<span class="qty">${stack.qty}</span>` : ""}
     </button>`;
   }).join("");
+  // Counts per kind, so a chip can say how much of it the vault holds rather than guess.
+  const kindCounts = save.stash.reduce<Record<string, number>>((map, slot) => {
+    if (!slot) return map;
+    const type = getItem(slot.itemId).type;
+    map[type] = (map[type] ?? 0) + 1;
+    map.all = (map.all ?? 0) + 1;
+    return map;
+  }, {});
+  const vaultFilters = FILTERS.map(
+    (entry) => {
+      const count = kindCounts[entry.id] ?? 0;
+      return `<button class="chip-btn ${filter === entry.id ? "active" : ""} ${count === 0 && entry.id !== "all" ? "chip-empty" : ""}" data-action="stash-filter" data-value="${entry.id}" aria-pressed="${filter === entry.id}">${entry.label}<span class="chip-count">${count}</span></button>`;
+    },
+  ).join("");
+  const vaultSearch = `<label class="class-search bag-search"><span>Search</span><input type="search" data-stash-search value="${esc(search)}" placeholder="Name, kind or rarity" aria-label="Search the vault" /></label>`;
   const nextCapacity = upgrade ? STASH_CAPACITIES[upgrade.nextTier] : capacity;
   const canAfford = upgrade ? save.gold >= upgrade.gold : false;
   const upgradeCard = upgrade
@@ -941,8 +1196,12 @@ export function stashPanelHtml(session: GameSession): string {
       <div class="bag-tools inv-hero-tools">
         <button class="btn ghost small" data-action="stash-sort">Tidy vault</button>
         <button class="btn ghost small" data-action="stash-materials">Deposit materials</button>
+        <button class="btn ghost small" data-action="stash-all" title="Store every unlocked piece of gear in one trip">Store all gear</button>
+        <button class="btn ghost small" data-action="stash-take-all" title="Take every stored piece back, until the pack is full">Take everything</button>
       </div>
     </header>
+    <div class="chip-row vault-chips">${vaultFilters}</div>
+    ${vaultSearch}
     <div class="panel-columns bag-layout">
       <div class="bag-main">
         <section class="inv-card">
@@ -966,6 +1225,209 @@ export function stashPanelHtml(session: GameSession): string {
         ${upgradeCard}
       </div>
     </div>
+  </div>`;
+}
+
+type QuestDef = (typeof QUESTS)[string];
+
+type BoardEntry = { quest: QuestDef; ready: boolean; blockedBy: string };
+
+/**
+ * Every job a hero could take but has not walked into yet. Twelve of the quests are handed out
+ * by NPCs standing in the marsh, the ruins and the throne, so a player who never walks that far
+ * simply never learns they exist. Anything still behind a level or another quest is listed too,
+ * so the next goal is always visible instead of being found by accident.
+ */
+function boardEntries(session: GameSession): BoardEntry[] {
+  const save = session.save;
+  const taken = new Set(save.quests.map((state) => state.id));
+  const done = (id: string) => save.quests.some((state) => state.id === id && state.completions > 0);
+  return Object.values(QUESTS)
+    .filter((quest) => !taken.has(quest.id))
+    .map((quest) => {
+      const missingLevel = (quest.requiresLevel ?? 1) > save.level;
+      const missingQuest = (quest.requires ?? []).filter((id) => !done(id));
+      const blockedBy = missingLevel
+        ? `Level ${quest.requiresLevel}`
+        : missingQuest.length > 0
+          ? `After ${missingQuest.map((id) => QUESTS[id]?.name ?? id).join(" and ")}`
+          : "";
+      return { quest, ready: !blockedBy, blockedBy };
+    })
+    .sort((a, b) => {
+      if (a.ready !== b.ready) return a.ready ? -1 : 1;
+      return (a.quest.requiresLevel ?? 1) - (b.quest.requiresLevel ?? 1);
+    });
+}
+
+/** The Find anything page on its own, so typing in its box can redraw just that part. */
+export function findSectionHtml(session: GameSession, search = ""): string {
+  return findSection(session, search);
+}
+
+function boardObjective(objective: QuestDef["objectives"][number]): string {
+  if (objective.kind === "kill") return `Slay ${objective.count}\u00d7 ${MONSTERS[objective.monsterId]?.name ?? objective.monsterId}`;
+  if (objective.kind === "boss") return `Defeat ${MONSTERS[objective.monsterId]?.name ?? objective.monsterId}`;
+  if (objective.kind === "collect") return `Bring ${objective.count}\u00d7 ${getItem(objective.itemId).name}`;
+  if (objective.kind === "visit") return `Reach ${ZONES[objective.zone].name}`;
+  if (objective.kind === "survive") return `Hold ${ZONES[objective.zone].name} for ${objective.count}s`;
+  return `Walk ${objective.zones.length} lands`;
+}
+
+/**
+ * One box that answers "where do I find this?" across everything the game holds:
+ * items and their sources, creatures and the zone they walk, skills and their class,
+ * places, and the jobs a hero has not taken yet. Every row points somewhere real.
+ */
+function findSection(session: GameSession, search = ""): string {
+  const save = session.save;
+  const query = search.trim().toLocaleLowerCase();
+
+  // Where each creature walks and where each quest giver stands, gathered in one pass.
+  const monsterZones = new Map<string, string[]>();
+  const giverZones = new Map<string, string>();
+  for (const zone of Object.values(ZONES)) {
+    for (const spawn of zone.monsterSpawns) {
+      const list = monsterZones.get(spawn.id) ?? [];
+      if (!list.includes(zone.name)) list.push(zone.name);
+      monsterZones.set(spawn.id, list);
+    }
+    for (const spawn of zone.npcs) if (!giverZones.has(spawn.id)) giverZones.set(spawn.id, zone.name);
+  }
+
+  const hit = (text: string) => !query || text.toLocaleLowerCase().includes(query);
+  const row = (icon: string, name: string, where: string, note: string, tone = "") =>
+    `<div class="find-row${tone ? ` ${tone}` : ""}"><span class="find-icon">${icon}</span><span class="find-name">${esc(name)}</span><span class="find-where">${esc(where)}</span><span class="find-note">${esc(note)}</span></div>`;
+
+  const itemRows = Object.values(ITEMS)
+    .filter((def) => hit(`${def.name} ${def.type} ${def.rarity}`))
+    .slice(0, 8)
+    .map((def) => row(itemIconHtml(def.icon, 22), def.name, itemWhereToFind(def.id), `${def.rarity} ${def.type}`));
+
+  const monsterRows = Object.values(MONSTERS)
+    .filter((def) => hit(`${def.name} ${(monsterZones.get(def.id) ?? []).join(" ")}`))
+    .slice(0, 8)
+    .map((def) =>
+      row(
+        "&#9760;",
+        def.name,
+        (monsterZones.get(def.id) ?? ["Unseen"]).join(", "),
+        `${def.boss ? "Boss · " : ""}Level ${def.level}`,
+        def.boss ? "is-boss" : "",
+      ),
+    );
+
+  const skillRows: string[] = [];
+  for (const entry of CLASS_LIST) {
+    const def = getClass(entry.id);
+    for (const ability of def.abilities) {
+      if (skillRows.length >= 8) break;
+      if (!hit(`${ability.name} ${ability.description} ${def.name}`)) continue;
+      skillRows.push(
+        row(abilityIconHtml(ability.icon, 22), ability.name, def.name, `${ability.cost} resource · ${ability.cooldown}s`),
+      );
+    }
+    if (skillRows.length >= 8) break;
+  }
+
+  const zoneRows = Object.values(ZONES)
+    .filter((zone) => hit(zone.name))
+    .slice(0, 6)
+    .map((zone) =>
+      row("&#9670;", zone.name, zone.safe ? "Safe ground" : "Dangerous", `${zone.monsterSpawns.length} creatures`),
+    );
+
+  const taken = new Set(save.quests.map((state) => state.id));
+  const questRows = Object.values(QUESTS)
+    .filter((quest) => !taken.has(quest.id) && hit(`${quest.name} ${NPCS[quest.giverNpc]?.name ?? quest.giverNpc}`))
+    .slice(0, 8)
+    .map((quest) =>
+      row(
+        "&#33;",
+        quest.name,
+        giverZones.get(quest.giverNpc) ?? "Unknown",
+        `${NPCS[quest.giverNpc]?.name ?? quest.giverNpc} · Level ${quest.requiresLevel ?? 1}`,
+        "is-work",
+      ),
+    );
+
+  const groups = [
+    { title: "Items", entries: itemRows },
+    { title: "Creatures", entries: monsterRows },
+    { title: "Skills", entries: skillRows },
+    { title: "Places", entries: zoneRows },
+    { title: "Jobs not taken", entries: questRows },
+  ].filter((group) => group.entries.length > 0);
+
+  const total = groups.reduce((sum, group) => sum + group.entries.length, 0);
+  const body = query
+    ? groups
+        .map(
+          (group) =>
+            `<div class="find-group"><div class="small muted">${group.title}</div><div class="find-rows">${group.entries.join("")}</div></div>`,
+        )
+        .join("")
+    : `<div class="small muted">Type a name &mdash; a creature, an item, a skill, a place or a job &mdash; and this page says where it is.</div>`;
+
+  const summary = query
+    ? `${total} result${total === 1 ? "" : "s"} for &ldquo;${esc(search.trim())}&rdquo;.`
+    : "One box across every creature, item, skill, place and untaken job.";
+
+  return `<div class="lore-section" id="journal-find">
+    <div class="qtitle">Find anything</div>
+    <div class="small muted">${summary}</div>
+    <label class="class-search" style="margin:8px 0"><span>Search</span><input type="search" data-find-search value="${esc(search)}" placeholder="Frost Wraith, Bog Iron, heal, marsh" aria-label="Search everything" /></label>
+    ${body}
+    ${query && total === 0 ? `<div class="small muted">Nothing by that name. Try a shorter word, like frost or iron.</div>` : ""}
+  </div>`;
+}
+
+function noticeboardSection(session: GameSession): string {
+  // The giver's name alone is not enough: the whole point is telling the player where to walk.
+  const where = new Map<string, string>();
+  for (const zone of Object.values(ZONES)) {
+    for (const spawn of zone.npcs) if (!where.has(spawn.id)) where.set(spawn.id, zone.name);
+  }
+  const entries = boardEntries(session);
+  const ready = entries.filter((entry) => entry.ready);
+  const waiting = entries.filter((entry) => !entry.ready);
+  if (entries.length === 0) {
+    return `<div class="lore-section" id="journal-noticeboard">
+      <div class="qtitle">Work board</div>
+      <div class="small muted">Every job in the realm is either taken or finished. Nothing left to find.</div>
+    </div>`;
+  }
+  const row = (entry: BoardEntry): string => {
+    const quest = entry.quest;
+    const giver = NPCS[quest.giverNpc]?.name ?? quest.giverNpc;
+    const place = where.get(quest.giverNpc) ?? "Unknown lands";
+    const objectives = quest.objectives.map((objective) => `<li>${esc(boardObjective(objective))}</li>`).join("");
+    return `<div class="board-row ${entry.ready ? "ready" : "locked"}">
+      <div class="board-head">
+        <strong>${esc(quest.name)}</strong>
+        <span class="board-level">Lv ${quest.requiresLevel ?? 1}</span>
+      </div>
+      <div class="board-where">${esc(giver)} \u00b7 <span class="board-place">${esc(place)}</span></div>
+      <ul class="board-objectives">${objectives}</ul>
+      <div class="board-foot">
+        <span class="board-reward">${formatNumber(quest.rewards.xp)} XP \u00b7 ${formatNumber(quest.rewards.gold)} g</span>
+        ${entry.ready
+          ? `<span class="board-ready">Talk to ${esc(giver)}</span>`
+          : `<span class="board-locked">${esc(entry.blockedBy)}</span>`}
+      </div>
+    </div>`;
+  };
+  const readyBlock = ready.length > 0
+    ? `<div class="board-group"><div class="board-group-head">Ready to take<span class="small muted">${ready.length}</span></div>${ready.map(row).join("")}</div>`
+    : "";
+  const waitingBlock = waiting.length > 0
+    ? `<div class="board-group"><div class="board-group-head">Still out of reach<span class="small muted">${waiting.length}</span></div>${waiting.map(row).join("")}</div>`
+    : "";
+  return `<div class="lore-section" id="journal-noticeboard">
+    <div class="qtitle">Work board</div>
+    <div class="small muted">${entries.length} job${entries.length === 1 ? "" : "s"} nobody has handed you yet. Walk up to the giver to take one.</div>
+    ${readyBlock}
+    ${waitingBlock}
   </div>`;
 }
 
@@ -1391,7 +1853,21 @@ export function loadoutsSection(session: GameSession): string {
   </div>`;
 }
 
-export function questsPanelHtml(session: GameSession, bestiarySearch = ""): string {
+/**
+ * The journal stitches about twenty sections into one page. If one of them throws, a plain
+ * call would take the whole page down and the player would meet an empty journal - so each
+ * section is built behind its own guard, and a broken one becomes a single quiet row.
+ */
+function safeSection(anchor: string, label: string, build: () => string): string {
+  try {
+    return build();
+  } catch (err) {
+    console.warn(`[journal] ${label} could not be built`, err);
+    return `<div class="journal-section journal-fallback" id="${esc(anchor)}"><div class="qtitle">${esc(label)}</div><div class="small muted">This part of the page could not be put together. The rest of the journal still works and nothing about your hero has changed.</div></div>`;
+  }
+}
+
+export function questsPanelHtml(session: GameSession, bestiarySearch = "", diaryFilter = "all", codexSearch = "", findSearch = ""): string {
   const active = session.save.quests.filter((state) => QUESTS[state.id]);
   const lore = revealedLore(session.save);
   const loreGroups = loreBySubject(session.save);
@@ -1430,7 +1906,9 @@ export function questsPanelHtml(session: GameSession, bestiarySearch = ""): stri
     {
       title: "Work",
       links: [
+        { href: "#journal-find", label: "Find anything" },
         { href: "#journal-quests", label: t("journalQuestsNav"), badge: readyToTurnIn },
+        { href: "#journal-noticeboard", label: "Work board", badge: boardEntries(session).filter((entry) => entry.ready).length },
         { href: "#journal-bounties", label: "Bounties", badge: bountyReady },
         { href: "#journal-journey", label: "Journey" },
         { href: "#journal-deeds", label: "Deeds" },
@@ -1450,10 +1928,13 @@ export function questsPanelHtml(session: GameSession, bestiarySearch = ""): stri
     {
       title: "Your hero",
       links: [
-        { href: "#journal-hero", label: "Story", badge: session.claimableAchievements.length },
+        { href: "#journal-story", label: "Story" },
+        { href: "#journal-hero", label: "Your hero", badge: session.claimableAchievements.length },
         { href: "#journal-mastery", label: "Mastery" },
         { href: "#journal-loadouts", label: "Sets" },
         { href: "#journal-bestiary", label: t("journalBestiaryNav") },
+        { href: "#journal-codex", label: "Classes & Skills" },
+            { href: "#journal-glossary", label: "Words" },
       ],
     },
     {
@@ -1572,10 +2053,10 @@ export function questsPanelHtml(session: GameSession, bestiarySearch = ""): stri
   return `${nav}
   <div class="quest-sheet">
     ${heroStrip}
-    ${group("Work", "What to do next", [questsCard, bountySection(session), journeySection(session), deedsSection(session)])}
-    ${group("Trials", "The ring, the descent and the week", [bloodMoonSection(session), runRecapSection(session, "descent"), arenaSection(session), descentSection(session), seasonSection(session), rivalSection(session)])}
-    ${group("Your hero", "Numbers, sets and the diary", [heroSection(session), masterySection(session), reactionSection(session), loadoutsSection(session), diarySection(session)])}
-    ${group("Records", "Places, beasts and old stories", [cosmeticSection(session), travelSection(session), bestiarySection(session, bestiarySearch), loreSection])}
+    ${group("Work", "What to do next", [questsCard, safeSection("journal-find", "Find anything", () => findSection(session, findSearch)), safeSection("journal-noticeboard", "Work board", () => noticeboardSection(session)), safeSection("journal-bounties", "Bounties", () => bountySection(session)), safeSection("journal-journey", "Journey", () => journeySection(session)), safeSection("journal-deeds", "Deeds", () => deedsSection(session))])}
+    ${group("Trials", "The ring, the descent and the week", [safeSection("journal-bloodmoon", "Blood Moon", () => bloodMoonSection(session)), safeSection("journal-recap", "Last run", () => runRecapSection(session, "descent")), safeSection("journal-arena", "Ring", () => arenaSection(session)), safeSection("journal-descent", "Descent", () => descentSection(session)), safeSection("journal-season", "Season", () => seasonSection(session)), safeSection("journal-rival", "Rival", () => rivalSection(session))])}
+    ${group("Your hero", "The story, your numbers and the diary", [safeSection("journal-story", "Story", () => storySection(session)), safeSection("journal-hero", "Your hero", () => heroSection(session)), safeSection("journal-mastery", "Mastery", () => masterySection(session)), safeSection("journal-reactions", "Reactions", () => reactionSection(session)), safeSection("journal-loadouts", "Saved sets", () => loadoutsSection(session)), safeSection("journal-diary", "Diary", () => diarySection(session, diaryFilter))])}
+    ${group("Records", "Places, beasts and old stories", [safeSection("journal-cosmetics", "Cosmetics", () => cosmeticSection(session)), safeSection("journal-travel", "Travel", () => travelSection(session)), safeSection("journal-bestiary", "Bestiary", () => bestiarySection(session, bestiarySearch)), safeSection("journal-codex", "Classes & Skills", () => codexSectionHtml(session, codexSearch)), safeSection("journal-glossary", "Words", () => glossarySection()), safeSection("journal-lore", "Records of the Fallen", () => loreSection)])}
     <div class="small muted quest-tip">Tip: quests with collect objectives count items in your backpack. Selling them before turning in can undo progress.</div>
   </div>`;
 }
@@ -1640,17 +2121,40 @@ function heroSection(session: GameSession): string {
         ${stat.note ? `<span class="stat-note">${esc(stat.note)}</span>` : ""}
       </div>`)
     .join("");
+  const sitting = session.sittingStats
+    .map((row, index) => `<div class="stat-cell ${index === 0 ? "lead" : ""}">
+        <span class="stat-label">${esc(row.label)}</span>
+        <span class="stat-value">${esc(row.value)}</span>
+        ${row.note ? `<span class="stat-note">${esc(row.note)}</span>` : ""}
+      </div>`)
+    .join("");
   const progress = achievementProgress(save);
   const claimable = session.claimableAchievements;
   const rows = achievementRows(save)
-    .map((achievement) => `<div class="achv-row ${achievement.earned ? "earned" : ""}">
+    .map((achievement) => {
+      const pct = achievement.target > 0 ? Math.round((achievement.current / achievement.target) * 100) : 100;
+      const count =
+        achievement.target === 1
+          ? achievement.stalled
+            ? "missed this life"
+            : achievement.earned
+              ? "done"
+              : "not yet"
+          : `${achievement.current} of ${achievement.target}${achievement.stalled ? " - missed this life" : ""}`;
+      const bar =
+        achievement.target > 1 && !achievement.earned && !achievement.stalled
+          ? `<span class="achv-bar" aria-hidden="true"><span style="width:${pct}%"></span></span>`
+          : "";
+      return `<div class="achv-row ${achievement.earned ? "earned" : ""}${achievement.stalled ? " stalled" : ""}">
         <span class="achv-icon" aria-hidden="true">${achievement.earned ? achievement.icon : "○"}</span>
         <span class="achv-body">
-          <span class="achv-name">${esc(achievement.name)}</span>
+          <span class="achv-name">${esc(achievement.name)}${achievement.earned ? "" : `<span class="achv-count">${esc(count)}</span>`}</span>
           <span class="small muted">${esc(achievement.earned && achievement.title ? `Title unlocked: ${achievement.title}` : achievement.hint)}</span>
+          ${bar}
         ${achievement.earned ? (claimable.includes(achievement.id) ? `<button class="btn small" data-action="claim-achievement" data-id="${achievement.id}">Collect ${achievementReward(achievement.id).gold}g + gem</button>` : `<span class="small muted">Collected</span>`) : ""}
         </span>
-      </div>`)
+      </div>`;
+    })
     .join("");
   const titles = session.titles
     .map((title) => {
@@ -1662,12 +2166,176 @@ function heroSection(session: GameSession): string {
     <div class="qtitle">${esc(save.name)}, ${esc(save.title)}</div>
     <div class="small muted">${esc(heroVerdict(save))}</div>
     ${characterSheet(session)}
+    <div class="small muted" style="margin-top:12px">This sitting${sitting ? "" : " - nothing new yet, go and earn something"}</div>
+    ${sitting ? `<div class="stat-grid sitting-grid">${sitting}</div>` : ""}
+    <div class="small muted" style="margin-top:12px">All time</div>
     <div class="stat-grid">${stats}</div>
     <div class="small muted" style="margin-top:12px">Titles you can wear</div>
     <div class="title-row">${titles}</div>
     <div class="small muted" style="margin-top:12px">Achievements · ${progress.earned} of ${progress.total}${claimable.length ? ` · ${claimable.length} reward${claimable.length === 1 ? "" : "s"} waiting` : ""}</div>
     ${claimable.length ? `<button class="btn small" data-action="claim-all-achievements">Collect all ${claimable.length} reward${claimable.length === 1 ? "" : "s"}</button>` : ""}
     <div class="achv-list">${rows}</div>
+  </div>`;
+}
+
+/**
+ * The codex: every class the game ships, and every skill each one owns. Twenty-five
+ * classes and six skills apiece is a lot to keep in your head, so it is searchable and
+ * each class opens on its own.
+ */
+export function codexSectionHtml(session: GameSession, search = ""): string {
+  const here = session.save.classId;
+  const needle = search.trim().toLowerCase();
+  const matches = (text: string): boolean => needle.length > 0 && text.toLowerCase().includes(needle);
+  const targeting: Record<string, string> = {
+    melee: "strike",
+    direction: "aimed line",
+    point: "ground target",
+    self: "on yourself",
+  };
+
+  const abilityRow = (ability: AbilityDef, band: string): string => {
+    const hit = matches(`${ability.name} ${ability.description}`);
+    const meta = [
+      `${ability.cost} resource`,
+      ability.cooldown > 0 ? `${ability.cooldown}s cooldown` : "no cooldown",
+      `${ability.range} range`,
+      targeting[ability.targeting] ?? ability.targeting,
+    ].join(" \u00b7 ");
+    return `<li class="codex-skill${hit ? " hit" : ""}">
+      ${abilityIconHtml(ability.icon, 26)}
+      <div class="codex-skill-body">
+        <div class="codex-skill-head"><strong>${esc(ability.name)}</strong><span class="codex-band">${esc(band)}</span></div>
+        <div class="codex-skill-meta">${esc(meta)}</div>
+        <div class="codex-skill-text">${esc(ability.description)}</div>
+      </div>
+    </li>`;
+  };
+
+  const cards = CLASS_LIST.map((def) => {
+    const haystack = [def.name, def.role, def.weapon, def.resource, def.difficulty, def.description]
+      .join(" ")
+      .toLowerCase();
+    const classHit = needle.length > 0 && haystack.includes(needle);
+    const skills = [def.basic, ...def.abilities];
+    const skillHit = skills.some((ability) => matches(`${ability.name} ${ability.description}`));
+    if (needle.length > 0 && !classHit && !skillHit) return "";
+
+    const shown = classHit || needle.length === 0 ? skills : skills.filter((ability) => matches(`${ability.name} ${ability.description}`));
+    const rows = shown
+      .map((ability) =>
+        abilityRow(
+          ability,
+          ability.basic ? "Basic" : ability.signature ? `Ultimate \u00b7 Lv ${ability.unlockLevel}` : `Lv ${ability.unlockLevel}`,
+        ),
+      )
+      .join("");
+    const mine = def.id === here;
+    const open = needle.length > 0 || mine ? " open" : "";
+    return `<details class="codex-class${mine ? " mine" : ""}" style="--class-tint:${def.color};--class-accent:${def.accent}"${open}>
+      <summary class="codex-summary">
+        ${charIconHtml(def.sprite, 34)}
+        <span class="codex-name">${esc(def.name)}${mine ? `<span class="codex-you">Your class</span>` : ""}</span>
+        <span class="codex-tags"><span>${esc(def.role)}</span><span>${esc(def.weapon)}</span><span>${esc(def.difficulty)}</span></span>
+      </summary>
+      <div class="codex-body">
+        <p class="codex-desc">${esc(def.description)}</p>
+        <div class="codex-stats">HP ${def.base.maxHp} \u00b7 Attack ${def.base.attack} \u00b7 Defense ${def.base.defense} \u00b7 Crit ${formatNumber(def.base.crit)}% \u00b7 ${esc(def.resource)}</div>
+        <ul class="codex-skills">${rows}</ul>
+      </div>
+    </details>`;
+  }).filter(Boolean).join("");
+
+  const total = CLASS_LIST.reduce((sum, def) => sum + 1 + def.abilities.length, 0);
+  const body = cards
+    ? `<div class="codex-grid">${cards}</div>`
+    : `<div class="small muted">Nothing in the codex matches "${esc(search.trim())}".</div>`;
+
+  return `<div class="lore-section" id="journal-codex">
+    <div class="qtitle">Classes &amp; Skills</div>
+    <div class="small muted">${CLASS_LIST.length} classes and ${total} skills. Open a class to read its kit, or search for a skill by name.</div>
+    <div class="codex-search">
+      <input type="search" data-codex-search value="${esc(search)}" placeholder="Search a class or a skill, like heal or fire" aria-label="Search the codex" />
+    </div>
+    ${body}
+  </div>`;
+}
+
+/**
+ * The story so far: the five chapters, the boss that gates each one, and how far this hero has come.
+ * `save.storyChapter` is the furthest chapter reached, so everything at or below it is behind you and
+ * the one after it is the road ahead.
+ */
+export function storySection(session: GameSession): string {
+  const save = session.save;
+  const reached = Math.max(0, Math.min(save.storyChapter, STORY_CHAPTERS.length - 1));
+  const read = STORY_CHAPTERS.filter((chapter) => chapter.id <= reached).length;
+  const rows = STORY_CHAPTERS.map((chapter) => {
+    const finished = chapter.id <= reached;
+    const current = chapter.id === reached + 1;
+    const boss = chapter.bossId ? MONSTERS[chapter.bossId] : undefined;
+    const state = finished
+      ? `<span class="story-state done">Read</span>`
+      : current
+        ? `<span class="story-state now">Next</span>`
+        : `<span class="story-state dim">Locked</span>`;
+    const text = finished ? chapter.closing : current ? chapter.text : "";
+    const gate = boss
+      ? `<div class="story-gate">${esc(boss.name)}${finished ? " has fallen" : current ? " stands in the way" : " waits ahead"}</div>`
+      : "";
+    return `<div class="story-row${finished ? " done" : ""}${current ? " current" : ""}">
+      <header class="story-head">
+        <span class="story-act">Act ${chapter.act}</span>
+        <strong>${esc(chapter.title)}</strong>
+        ${state}
+      </header>
+      ${text ? `<p class="story-text">${esc(text)}</p>` : ""}
+      ${gate}
+    </div>`;
+  }).join("");
+  const finishedStory = reached >= STORY_CHAPTERS.length - 1 && save.defeatedBosses.includes("hollow_king");
+  const footer = finishedStory
+    ? `<div class="small muted">The story is finished on this cycle${save.ngPlus > 0 ? `, and cycle ${save.ngPlus + 1} tells it harder.` : "."}</div>`
+    : "";
+  const next = STORY_CHAPTERS[reached + 1];
+  const nextBoss = next?.bossId ? MONSTERS[next.bossId] : undefined;
+  const pointer = nextBoss
+    ? `<div class="story-next">Next: <strong>${esc(next.title)}</strong> - defeat ${esc(nextBoss.name)} to carry on.</div>`
+    : "";
+  return `<div class="lore-section" id="journal-story">
+    <div class="qtitle">The Story</div>
+    <div class="small muted">${read} of ${STORY_CHAPTERS.length} chapters read.</div>
+    <div class="story-list">${rows}</div>
+    ${pointer}
+    ${footer}
+  </div>`;
+}
+
+/**
+ * The words in the game. Every skill description highlights its keywords in colour, so this
+ * page says what each one actually does, in the same colour.
+ */
+export function glossarySection(): string {
+  const terms: { word: string; kind: string; text: string }[] = [
+    { word: "Burn", kind: "fire", text: "Fire that keeps biting after the blow lands. You and monsters both take it every moment it lasts, so step out of the fire." },
+    { word: "Poison", kind: "poison", text: "The same slow damage over time, but it comes from venom and spittle. An antidote clears it. So does killing the thing that spat it." },
+    { word: "Wound", kind: "bleed", text: "A lasting cut: extra damage ticked out over a few seconds after the hit. Barbs and rending claws leave these." },
+    { word: "Chill", kind: "ice", text: "Frozen ground and cold air. A chilled body moves slower for a while, and a heavy chill can hold you almost still." },
+    { word: "Stun", kind: "stun", text: "A brief stop. A stunned creature cannot move, swing or cast, which is the best moment to land your biggest skill." },
+    { word: "Mark", kind: "shadow", text: "A target painted for a harder hit: blows that land while it lasts do a fifth more damage." },
+    { word: "Shield", kind: "shield", text: "A cushion of extra health in front of your own. It soaks damage first and disappears when spent, then waits out its cooldown." },
+    { word: "Heal", kind: "heal", text: "Health given back at once, or over a few seconds as a mend. Bigger with attack, so a strong hero mends faster." },
+    { word: "Summon", kind: "summon", text: "A companion, skeleton or wolf that fights beside you for a while. They hit on their own and take some of the attention." },
+    { word: "Move", kind: "move", text: "A dash, leap or blink: it carries you across ground fast, and it breaks you out of a swing in progress." },
+  ];
+  const cards = terms.map((term) => `<div class="glossary-card" style="--kw:${KEYWORD_COLORS[term.kind]}">
+    <div class="glossary-head"><span class="glossary-dot" aria-hidden="true"></span><strong>${esc(term.word)}</strong></div>
+    <p class="glossary-text">${esc(term.text)}</p>
+  </div>`).join("");
+  return `<div class="lore-section" id="journal-glossary">
+    <div class="qtitle">Words in the game</div>
+    <div class="small muted">Skill descriptions light up their keywords in these colours. Here is what each one does.</div>
+    <div class="glossary-grid">${cards}</div>
   </div>`;
 }
 
@@ -1736,8 +2404,12 @@ function bestiarySection(session: GameSession, search = ""): string {
       const met = session.hasMet(entry.monster.id);
       const kills = session.killCount(entry.monster.id);
       const weakness = session.weaknessFor(entry.monster.id);
+      const resist = session.resistanceFor(entry.monster.id);
       const weakLine = weakness.bonus > 0
         ? `<div class="small" style="color:var(--gold)">Weak to ${esc(weakness.type)} (+${Math.round(weakness.bonus * 100)}% damage) &middot; ${esc(weakness.note)}</div>`
+        : "";
+      const resistLine = resist.cut > 0
+        ? `<div class="small" style="color:#8fb7d9">Shrugs off ${esc(resist.type)} (&minus;${resist.cut}% damage) &middot; ${esc(resist.note)}</div>`
         : "";
       if (!met) {
         return `<details class="beast-row unknown">
@@ -1757,6 +2429,7 @@ function bestiarySection(session: GameSession, search = ""): string {
           <div class="small muted">${esc(entry.zoneName)} · ${esc(role)}</div>
           <div class="small">${Math.round(entry.monster.maxHp)} health · ${Math.round(entry.monster.attack)} attack · ${Math.round(entry.monster.speed)} speed</div>
           ${weakLine}
+          ${resistLine}
           ${entry.drops.length ? `<div class="small muted">Drops: ${esc(entry.drops.join(", "))}</div>` : ""}
           ${entry.quests.length ? `<div class="small" style="color:var(--gold)">Wanted by: ${esc(entry.quests.join(", "))}</div>` : ""}
         </div>
@@ -1769,6 +2442,53 @@ function bestiarySection(session: GameSession, search = ""): string {
     <div class="small muted">${met} of ${all.length} species met. A page fills itself in the first time a creature notices you.</div>
     <label class="class-search" style="margin:8px 0"><span>Search</span><input type="search" data-bestiary-search value="${esc(search)}" placeholder="Name, zone or drop" aria-label="Search the bestiary" /></label>
     <div class="beast-list">${rows || `<div class="small muted">Nothing matches that search.</div>`}</div>
+  </div>`;
+}
+
+/**
+ * Gear sets, counted from what is actually worn: which tiers are live, and what the
+ * very next piece would add. Set bonuses were raising stats with no screen to explain them.
+ */
+function setSection(save: CharacterSave): string {
+  // Wearing three pieces of a four-piece set quietly leaves a bonus on the table,
+  // so the sheet counts what is worn and names what the next piece would add.
+  const worn: Partial<Record<string, number>> = {};
+  for (const stack of Object.values(save.equipment)) {
+    if (!stack) continue;
+    const set = (ITEMS[stack.itemId] as { set?: string } | undefined)?.set;
+    if (set) worn[set] = (worn[set] ?? 0) + 1;
+  }
+  const active = Object.entries(worn).filter(([, count]) => (count ?? 0) > 0) as [string, number][];
+
+  if (active.length === 0) return "";
+
+  const rows = active.map(([setId, count]) => {
+    const def = (GEAR_SETS as Record<string, { name: string; bonuses: { pieces: number; text: string }[] }>)[setId];
+    if (!def) return "";
+    const best = def.bonuses.filter((bonus) => count >= bonus.pieces).length;
+    const next = def.bonuses.find((bonus) => count < bonus.pieces);
+    const tiers = def.bonuses
+      .map((bonus) => {
+        const on = count >= bonus.pieces;
+        return `<div class="set-tier ${on ? "on" : ""}">
+          <span class="set-tier-count">${bonus.pieces}</span>
+          <span class="set-tier-text">${esc(bonus.text)}</span>
+        </div>`;
+      })
+      .join("");
+    return `<div class="set-card ${best > 0 ? "active" : ""}">
+      <div class="set-head">
+        <span class="set-name">${esc(def.name)}</span>
+        <span class="set-count">${count} worn</span>
+      </div>
+      ${tiers}
+      ${next ? `<div class="set-next">One more piece adds: ${esc(next.text)}</div>` : `<div class="set-next complete">Set complete</div>`}
+    </div>`;
+  });
+
+  return `<div class="set-section">
+    <div class="small muted">Gear sets</div>
+    <div class="set-list">${rows.join("")}</div>
   </div>`;
 }
 
@@ -1828,9 +2548,29 @@ function characterSheet(session: GameSession): string {
       ${extras.map((entry) => `<div class="sheet-source rarity-${entry.tone}"><span class="sheet-source-name">${esc(entry.label)}</span><span class="sheet-source-value">${esc(entry.value)}</span></div>`).join("")}`;
       })()}
     </div>`;
+  // Talents quietly change the maths of a fight rather than a number on the grid above:
+  // less damage taken, health stolen back, skills that come round sooner. A player picks
+  // them every few levels and until now never saw what the picks added up to.
+  const mods = session.modifiers;
+  const effects: [string, string, string][] = [];
+  if (mods.damageReduction > 0) effects.push(["Damage taken", `-${Math.round(mods.damageReduction)}%`, "Less of every blow that lands"]);
+  if (mods.lifesteal > 0) effects.push(["Life steal", `${Math.round(mods.lifesteal)}%`, "Heal for that share of the damage you deal"]);
+  if (mods.healOnKill > 0) effects.push(["On a kill", `${Math.round(mods.healOnKill)}% health`, "Health back for every monster felled"]);
+  if (mods.execute > 0) effects.push(["Execute", `+${Math.round(mods.execute)}%`, "Extra damage below 30% enemy health"]);
+  if (mods.critDamage > 0) effects.push(["Crit damage", `+${Math.round(mods.critDamage)}%`, "A critical hit bites deeper"]);
+  if (mods.shieldOnDodge > 0) effects.push(["Timed dodge", `${Math.round(mods.shieldOnDodge)} shield`, "A perfect dodge raises a guard"]);
+  if (mods.cooldown > 0) effects.push(["Cooldowns", `-${Math.round(mods.cooldown)}%`, "Every skill comes back sooner"]);
+  const talentBlock = `<div class="sheet-effects">
+      <div class="small muted" style="margin-top:10px">What your talents do in a fight</div>
+      ${effects.length === 0
+        ? `<div class="sheet-effects-empty">No talents chosen yet \u2014 spend the next point and the change shows up here.</div>`
+        : effects.map(([label, value, note]) => `<div class="sheet-effect"><span class="sheet-effect-label">${esc(label)}</span><span class="sheet-effect-value">${esc(value)}</span><span class="sheet-effect-note">${esc(note)}</span></div>`).join("")}
+    </div>`;
   return `<div class="character-sheet">
     <div class="sheet-grid">${grid}</div>
     ${breakdown}
+    ${talentBlock}
+    ${setSection(save)}
     <div class="small muted" style="margin-top:10px">Wearing</div>
     <div class="gear-row">${equipped || `<span class="small muted">Nothing equipped but what you started with.</span>`}</div>
   </div>`;
@@ -1879,8 +2619,25 @@ function reactionSection(session: GameSession): string {
   </div>`;
 }
 
-/** The hero's diary: the last few things worth remembering, newest first. */
-function diarySection(session: GameSession): string {
+/** The diary's eight kinds, in the order they read best on a chip row. */
+export const DIARY_FILTERS: { kind: keyof typeof DIARY_ICONS | "all"; label: string }[] = [
+  { kind: "all", label: "All" },
+  { kind: "kill", label: "Kills" },
+  { kind: "quest", label: "Quests" },
+  { kind: "boss", label: "Bosses" },
+  { kind: "level", label: "Levels" },
+  { kind: "loot", label: "Loot" },
+  { kind: "death", label: "Falls" },
+  { kind: "zone", label: "Places" },
+  { kind: "achievement", label: "Deeds" },
+];
+
+export function diarySectionHtml(session: GameSession, filter = "all"): string {
+  return diarySection(session, filter);
+}
+
+/** The hero's diary: the last few things worth remembering, newest first, narrowable by kind. */
+function diarySection(session: GameSession, filter = "all"): string {
   const rows = diaryRows(session.save);
   if (rows.length === 0) {
     return `<div class="lore-section" id="journal-diary">
@@ -1888,16 +2645,34 @@ function diarySection(session: GameSession): string {
       <div class="small muted">Nothing written yet. The first kill, the first quest and the first fall all go here.</div>
     </div>`;
   }
-  return `<div class="lore-section" id="journal-diary">
-    <div class="qtitle">Diary</div>
-    <div class="small muted">The last ${rows.length} things worth remembering.</div>
-    <div class="diary-list">
-      ${rows.map((row) => `<div class="diary-row kind-${row.kind}">
+  // A kind only earns a chip when the diary actually holds one, so the row stays short.
+  const counts = new Map<string, number>();
+  for (const row of rows) counts.set(row.kind, (counts.get(row.kind) ?? 0) + 1);
+  const chips = DIARY_FILTERS.filter((entry) => entry.kind === "all" || counts.has(entry.kind))
+    .map((entry) => {
+      const count = entry.kind === "all" ? rows.length : counts.get(entry.kind) ?? 0;
+      const active = entry.kind === filter;
+      return `<button class="chip-btn diary-chip ${active ? "active" : ""}" data-action="diary-filter" data-value="${esc(entry.kind)}" aria-pressed="${active}">${esc(entry.label)} <span class="diary-chip-count">${count}</span></button>`;
+    })
+    .join("");
+  const shown = filter === "all" ? rows : rows.filter((row) => row.kind === filter);
+  const list = shown.length === 0
+    ? `<div class="small muted">Nothing of that kind yet.</div>`
+    : `<div class="diary-list">
+      ${shown.map((row) => `<div class="diary-row kind-${row.kind}">
         <span class="diary-icon" aria-hidden="true">${row.icon}</span>
         <span class="diary-text">${esc(row.text)}</span>
         <span class="diary-when">${esc(row.when)}</span>
       </div>`).join("")}
-    </div>
+    </div>`;
+  const note = filter === "all"
+    ? `The last ${rows.length} things worth remembering.`
+    : `${shown.length} of ${rows.length} entries.`;
+  return `<div class="lore-section" id="journal-diary">
+    <div class="qtitle">Diary</div>
+    <div class="small muted">${esc(note)}</div>
+    <div class="chip-row diary-chips">${chips}</div>
+    ${list}
   </div>`;
 }
 
@@ -1937,6 +2712,12 @@ export function npcPanelHtml(session: GameSession, npcId: string): string {
   if (!npc) return `<div class="empty-state">This person is not here.</div>`;
   const dialogue = npcDialogueFor(session, npcId);
   const questStates = session.getNpcQuestStates(npcId);
+  // Only quests with a fixed reward can be claimed in bulk: one that offers a choice
+  // has to stay a click, so the header button never steals a decision.
+  const bulkTurnIn = questStates.filter((entry) => {
+    if (!entry.canTurnIn) return false;
+    return !QUESTS[entry.questId]?.choose;
+  }).length;
   const questRows = questStates
     .map((entry) => {
       const quest = QUESTS[entry.questId];
@@ -2027,7 +2808,7 @@ export function npcPanelHtml(session: GameSession, npcId: string): string {
     <blockquote class="dialogue">${esc(dialogue)}</blockquote>
     ${choices}
     ${friendSection(session, npcId)}
-    ${questRows ? `<section class="npc-card"><header class="npc-card-head"><h4>Quests</h4><span class="small muted">${questStates.length} offered</span></header><div class="quest-list">${questRows}</div></section>` : ""}
+    ${questRows ? `<section class="npc-card"><header class="npc-card-head"><h4>Quests</h4><span class="small muted">${questStates.length} offered</span>${bulkTurnIn > 0 ? `<button class="btn small" data-action="turnin-all-quests" data-npc="${esc(npc.id)}">Turn in all ${bulkTurnIn}</button>` : ""}</header><div class="quest-list">${questRows}</div></section>` : ""}
     ${trainer}
     <footer class="npc-footer">
       ${hostButtons ? `<div class="row-wrap">${hostButtons}</div>` : ""}
@@ -2269,6 +3050,10 @@ export function settingsPanelHtml(
 ): string {
   const classInfo = session ? getClass(session.save.classId) : null;
   return `<div class="settings-grid">
+    <div class="settings-search">
+      <input type="search" id="settings-search" placeholder="Search settings…" aria-label="Search settings" autocomplete="off" />
+      <span class="settings-search-note" id="settings-search-note"></span>
+    </div>
     ${session ? `<header class="settings-hero">
       <div class="settings-hero-portrait" style="--class-tint:${classTint(session.save.classId)}">${classPortrait(session.save.classId, 56)}</div>
       <div class="settings-hero-body">
@@ -2361,6 +3146,26 @@ export function settingsPanelHtml(
         </select>
       </div>
       <div class="setting-line">
+<div class="setting-line-label">
+<strong>Frame rate</strong>
+<div class="small muted">A small frames-per-second readout in the corner of the screen.</div>
+</div>
+<label class="setting-switch">
+<input type="checkbox" id="fps-toggle" ${preferences.showFps ? "checked" : ""} aria-label="Frame rate readout" />
+<span class="setting-switch-track"></span>
+</label>
+</div>
+<div class="setting-line">
+<div class="setting-line-label">
+<strong>Auto-potion</strong>
+<div class="small muted">Sips the best healing potion on its own once your health drops under 35%.</div>
+</div>
+<label class="setting-switch">
+<input type="checkbox" id="autopotion-toggle" ${preferences.autoPotion ? "checked" : ""} aria-label="Auto-potion" />
+<span class="setting-switch-track"></span>
+</label>
+</div>
+<div class="setting-line">
         <div class="setting-line-label">
           <strong>Performance mode</strong>
           <div class="small muted">Trims particles, glows and background blur on older phones.</div>
@@ -2404,6 +3209,16 @@ export function settingsPanelHtml(
         </div>
         <label class="setting-switch">
           <input type="checkbox" id="motion-toggle" ${preferences.reducedMotion ? "checked" : ""} aria-label="Reduce motion" />
+          <span class="setting-switch-track"></span>
+        </label>
+      </div>
+      <div class="setting-line">
+        <div class="setting-line-label">
+          <strong>Reduce flashes</strong>
+          <div class="small muted">Stops the full-screen colour bursts in fights, but keeps the shake and the motion.</div>
+        </div>
+        <label class="setting-switch">
+          <input type="checkbox" id="flash-toggle" ${preferences.reduceFlash ? "checked" : ""} aria-label="Reduce flashes" />
           <span class="setting-switch-track"></span>
         </label>
       </div>
@@ -2534,6 +3349,7 @@ export function settingsPanelHtml(
     <div class="setting-row">
       <div class="setting-label"><strong>${esc(session.save.name)}</strong><div class="small muted">${classInfo?.name} · Level ${session.save.level} · ${esc(session.zone.name)}</div></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn ghost small" data-action="rename-hero" title="Change the name this hero is known by">Rename hero</button>
         <button class="btn ghost small" data-action="share-card" title="Draws your hero as a picture you can post">Save share card</button>
         <button class="btn ghost small" data-action="export-current">${t("btnExportHero")}</button>
         <button class="btn ghost small" data-action="export-all">${t("btnExportAll")}</button>
@@ -2557,6 +3373,10 @@ export function settingsPanelHtml(
         <span>Esc — close panel / settings</span>
         <span>Mouse — aim skills</span>
       </div>
+    </div>
+    <div class="setting-row">
+      <div class="setting-label"><strong>Reset settings</strong><div class="small muted">Puts every switch, slider and keybind back to how a fresh install has them. Your heroes and saves are untouched.</div></div>
+      <button class="btn danger small" data-action="reset-preferences">Reset to defaults</button>
     </div>
     <div class="small muted">
       Saves live in this browser's IndexedDB. Nothing is uploaded. Export a JSON backup before clearing site data or switching devices.
@@ -2661,6 +3481,20 @@ export function companionSection(session: GameSession): string {
   const stage = session.petStage;
   const next = session.petStageNext;
   const petName = esc(session.save.companion?.name ?? "Your companion");
+  const species = petSpecies(session.save.companion?.species);
+  const trait = session.petTrait;
+  const ELEMENT_NAMES: Record<DamageType, string> = {
+    physical: "plain steel",
+    fire: "fire",
+    ice: "ice",
+    arcane: "arcane light",
+    holy: "holy light",
+    shadow: "shadow",
+    nature: "nature",
+    poison: "poison",
+  };
+  const paceWord = trait.tempo <= 0.88 ? "Quick" : trait.tempo >= 1.1 ? "Slow" : "Steady";
+  const biteWord = trait.bite >= 1.2 ? "a heavy bite" : trait.bite <= 0.85 ? "a light bite" : "a fair bite";
   const gearRows = session.petGearRow;
   const slotCards = gearRows
     .map((row) => {
@@ -2716,6 +3550,19 @@ export function companionSection(session: GameSession): string {
       </div>
       <div class="panel-hero-stat"><strong>${Math.round(loadout.power * 100)}%</strong><span class="small muted">bite power</span></div>
     </header>
+    <div class="pet-species-card">
+      <div class="pet-species-head">
+        <span class="pet-species-dot" style="background:#${(species?.color ?? 0xffffff).toString(16).padStart(6, "0")}" aria-hidden="true"></span>
+        <strong>${esc(species?.name ?? "Companion")}</strong>
+        <span class="pet-species-tag">${esc(ELEMENT_NAMES[trait.element])}</span>
+      </div>
+      <p class="small muted">${esc(trait.text)}</p>
+      <div class="effect-chip-row">
+        <span class="effect-chip"><span aria-hidden="true">\u2694</span>${paceWord}, ${biteWord}</span>
+        <span class="effect-chip"><span aria-hidden="true">\u269C</span>${esc(ELEMENT_NAMES[trait.element])}</span>
+        ${trait.status ? `<span class="effect-chip"><span aria-hidden="true">\u25CF</span>leaves ${esc(trait.status.kind)}</span>` : ""}
+      </div>
+    </div>
     <div class="pet-stage-ladder">${stageLadder}</div>
     <div class="panel-progress"><div class="panel-progress-fill" style="width:${progress}%"></div></div>
     <div class="small muted">${next ? `${next.fromLevel - session.petLevel} level${next.fromLevel - session.petLevel === 1 ? "" : "s"} to ${esc(next.name)}` : "Every stage reached. It has grown as far as it can."}</div>
@@ -2821,4 +3668,141 @@ export function memorialSection(entries: MemorialEntry[]): string {
 
 export function itemRarityOrder(rarity: string): number {
   return RARITY_ORDER.indexOf(rarity);
+}
+
+
+/**
+ * The pause screen: one place to see who you are, then resume or open any of the
+ * panels you actually want. Escape was opening the full settings list, which is the
+ * wrong front door for a player who just wants to stop for a second.
+ */
+export function pausePanelHtml(session: GameSession, confirmExit = false): string {
+  const save = session.save;
+  const zone = ZONES[save.zone]?.name ?? save.zone;
+  const classDef = getClass(save.classId);
+  const className = classDef.name;
+  const stats = deriveStats(classDef, save.level, save.equipment);
+  const awakening = session.awakeningInfo;
+  const needed = awakening.atCap ? awakening.xpToNext : xpToNext(save.level);
+  const progress = needed <= 0
+    ? (awakening.atCap
+        ? `${esc(awakening.name)} ${awakening.rank}/${awakening.max} - Awakening complete`
+        : `Level ${save.level} - the cap`)
+    : awakening.atCap
+      ? `${esc(awakening.name)} ${awakening.rank}/${awakening.max} - ${Math.min(100, Math.round((save.xp / needed) * 100))}% to rank ${awakening.rank + 1}`
+      : `Level ${save.level} - ${Math.min(100, Math.round((save.xp / needed) * 100))}% to the next`;
+  const nextStats = needed > 0 && !awakening.atCap ? deriveStats(classDef, save.level + 1, save.equipment) : null;
+  const nextGains = nextStats
+    ? [
+        nextStats.maxHp > stats.maxHp ? `+${nextStats.maxHp - stats.maxHp} health` : "",
+        nextStats.attack > stats.attack ? `+${Math.round((nextStats.attack - stats.attack) * 10) / 10} attack` : "",
+        nextStats.maxResource > stats.maxResource ? `+${nextStats.maxResource - stats.maxResource} resource` : "",
+      ].filter(Boolean).join(", ")
+    : "";
+  const nextSkill = classDef.abilities
+    .filter((ability) => ability.unlockLevel > save.level)
+    .sort((a, b) => a.unlockLevel - b.unlockLevel)[0];
+  const nextLine = awakening.atCap
+    ? `Awakening: +${Math.round(awakening.powerPct)}% power, +${Math.round(awakening.bountyPct)}% gold`
+    : nextGains
+      ? `Next level: ${nextGains}${nextSkill ? ` - ${nextSkill.name} at ${nextSkill.unlockLevel}` : ""}`
+      : "Every skill is already yours.";
+
+  const actions: [string, string, string][] = [
+    ["resume", "Resume", "Back to the fight"],
+    ["open-inventory", "Backpack", "Gear, gems and drops"],
+    ["open-map", "Map", "The whole zone at once"],
+    ["open-quests", "Journal", "Quests, travel and records"],
+    ["open-talents", "Talents", "Spend your points"],
+    ["open-settings", "Settings", "Sound, keys and save"],
+    ["open-controls", "Controls", "Every key and gamepad button"],
+    ["open-photos", "Photos", "Your last shots"],
+  ];
+
+  return `
+    <div class="pause-hero">
+      <div class="pause-portrait" style="--pause-tint:${classTint(save.classId)}">${esc(className.slice(0, 1))}</div>
+      <div class="pause-who">
+        <div class="pause-name">${esc(save.name)}</div>
+        <div class="small muted">${esc(className)} - ${esc(zone)}</div>
+        <div class="small muted">${esc(progress)}</div>
+        <div class="small pause-next">${esc(nextLine)}</div>
+      </div>
+    </div>
+    <div class="pause-stats">
+      <div class="pause-stat"><span class="pause-stat-label">Gold</span><span class="pause-stat-value">${save.gold.toLocaleString()}</span></div>
+      <div class="pause-stat"><span class="pause-stat-label">Attack</span><span class="pause-stat-value">${stats.attack}</span></div>
+      <div class="pause-stat"><span class="pause-stat-label">Defence</span><span class="pause-stat-value">${stats.defense}</span></div>
+      <div class="pause-stat"><span class="pause-stat-label">Health</span><span class="pause-stat-value">${stats.maxHp}</span></div>
+    </div>
+    <div class="pause-grid">
+      ${actions.map(([action, label, hint], index) => `
+        <button class="btn${index === 0 ? " primary" : " ghost"} pause-action" data-action="${action}">
+          <span class="pause-action-label">${esc(label)}</span>
+          <span class="pause-action-hint">${esc(hint)}</span>
+        </button>`).join("")}
+    </div>
+    <div class="pause-footer">${confirmExit
+      ? `<div class="pause-confirm">
+          <p class="pause-confirm-text">Leave this run? Your progress is saved first. Anything still open - a Descent, a boss attempt - ends here.</p>
+          <div class="pause-confirm-row">
+            <button class="btn ghost pause-stay" data-action="cancel-exit">Stay in the run</button>
+            <button class="btn danger pause-leave" data-action="return-menu">Save and leave</button>
+          </div>
+        </div>`
+      : `<button class="btn ghost pause-save" data-action="save-now">Save now</button>
+        <button class="btn ghost pause-exit" data-action="return-menu">Return to hero list</button>`}
+    </div>
+    <div class="small muted pause-hint">Esc, B or the gamepad menu button closes this. The world stays stopped while it is open.</div>
+  `;
+}
+
+/** The photo roll: the last shots taken in photo mode, as a grid you can open again. */
+export function photosPanelHtml(
+  shots: { id: string; thumb: string; zone: string; name: string; className: string; level: number; when: string }[],
+): string {
+  if (shots.length === 0) {
+    return `
+      <div class="photos-empty">
+        <div class="photos-empty-art" aria-hidden="true">\u2726</div>
+        <div class="photos-empty-title">No shots yet</div>
+        <div class="small muted">Press P in the world to clear the HUD, then P again to take the picture. Your last twelve stay here.</div>
+      </div>
+    `;
+  }
+
+  return `
+    <div class="photos-head">
+      <div class="small muted">${shots.length} shot${shots.length === 1 ? "" : "s"} - the newest is kept first, and the oldest drops off after twelve.</div>
+      <button class="btn ghost photos-clear" data-action="clear-photos">Clear all</button>
+    </div>
+    <div class="photos-grid">
+      ${shots.map((shot) => `
+        <figure class="photo-card">
+          <img class="photo-thumb" src="${shot.thumb}" alt="Shot of ${esc(shot.zone)}" loading="lazy" />
+          <figcaption class="photo-meta">
+            <div class="photo-place">${esc(shot.zone)}</div>
+            <div class="small muted">${esc(shot.name)} - ${esc(shot.className)} ${shot.level} - ${esc(shot.when)}</div>
+          </figcaption>
+          <div class="photo-actions">
+            <button class="btn ghost photo-share" data-action="share-photo" data-photo="${esc(shot.id)}">Save again</button>
+            <button class="btn ghost photo-drop" data-action="delete-photo" data-photo="${esc(shot.id)}" aria-label="Delete this shot">Delete</button>
+          </div>
+        </figure>`).join("")}
+    </div>
+  `;
+}
+
+/** The whole zone on one canvas: every wall, portal, chest and hostile in one look,
+ *  which the corner minimap is too small to show. */
+export function mapPanelHtml(zoneName: string, stats: { rooms: number; hostiles: number; loot: number }): string {
+  return `
+    <div class="fullmap-head">
+      <div class="fullmap-title">${esc(zoneName)}</div>
+      <div class="small muted">${stats.hostiles} hostile${stats.hostiles === 1 ? "" : "s"} - ${stats.loot} unopened chest${stats.loot === 1 ? "" : "s"} - ${stats.rooms} portals</div>
+    </div>
+    <canvas id="fullmap" width="900" height="680" aria-label="Map of ${esc(zoneName)}"></canvas>
+    <div class="fullmap-hint" id="fullmap-hint">Tap a gold door to travel there.</div>
+    <div class="minimap-key fullmap-key" aria-hidden="true"><span><i class="key-you"></i>You</span><span><i class="key-enemy"></i>Enemy</span><span><i class="key-boss"></i>Boss</span><span><i class="key-npc"></i>NPC</span><span><i class="key-chest"></i>Chest</span><span><i class="key-quest"></i>Quest</span><span><i class="key-goal"></i>Go here</span></div>
+  `;
 }

@@ -13,6 +13,25 @@ export interface AchievementDef {
   /** The wearable title this unlocks, shown next to the hero's name. */
   title?: string;
   check: (save: CharacterSave) => boolean;
+  /**
+   * How far the hero has come, counted the same way `check` decides it, so the
+   * journal can show "12 of 25" instead of only earned or not.
+   */
+  progress: (save: CharacterSave) => { current: number; target: number };
+  /**
+   * Set when the goal can no longer be reached in this life, so a missed one says
+   * so instead of looking like it is still coming.
+   */
+  stalled?: (save: CharacterSave) => boolean;
+}
+
+/** The best mastery rank a hero has, counted in casts, read straight from the save. */
+function bestAbilityUses(save: CharacterSave): number {
+  let best = 0;
+  for (const uses of Object.values(save.abilityUses)) {
+    if (uses > best) best = uses;
+  }
+  return best;
 }
 
 const ALL_ZONES = ["village", "forest", "dungeon", "marsh", "frost", "throne"];
@@ -24,6 +43,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     hint: "Defeat your first monster.",
     icon: "🗡",
     check: (save) => save.stats.monstersSlain >= 1,
+    progress: (save) => ({ current: save.stats.monstersSlain, target: 1 }),
   },
   {
     id: "hunter_25",
@@ -32,6 +52,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     icon: "🏹",
     title: "the Hunter",
     check: (save) => save.stats.monstersSlain >= 25,
+    progress: (save) => ({ current: save.stats.monstersSlain, target: 25 }),
   },
   {
     id: "hunter_150",
@@ -40,6 +61,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     icon: "⚔",
     title: "the Relentless",
     check: (save) => save.stats.monstersSlain >= 150,
+    progress: (save) => ({ current: save.stats.monstersSlain, target: 150 }),
   },
   {
     id: "boss_breaker",
@@ -48,6 +70,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     icon: "☠",
     title: "Boss Breaker",
     check: (save) => save.stats.bossesSlain >= 1,
+    progress: (save) => ({ current: save.stats.bossesSlain, target: 1 }),
   },
   {
     id: "realm_saviour",
@@ -56,6 +79,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     icon: "👑",
     title: "Saviour of Eldoria",
     check: (save) => new Set(save.defeatedBosses).size >= 4,
+    progress: (save) => ({ current: new Set(save.defeatedBosses).size, target: 4 }),
   },
   {
     id: "helper_10",
@@ -64,6 +88,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     icon: "📜",
     title: "the Kind",
     check: (save) => save.stats.questsCompleted >= 10,
+    progress: (save) => ({ current: save.stats.questsCompleted, target: 10 }),
   },
   {
     id: "helper_30",
@@ -72,6 +97,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     icon: "🏅",
     title: "the Trusted",
     check: (save) => save.stats.questsCompleted >= 30,
+    progress: (save) => ({ current: save.stats.questsCompleted, target: 30 }),
   },
   {
     id: "coin_purse",
@@ -79,6 +105,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     hint: "Earn 2,000 gold in total.",
     icon: "💰",
     check: (save) => save.stats.goldEarned >= 2000,
+    progress: (save) => ({ current: save.stats.goldEarned, target: 2000 }),
   },
   {
     id: "coin_fortune",
@@ -87,6 +114,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     icon: "💎",
     title: "the Wealthy",
     check: (save) => save.stats.goldEarned >= 15000,
+    progress: (save) => ({ current: save.stats.goldEarned, target: 15000 }),
   },
   {
     id: "untouched",
@@ -95,6 +123,8 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     icon: "🛡",
     title: "the Unbroken",
     check: (save) => save.level >= 10 && save.stats.deaths === 0,
+    progress: (save) => ({ current: Math.min(save.level, 10), target: 10 }),
+    stalled: (save) => save.stats.deaths > 0,
   },
   {
     id: "streak_10",
@@ -103,6 +133,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     icon: "🔥",
     title: "the Flawless",
     check: (save) => save.stats.bestStreak >= 10,
+    progress: (save) => ({ current: save.stats.bestStreak, target: 10 }),
   },
   {
     id: "perfect_5",
@@ -110,6 +141,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     hint: "Dodge 5 attacks on the very last moment.",
     icon: "💨",
     check: (save) => save.stats.perfectDodges >= 5,
+    progress: (save) => ({ current: save.stats.perfectDodges, target: 5 }),
   },
   {
     id: "explorer",
@@ -118,6 +150,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     icon: "🧭",
     title: "the Wanderer",
     check: (save) => new Set(save.waypoints).size >= ALL_ZONES.length,
+    progress: (save) => ({ current: new Set(save.waypoints).size, target: ALL_ZONES.length }),
   },
   {
     id: "beast_friend",
@@ -126,6 +159,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     icon: "🐣",
     title: "Beast Friend",
     check: (save) => Boolean(save.companion?.hatched),
+    progress: (save) => ({ current: save.companion?.hatched ? 1 : 0, target: 1 }),
   },
   {
     id: "elementalist",
@@ -134,6 +168,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     icon: "✸",
     title: "the Elemental",
     check: (save) => new Set(save.reactionsSeen).size >= 5,
+    progress: (save) => ({ current: new Set(save.reactionsSeen).size, target: 5 }),
   },
   {
     id: "diligent",
@@ -142,6 +177,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     icon: "✦",
     title: "the Diligent",
     check: (save) => Object.values(save.abilityUses).some((uses) => uses >= 90),
+    progress: (save) => ({ current: Math.min(bestAbilityUses(save), 90), target: 90 }),
   },
   {
     id: "naturalist",
@@ -150,6 +186,25 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     icon: "📖",
     title: "the Naturalist",
     check: (save) => new Set(save.metMonsters).size >= 20,
+    progress: (save) => ({ current: new Set(save.metMonsters).size, target: 20 }),
+  },
+  {
+    id: "teller",
+    name: "Read The Wind",
+    hint: "Step out of 25 wind-up attacks.",
+    icon: "🜂",
+    title: "the Unharmed",
+    check: (save) => save.stats.tellsDodged >= 25,
+    progress: (save) => ({ current: save.stats.tellsDodged, target: 25 }),
+  },
+  {
+    id: "bulwark",
+    name: "Unbroken",
+    hint: "Win 10 fights without taking a scratch.",
+    icon: "🛡",
+    title: "the Unbroken",
+    check: (save) => save.stats.flawlessFights >= 10,
+    progress: (save) => ({ current: save.stats.flawlessFights, target: 10 }),
   },
 ];
 

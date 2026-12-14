@@ -34,7 +34,7 @@ export function damagePlayer(s: GameSession, raw: number, source: string, damage
     }
   }
   // Whatever lands is remembered for the death screen, so a loss actually teaches something.
-  s.rememberHit(source, damage);
+  s.rememberHit(source, damage, damageType);
   if (s.shield > 0) {
     const absorbed = Math.min(s.shield, damage);
     s.shield -= absorbed;
@@ -189,11 +189,16 @@ export function hitMonster(
   const execute = (monster.hp / maxHp <= 0.3 ? 1 + mods.execute / 100 : 1) * (monster.hp / maxHp <= 0.3 ? 1 + specials.execute / 100 : 1);
   const eliteDefense = monster.elite === "armored" ? 1.35 : 1;
   const defenseMultiplier = armorPiercing ? 1 : 100 / (100 + def.defense * 2.5 * eliteDefense);
-  const mitigated = Math.max(1, Math.round(raw * defenseMultiplier * (marked ? 1.2 : 1) * execute));
-  // Every creature has one element it cannot stand, printed in the bestiary and on the boss card.
-  const weakness = s.weaknessFactor(def.id, damageType);
+  // Every creature has one element it cannot stand and one it barely feels, both printed in
+  // the bestiary. A weakness pays as its own number below; a resistance is cut out of the hit
+  // itself, so the same swing simply lands smaller and the boss card already said why.
+  const element = s.elementFactor(def.id, damageType);
+  const resisted = element < 1 ? element : 1;
+  const mitigated = Math.max(1, Math.round(raw * defenseMultiplier * (marked ? 1.2 : 1) * execute * resisted));
+  const weakness = element > 1 ? element : 1;
   const weaknessDamage = weakness > 1 ? Math.max(1, Math.round(mitigated * weakness) - mitigated) : 0;
   if (weakness > 1) s.recordWeaknessHit(def.id);
+  if (element < 1) s.recordResistedHit(def.id);
   monster.hp -= weaknessDamage;
   if (weaknessDamage > 0) {
     s.emit({ type: "damage", target: "monster", uid: monster.uid, amount: weaknessDamage, crit: false, x: monster.x, y: monster.y, damageType });

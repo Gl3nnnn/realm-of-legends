@@ -37,20 +37,52 @@ export class SaveRepository {
     return this.dbPromise;
   }
 
+  /**
+   * Every hero, newest first. A single unreadable save must never hide the rest:
+   * one bad record is skipped and reported through `listWithProblems` instead of
+   * failing the whole list and leaving the player with no heroes at all.
+   */
   async list(): Promise<CharacterSave[]> {
+    return (await this.listWithProblems()).saves;
+  }
+
+  async listWithProblems(): Promise<{ saves: CharacterSave[]; broken: BrokenSave[] }> {
     const db = await this.db();
     const saves = await db.getAll("characters");
+    const good: CharacterSave[] = [];
+    const broken: BrokenSave[] = [];
+    for (const save of saves) {
+      try {
+        good.push(migrateSave(save));
+      } catch (err) {
+        broken.push({ id: String((save as { id?: unknown }).id ?? "?"), name: String((save as { name?: unknown }).name ?? ""), reason: err instanceof Error ? err.message : String(err) });
+      }
+    }
     // The vault belongs to the player, not to one hero: hand every hero the same vault.
-    const vault = mergeVaults(saves);
-    return saves.map((save) => withVault(migrateSave(save), vault)).sort((a, b) => b.updatedAt - a.updatedAt);
+    const vault = mergeVaults(good);
+    return { saves: good.map((save) => withVault(save, vault)).sort((a, b) => b.updatedAt - a.updatedAt), broken };
   }
 
   async get(id: string): Promise<CharacterSave | undefined> {
     const db = await this.db();
     const save = await db.get("characters", id);
     if (!save) return undefined;
-    const all = await db.getAll("characters");
-    return withVault(migrateSave(save), mergeVaults(all));
+    // Only readable heroes feed the shared vault, for the same reason as `list`.
+    const readable: CharacterSave[] = [];
+    for (const other of await db.getAll("characters")) {
+      try {
+        readable.push(migrateSave(other));
+      } catch {
+        // A broken hero cannot own vault contents; skip it rather than fail the load.
+      }
+    }
+    return withVault(migrateSave(save), mergeVaults(readable));
+  }
+
+  /** The raw record for one hero, so a broken save can still be downloaded and rescued. */
+  async raw(id: string): Promise<unknown> {
+    const db = await this.db();
+    return db.get("characters", id);
   }
 
   async count(): Promise<number> {
@@ -89,6 +121,13 @@ export class SaveRepository {
     const db = await this.db();
     await db.clear("characters");
   }
+}
+
+/** A save that could not be read, kept so the player can see and rescue it. */
+export interface BrokenSave {
+  id: string;
+  name: string;
+  reason: string;
 }
 
 export function downloadJson(filename: string, value: unknown): void {

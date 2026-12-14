@@ -21,6 +21,890 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.112.0",
+    date: "December 31, 2026",
+    title: "Loading tips that know the game",
+    summary: "The line of advice under the loading bar was written before the last few months of work, so it taught none of it.",
+    changes: [
+      { tag: "improved", text: "Four new tips now cover systems added since: a creature shrugs off its own element, a shop sells back what you sold for five minutes, the Work board lists jobs you have not found, and Find anything searches gear, creatures, skills and jobs in one box." },
+      { tag: "fixed", text: "Every tip was checked against the code that runs it. All eight old ones are true, including the range preview on a held key, the dummy reading out damage per second, and monsters that take extra harm when shoved into stone." },
+    ],
+  },
+  {
+    version: "1.111.0",
+    date: "December 31, 2026",
+    title: "Rare loot you can actually pick up",
+    summary: "A fault in the last loot change left rare, epic and legendary drops lying on the floor forever.",
+    changes: [
+      { tag: "fixed", text: "Rare gear no longer vanishes on a timer nobody saw - but the timer was skipped along with the pickup itself, so a legendary could lie on the ground and never be collected. Only the clock is paused now; walking over it takes it as normal." },
+      { tag: "improved", text: "Nothing else about drops changed: commons still fade with a ten second warning, and gear worth chasing still waits for you." },
+    ],
+  },
+  {
+    version: "1.110.0",
+    date: "December 31, 2026",
+    title: "Find anything",
+    summary: "One search box across every creature, item, skill, place and untaken job in the game.",
+    changes: [
+      { tag: "new", text: "Find anything, a page at the top of the journal: type a name and it answers where that thing is - a creature and the zone it walks, an item and its shop or its dropper, a skill and the class that owns it, a place, or a job you have not taken." },
+      { tag: "new", text: "Each result points somewhere real, so a search for Bog Iron says Sold at Borin's Forge instead of leaving you to guess." },
+      { tag: "improved", text: "Results are grouped and capped at eight per kind, so a broad word like frost lists a few of each rather than a wall of rows." },
+      { tag: "fixed", text: "Until now the only searches were one at a time - a separate box for the backpack, the vault, the bestiary, the classes and the settings. Nothing could answer where a thing lives." },
+    ],
+  },
+  {
+    version: "1.109.0",
+    date: "December 31, 2026",
+    title: "The words update",
+    summary: "Skill descriptions glow their keywords in colour. A new Words page in the journal says what each one actually does.",
+    changes: [
+      { tag: "new", text: "Words, a page in the journal: burn, poison, wound, chill, stun, mark, shield, heal, summon and move, each with a plain sentence and its own colour." },
+      { tag: "improved", text: "Every keyword keeps the exact colour it has inside a skill description, so the page and the tooltip read the same." },
+      { tag: "fixed", text: "Some skills promise a lingering wound, and the game was already doing it - now the page says what a wound costs." },
+    ],
+  },
+  {
+    version: "1.108.0",
+    date: "December 31, 2026",
+    title: "The work board",
+    summary: "Every job in the realm is now listed, including the twelve nobody ever told you about.",
+    changes: [
+      { tag: "new", text: "A Work board in the journal lists every quest you have not taken yet, with its giver, the zone they stand in, and what the job asks for." },
+      { tag: "new", text: "Jobs still behind a level or another quest are listed too, with the exact reason they are waiting, so the next goal is never a secret." },
+      { tag: "improved", text: "Quests you can take show Talk to ... and light up gold, so you know who to walk to and where." },
+      { tag: "fixed", text: "Twelve side quests sat on NPCs in the marsh, the ruins and the frozen throne, and nothing in the game ever mentioned them. They are all on the board now." },
+    ],
+  },
+  {
+    version: "1.107.0",
+    date: "December 30, 2026",
+    title: "The Twenty Breeds",
+    summary: "Your companion's species now decides how it fights - its element, its bite and what it leaves on whatever it bites.",
+    changes: [
+      {
+        tag: "new",
+        text: "Every companion species has a real trait now. All twenty bite with the element they are born of - Ember and Ash with fire, Frost and Sapphire with ice, Shade and Dusk with shadow, Sprout and Moss with poison - instead of every one of them swinging plain steel.",
+      },
+      {
+        tag: "new",
+        text: "Six species leave a mark: Tide, Frost and Sapphire chill what they bite so it walks slower, Sprout and Moss poison it, Ash sets a small burn, and Dusk marks it so your next blow lands heavier.",
+      },
+      {
+        tag: "improved",
+        text: "They no longer all bite at the same speed or for the same damage. Gust, Mist and Spark are quick and light, Ruby and Ember are heavy and slow, and Bolt and Sapphire sit in between.",
+      },
+      {
+        tag: "new",
+        text: "Ten species lend their hero something as they grow - Pebble, Moss and Sand add defence, Glow and Amber add health, Gust and Mist add movement speed and Sprout, Blossom and Coral add a little health. It scales with the pet bonuses you already had.",
+      },
+      {
+        tag: "improved",
+        text: "The companion page now names the species inside a coloured card, with its element, its pace and what it leaves behind, so you can tell what your egg became without guessing from the sprite.",
+      },
+    ],
+  },
+  {
+    version: "1.106.0",
+    date: "December 29, 2026",
+    title: "The Resistance Update",
+    summary: "Creatures now shrug off the element they are made of, so eight damage types finally play like eight instead of one right answer and seven copies.",
+    changes: [
+      {
+        tag: "balance",
+        text: "Every fighting creature now resists one element: a frost revenant takes a fireball at 55%, a bog lurker barely notices poison, and the Hollow King shrugs off shadow. Before this, only the correct weakness mattered and all the other elements were identical.",
+      },
+      {
+        tag: "improved",
+        text: "The bestiary reads both halves of the answer now: Weak to fire (+22%) in gold, Shrugs off poison (-30%) in blue, each with a plain line saying why.",
+      },
+      {
+        tag: "improved",
+        text: "A boss card names both when a great enemy notices you, so a fight with two written answers is planned before the first swing instead of after the fifth death.",
+      },
+      {
+        tag: "new",
+        text: "A Shrugged off record on the Records page counts the hits you wasted on an element a creature is made of, and the first one explains itself in the log.",
+      },
+    ],
+  },
+  {
+    version: "1.105.0",
+    date: "December 28, 2026",
+    title: "The Buy Back Update",
+    summary: "Selling a legendary by mistake is no longer forever - the village will sell it back for five minutes.",
+    changes: [
+      {
+        tag: "new",
+        text: "Buy back card in every shop: the last eight sales, each with a five-minute clock and its rolled stats kept exactly as they were.",
+      },
+      {
+        tag: "new",
+        text: "Buy everything back button, for when a bulk sell took more than you meant it to.",
+      },
+      {
+        tag: "fixed",
+        text: "A misclicked rare or legendary can now be undone, instead of costing the item for good.",
+      },
+    ],
+  },
+  {
+    version: "1.104.0",
+    date: "December 27, 2026",
+    title: "The Purse Imp Chase Update",
+    summary: "The imp that runs off with your gold finally shows the clock, and a cart that gets away stops haunting the zone.",
+    changes: [
+      {
+        tag: "new",
+        text: "A fleeing purse imp now wears a live countdown over its head - ESCAPING 2.4s - turning red and pulsing in the last second, so the three-second chase is something you can actually see instead of guess at.",
+      },
+      {
+        tag: "fixed",
+        text: "An imp from a supply-cart event was never cleared after it escaped, so it stayed in the zone as an invisible body until you left. It is swept up now, the same way a thief already was.",
+      },
+      {
+        tag: "improved",
+        text: "The countdown sits where the status marks already go, so a poisoned or stunned imp still shows its timer rather than trading one marker for the other.",
+      },
+    ],
+  },
+  {
+    version: "1.103.0",
+    date: "December 27, 2026",
+    title: "The Hidden Maths Update",
+    summary: "Your talents were changing every fight and the character sheet never said a word about it. It does now.",
+    changes: [
+      {
+        tag: "new",
+        text: "The character sheet has a new block, What your talents do in a fight, listing every talent effect the hero is carrying: damage taken, life steal, health on a kill, execute bonus, extra crit damage, the shield from a perfect dodge and the cooldown cut.",
+      },
+      {
+        tag: "improved",
+        text: "Each effect shows its own plain sentence, so a number like -4% means less of every blow that lands rather than leaving you to work it out from the talent description.",
+      },
+      {
+        tag: "improved",
+        text: "A hero with no talents spent sees an honest line saying so and pointing at the next point, instead of an empty gap that looks like a bug.",
+      },
+    ],
+  },
+  {
+    version: "1.102.0",
+    date: "December 27, 2026",
+    title: "The Straight Answer Update",
+    summary: "Two crafting lines pointed you at the wrong place to find materials. They now say where the parts are really sold.",
+    changes: [
+      {
+        tag: "fixed",
+        text: "A forge recipe on an item card said its materials were gathered in a zone. It now reads as a recipe with the exact quantities, plus the shop that actually sells those parts by name.",
+      },
+      {
+        tag: "fixed",
+        text: "The forge bench said recipes were Gathered in a zone when the parts are bought, so a player would walk the zone looking for ore that is on a counter in the village.",
+      },
+      {
+        tag: "improved",
+        text: "Every one of the 144 items was checked for a real source - a monster drop, a gather node, a quest, a chest, a shop or a forge recipe - and all of them can genuinely be obtained.",
+      },
+    ],
+  },
+  {
+    version: "1.101.0",
+    date: "December 27, 2026",
+    title: "The Page That Keeps Standing Update",
+    summary: "The journal joins about twenty sections into one page. If any single one of them broke, the whole page went blank. Each part now stands on its own.",
+    changes: [
+      {
+        tag: "fixed",
+        text: "One failing part of the journal no longer empties the entire page. The rest of it still loads, and the broken part shows a short note in its place with its own sidebar link still working.",
+      },
+      {
+        tag: "fixed",
+        text: "If a whole panel cannot be built at all, it now says so plainly, tells you your hero and gold are safe, and gives you a Close button instead of leaving a blank screen.",
+      },
+      {
+        tag: "improved",
+        text: "A fault in a page is logged once with its own name, so a bug report says which part failed rather than only that something did.",
+      },
+    ],
+  },
+  {
+    version: "1.100.0",
+    date: "December 27, 2026",
+    title: "The Whole Toolkit Update",
+    summary: "Twenty-five classes and their skills were only ever visible if you played them. The journal now holds every one of them, searchable.",
+    changes: [
+      {
+        tag: "new",
+        text: "The journal has a Classes and Skills page: all 25 classes with their role, weapon, difficulty, base health, attack and defense, and every skill each one owns with its cost, cooldown, reach, how it aims and what it does.",
+      },
+      {
+        tag: "new",
+        text: "Search the page for any class or skill by name, like heal, fire or totem, and only the classes that own one stay open, with the matching skills highlighted.",
+      },
+      {
+        tag: "improved",
+        text: "Your own class is marked in the list and open by the time you arrive, so you can read your full kit without hunting for it.",
+      },
+    ],
+  },
+  {
+    version: "1.99.0",
+    date: "December 27, 2026",
+    title: "The No Longer Frozen Update",
+    summary: "A single broken moment in a fight used to stop the whole game dead with no message. The rest of the fight no longer goes down with it, and if it truly cannot continue you are told so.",
+    changes: [
+      {
+        tag: "fixed",
+        text: "The game engine stops calling the frame update the moment it throws once. That left the run frozen on a still picture, with moving health bars over a world that had stopped, and nothing anywhere saying what went wrong. Frames are contained now, so a fault no longer takes the whole run with it.",
+      },
+      {
+        tag: "new",
+        text: "If five frames in a row fail, the run is genuinely stuck: you now get a plain screen that says so, a Reload button, and the same Save my heroes to a file button the startup screen uses.",
+      },
+      {
+        tag: "improved",
+        text: "A repeated fault is logged once per distinct message instead of every frame, so the console stays readable when you are trying to report one.",
+      },
+      {
+        tag: "improved",
+        text: "Settings were audited switch by switch to check each one actually changes something. All twenty do, including effect strength, colour-blind palettes, text size and screen shake.",
+      },
+    ],
+  },
+  {
+    version: "1.98.0",
+    date: "December 27, 2026",
+    title: "The Loot Stays Put Update",
+    summary: "Rare gear no longer vanishes off the floor while you are still fighting the pack that dropped it, and anything that does fade says so first.",
+    changes: [
+      {
+        tag: "fixed",
+        text: "Rare, epic and legendary drops used to evaporate 90 seconds after the kill, rolled stats and all, with nothing on screen saying a clock was running. Those now stay on the floor until you walk over them. Losing a legendary to a timer you were never shown is not a challenge, it is a deletion.",
+      },
+      {
+        tag: "new",
+        text: "Anything still on a timer warns you ten seconds before it goes, once per drop, in the log: the item's name and a nudge to walk over it.",
+      },
+      {
+        tag: "improved",
+        text: "A fading drop now dims and shrinks as the clock runs down, so the warning is something you can see out of the corner of your eye instead of only read. Permanent drops keep full brightness.",
+      },
+      {
+        tag: "balance",
+        text: "A drop you wished for is permanent too. The wish list was already burning gold on the floor, and that light no longer goes out on its own.",
+      },
+    ],
+  },
+  {
+    version: "1.97.0",
+    date: "December 27, 2026",
+    title: "The Plain Directions Update",
+    summary: "An item card now tells you when a shop sells it or a forge makes it, instead of claiming nothing drops it.",
+    changes: [
+      {
+        tag: "fixed",
+        text: "Found from was wrong for anything you cannot loot. A potion, a starter weapon or a crafted blade used to say not dropped by anything that walks these lands, which read as though the item was impossible to get. An item card now also names the shop that sells it, and what the forge wants for it.",
+      },
+      {
+        tag: "new",
+        text: "A crafted piece now shows its recipe on the card: the exact materials and how many, plus the zone to gather them in, so a rare result reads as a shopping list instead of a mystery.",
+      },
+      {
+        tag: "improved",
+        text: "The three kinds of source are told apart by colour - monsters in plain text with their drop chance, a counter in green, an anvil in amber - and the line only says nothing makes it when monsters, shops and the forge have all been checked.",
+      },
+    ],
+  },
+  {
+    version: "1.96.0",
+    date: "December 27, 2026",
+    title: "The Honest Start Update",
+    summary: "If the game cannot start, it now says why instead of waiting forever, and offers to save your heroes to a file.",
+    changes: [
+      {
+        tag: "new",
+        text: "A device that cannot start the game - no graphics support, a file that failed to download, or a start that simply stalls - now gets a plain screen saying so, with four things to try and a Try again button. Before this, the loading screen could sit at 0 percent with no reason given.",
+      },
+      {
+        tag: "new",
+        text: "That screen can also write your heroes to a file. It reads the saves straight from the browser, so a rescue does not depend on the game's code still running, and the file can be imported again from the hero list once the game starts.",
+      },
+      {
+        tag: "improved",
+        text: "The failure screen names the exact cause in a collapsible What the game saw box, and reassures you that heroes and gold live on the device rather than in the game, so closing the page cannot lose them.",
+      },
+      {
+        tag: "fixed",
+        text: "A failed asset download used to raise a passing toast over a loading screen that never moved. It now raises the full screen, and the loading screen is dismissed instead of being left behind.",
+      },
+    ],
+  },
+  {
+    version: "1.95.0",
+    date: "December 27, 2026",
+    title: "The Safe Roster Update",
+    summary: "One unreadable hero can no longer hide all the others.",
+    changes: [
+      {
+        tag: "fixed",
+        text: "Before, if a single saved hero could not be read - a save from a newer version of the game, or one damaged on disk - the hero list failed as a whole. Every hero disappeared and the only thing on screen was a storage error, even though the rest of the saves were perfectly fine.",
+      },
+      {
+        tag: "new",
+        text: "A hero that cannot be opened now appears in its own red card under the roster, naming the reason, with two buttons: Download it saves that hero's raw data as a file so nothing is lost, and Delete frees the slot.",
+      },
+      {
+        tag: "improved",
+        text: "Opening a hero also reads only the heroes it can understand, so one damaged save can never disturb the shared vault or stop you from playing.",
+      },
+    ],
+  },
+  {
+    version: "1.94.0",
+    date: "December 26, 2026",
+    title: "The Counted Deeds Update",
+    summary:
+      "Eleven lifetime records were counted and saved from the first build and shown on no screen at all - including the counter for moving out of a wind-up attack, which is the one mechanic the whole dodge button exists for.",
+    changes: [
+      {
+        tag: "new",
+        text: "The Records page now shows tells dodged, weakness hits, best combo, flawless fights, gems fused, mimics sprung, blood moons, gold gambled, prizes taken from Gideon and your record on the training dummy.",
+      },
+      {
+        tag: "new",
+        text: "Two new deeds: Read The Wind (step out of 25 wind-up attacks, title the Unharmed) and Unbroken (win 10 fights without a scratch, title the Unbroken). Both count their progress like every other goal.",
+      },
+      {
+        tag: "improved",
+        text: "Tells dodged explains itself while it is still zero, so a new hero learns what the yellow shape on the ground is for.",
+      },
+    ],
+  },
+  {
+    version: "1.93.0",
+    date: "December 26, 2026",
+    title: "The Story So Far Update",
+    summary:
+      "Five story chapters have always been gated on four bosses, tracked in the save, and shown nowhere: the journal's Story link pointed at your stats sheet. It now opens a real chapter list.",
+    changes: [
+      {
+        tag: "new",
+        text: "A Story section in the journal lists all five chapters with their act, the boss that gates each one, and whether it is read, next, or still locked.",
+      },
+      {
+        tag: "new",
+        text: "Chapters you have finished show their closing line and say that boss has fallen; the one ahead shows what it asks of you and who stands in the way.",
+      },
+      {
+        tag: "improved",
+        text: "The Story link in the journal nav now goes to the story, and your stat sheet has its own Your hero link instead of hiding behind it.",
+      },
+    ],
+  },
+  {
+    version: "1.92.0",
+    date: "December 26, 2026",
+    title: "The How Close Update",
+    summary:
+      "Every deed in the journal now shows how far along you are, with a bar for the long ones.",
+    changes: [
+      {
+        tag: "new",
+        text: "Unearned deeds read their real count beside the name - \"12 of 25\" - and long goals carry a thin gold bar that fills as you close in.",
+      },
+      {
+        tag: "new",
+        text: "A goal that can no longer be reached says so plainly: Untouched marks itself \"missed this life\" once you have fallen, in red.",
+      },
+    ],
+  },
+  {
+    version: "1.91.0",
+    date: "December 26, 2026",
+    title: "The Read The Weakness Update",
+    summary:
+      "The card you get for resting your pointer on a monster now names the element it cannot stand, and why.",
+    changes: [
+      {
+        tag: "new",
+        text: "Rest the pointer on any living body and its card now adds a weakness line: the element, the bonus it pays and the reason in plain words, in that element's colour.",
+      },
+      {
+        tag: "fixed",
+        text: "The weakness was only ever visible in the bestiary, so a fight never told you what to hit the thing with.",
+      },
+    ],
+  },
+  {
+    version: "1.90.0",
+    date: "December 25, 2026",
+    title: "The Momentum Update",
+    summary: "The ultimate button now shows when your hit chain can carry it.",
+    changes: [
+      {
+        tag: "fixed",
+        text: "The ultimate button lit up the same on every hero at every moment, so its gold rim meant nothing - the game already knew when your chain was high enough, and nothing on screen ever read it."
+      },
+      {
+        tag: "new",
+        text: "Past a twenty hit chain the ultimate brightens: a full gold sweep and a glow, so you can see the momentum you have built."
+      },
+      {
+        tag: "improved",
+        text: "Below that the button keeps a faint glint instead of the full sweep. It is only a look - the skill still fires at any chain length, and Reduce motion keeps the brightness without animating it."
+      }
+    ]
+  },
+  {
+    version: "1.89.0",
+    date: "December 25, 2026",
+    title: "The Past The Cap Update",
+    summary: "Experience earned after level 50 opens Awakening ranks, and the experience bar used to freeze at level 50 and read \"Max level\" forever. It now keeps filling toward your next rank, so the work you do at the cap finally shows on the HUD.",
+    changes: [
+      { tag: "fixed", text: "The experience bar no longer stops at level 50. It fills toward your next Awakening rank and names it, instead of showing a full bar and \"Max level\" while experience kept piling up unseen." },
+      { tag: "fixed", text: "The pause screen said \"the cap\" and hid what came next once you reached level 50. It now shows your Awakening rank and the percentage toward the next one." },
+      { tag: "fixed", text: "At the cap the pause screen no longer previews stats you cannot reach - it names the power and gold your Awakening is giving you right now instead." },
+    ],
+  },
+  {
+    version: "1.88.0",
+    date: "December 25, 2026",
+    title: "The Way Home Update",
+    summary:
+      "Recalling home sits on H, and the game already tracked whether it was usable - a short cooldown after each use, and a refusal near a living boss. Nothing on screen said either thing, so pressing H and getting nothing read as a broken key.",
+    changes: [
+      { tag: "new", text: "A Home chip sits beside Dodge and says whether the way back to the village is open." },
+      { tag: "new", text: "After a recall it counts the cooldown down in tenths instead of leaving you guessing." },
+      { tag: "new", text: "Near a living boss the chip turns red and reads Blocked, so the refusal is visible before you press." },
+      { tag: "fixed", text: "The chip and the key now read the same rule, so what it shows and what H does can never disagree." },
+    ],
+  },
+  {
+    version: "1.87.0",
+    date: "December 25, 2026",
+    title: "The Chain Clock Update",
+    summary:
+      "The hit chain expires after four seconds of silence, but the HUD only ever showed the count, so a chain could vanish with no warning. It now shows how long you have.",
+    changes: [
+      { tag: "new", text: "The combo chip counts the chain's clock down in tenths, so you can see the window closing." },
+      { tag: "new", text: "A thin bar along the chip drains as the timer runs, filling again with every landed hit." },
+      { tag: "new", text: "In the last second the chip turns amber and pulses, so a chain about to drop is impossible to miss." },
+      { tag: "fixed", text: "A broken character in the chip where the ultimate-ready bolt should have been now reads as a proper lightning mark." },
+    ],
+  },
+{
+    version: "1.86.0",
+    date: "December 25, 2026",
+    title: "The Dodge Readout Update",
+    summary:
+      "Dodging had a one-second cooldown and no readout at all, so a refused dodge was indistinguishable from a dropped keypress. The HUD now says when you can roll.",
+    changes: [
+      { tag: "new", text: "A Dodge chip under the top bar shows whether your roll is ready, counting down the last second in tenths." },
+      { tag: "new", text: "Mid-roll the chip lights cyan, so you can see the moment you are untouchable." },
+      { tag: "fixed", text: "A dodge pressed during its cooldown used to fail silently, with nothing on screen to explain why." },
+      { tag: "improved", text: "The chip counts only what changed, so it costs nothing to leave on screen during a fight." },
+    ],
+  },
+{
+    version: "1.85.0",
+    date: "December 25, 2026",
+    title: "The Weather Report Update",
+    summary:
+      "The corner tag no longer just names the sky. It counts down until the weather turns and says, in real percentages, what that sky is doing to you.",
+    changes: [
+      { tag: "improved", text: "The weather tag now shows a live countdown, so you know how long the rain lasts." },
+      { tag: "new", text: "Hover the tag for the real numbers: speed, monster speed, crit, drops and sight." },
+      { tag: "new", text: "When the sky turns, a small notice names the new weather and its effects." },
+      { tag: "fixed", text: "The weather used to change in silence, so a shift in your speed looked like lag." },
+    ],
+  },
+{
+    version: "1.84.0",
+    date: "December 24, 2026",
+    title: "The Read The Fight Update",
+    summary:
+      "Every creature is soft against one element, and the bestiary has printed it for a while - but a fight never showed you when you were actually landing it. A weakness hit and an ordinary hit looked exactly the same.",
+    changes: [
+      { tag: "new", text: "A hit on an element the creature cannot stand now prints in a pale green with a small mark after the number, so the answer is visible the moment you use it." },
+      { tag: "new", text: "A weakness hit also prints larger than an ordinary one, sitting just under a crit so the three sizes read as ordinary, weak and critical." },
+    ],
+  },
+{
+    version: "1.83.0",
+    date: "December 24, 2026",
+    title: "The Real Numbers Update",
+    summary:
+      "Mastery has always made a skill cheaper to cast and quicker to come back - and the bar and the skill card kept printing the raw class numbers anyway. A rank five skill looked like it cost more than it did, and the bar greyed out skills you could actually afford.",
+    changes: [
+      { tag: "fixed", text: "Skill cards now show the cost and cooldown a cast really takes, with a green tag naming the saving from mastery, talents and gear." },
+      { tag: "fixed", text: "The cost printed on each skill button follows mastery too, and a skill you can afford is no longer dimmed as unaffordable." },
+    ],
+  },
+{
+    version: "1.82.0",
+    date: "December 24, 2026",
+    title: "The Where To Find It Update",
+    summary:
+      "Every monster has carried a loot table since the first build, and no screen ever pointed at one. An item card listed its stats, its affixes and its set - but never which creature drops it or which ground to walk. Now it says.",
+    changes: [
+      { tag: "new", text: "An item card now ends with Found from: up to four creatures and the ground they walk, each with its real drop chance." },
+      { tag: "new", text: "Chances are read straight from the monster loot tables, so a number on the card is the number the fight actually rolls." },
+      { tag: "improved", text: "Drops are listed best chance first, one line per ground, so a rare piece points at the best place to farm it." },
+      { tag: "improved", text: "Quest items and shop-only pieces say honestly that nothing walking these lands drops them, instead of showing an empty list." },
+    ],
+  },
+{
+    version: "1.81.0",
+    date: "December 24, 2026",
+    title: "The One Visit Update",
+    summary:
+      "Every other reward in the game already had a bulk button - achievements, the vault and selling. Quests did not, so finishing four meant four clicks at four rows. An NPC now turns in everything that is ready in one press.",
+    changes: [
+      { tag: "new", text: "An NPC with finished quests shows Turn in all above the quest list, with the count of what is ready." },
+      { tag: "improved", text: "Quests that ask you to choose a reward stay one click each, so a bulk claim never picks for you." },
+      { tag: "improved", text: "One toast reports how many were turned in, and nothing is claimed when none are ready." },
+    ],
+  },
+{
+    version: "1.80.0",
+    date: "December 23, 2026",
+    title: "The Second Thought Update",
+    summary:
+      "Return to hero list sat one click below Save now and did its work at once, with no word about what it ended. Leaving a run now asks first, so a mistimed click cannot cost you a Descent.",
+    changes: [
+      { tag: "new", text: "Pressing Return to hero list now opens a short question instead of leaving: Stay in the run, or Save and leave." },
+      { tag: "improved", text: "The question says what leaving costs - progress is saved first, but an open Descent or boss attempt ends there." },
+      { tag: "fixed", text: "The question clears itself when the pause screen closes, so a stray confirmation never waits for you later." },
+    ],
+  },
+{
+    version: "1.79.0",
+    date: "December 22, 2026",
+    title: "The Real Numbers Update",
+    summary:
+      "Every skill has always carried an exact damage or healing figure and a scaling factor, and its card showed only the cost and the cooldown. The cards now show what a skill actually does with your own attack behind it.",
+    changes: [
+      { tag: "new", text: "Hovering a skill slot now shows its real numbers: damage, healing, shield, over-time and trap figures, worked out from the flat amount plus your attack times the class scaling." },
+      { tag: "new", text: "Buffs and slows read as percentages in your own colour, so a rally or a snare says what it gives or takes." },
+      { tag: "improved", text: "The figures scale as you do, so re-reading the card after a relic or a talent shows what your build is really worth." },
+    ],
+  },
+  {
+    version: "1.78.0",
+    date: "December 22, 2026",
+    title: "The Search The Shelf Update",
+    summary:
+      "The bestiary could always be searched by name, and the two shelves you actually use every run could not. The backpack and the shared vault now have the same search box, matching a name, a kind or a rarity.",
+    changes: [
+      { tag: "new", text: "A search box in the backpack filters the grid as you type, so a piece is a few letters away instead of a scroll." },
+      { tag: "new", text: "The village vault has the same box. Matching squares stay lit and the rest dim, so a slot number never moves under the pointer." },
+      { tag: "new", text: "An empty result says what you typed rather than blaming the filter chips." },
+      { tag: "fixed", text: "The search field keeps the caret while the grid redraws, so it can be typed into twice in a row." },
+    ],
+  },
+  {
+    version: "1.77.0",
+    date: "December 22, 2026",
+    title: "The One Trip Update",
+    summary:
+      "The vault could take a piece at a time and give one back at a time, so emptying a full pack meant dozens of clicks. It now moves a whole load in each direction, and locked pieces are left where they are.",
+    changes: [
+      { tag: "new", text: "Store all gear takes every unlocked piece out of your pack and into the vault in one press, and says how many locked pieces it left behind." },
+      { tag: "new", text: "Take everything pulls the vault back into your pack, stopping honestly when the pack is full." },
+      { tag: "fixed", text: "Materials and locked pieces are never swept up by the gear button, so a careful stack is not scattered by one click." },
+    ],
+  },
+  {
+    version: "1.76.0",
+    date: "December 21, 2026",
+    title: "The What It's Worth Update",
+    summary:
+      "The bag header counted your squares and your gems but never the gold sitting inside it, so a full pack and an empty one looked the same at a glance. It now states what a clear-out would pay.",
+    changes: [
+      { tag: "new", text: "The bag header shows what your pack is worth in gold, summed from what every square would actually sell for." },
+      { tag: "new", text: "Locked pieces are counted apart and named on hover, so the number never promises gold you cannot collect." },
+    ],
+  },
+  {
+    version: "1.75.0",
+    date: "December 21, 2026",
+    title: "The Where Was I Update",
+    summary: "The hero list told you a name, a level and a gold count, and nothing about which hero was actually waiting on you. It now opens with a Continue card, sorts itself newest first, and marks the hero who has work ready.",
+    changes: [
+      { tag: "new", text: "A Continue card sits at the top of the hero list, naming your last hero, their class, level, zone and time played. One press puts you back in." },
+      { tag: "improved", text: "Heroes are listed newest first, so the one you played last is always the first card." },
+      { tag: "new", text: "Each hero card now says what it needs: \"2 quests ready to turn in\", or how few bag slots are left (or that the backpack is full)." },
+      { tag: "improved", text: "The hero you played last is edged in gold and wears a \"Last played\" chip." },
+    ],
+  },
+  {
+    version: "1.74.0",
+    date: "December 21, 2026",
+    title: "The This Sitting Update",
+    summary: "The Records page only ever showed lifetime totals, so an hour of good work looked identical to standing still. It now opens with what this sitting added, then the all-time numbers underneath.",
+    changes: [
+      { tag: "new", text: "A \"This sitting\" block on the Records page counts what this stretch of play added: monsters, bosses, quests, chests, gold, items, distance, dodges and falls.", },
+      { tag: "new", text: "The biggest gain leads, coloured gold, with how long the sitting has run written under it.", },
+      { tag: "improved", text: "The lifetime numbers now sit under an \"All time\" heading, so the two are never confused.", },
+      { tag: "improved", text: "A fresh sitting says so plainly instead of showing an empty block.", },
+    ],
+  },
+  {
+    version: "1.73.0",
+    date: "December 21, 2026",
+    title: "The Forge Preview Update",
+    summary: "Tempering gear moved a number you could not see until you had already paid. Each row at the forge now says what the next rank gives, stat by stat, and which rank opens a gem socket.",
+    changes: [
+      { tag: "new", text: "Every worn piece at the forge now shows what the next temper adds: attack, defence, health, resource, crit or speed, with the new figure beside it." },
+      { tag: "new", text: "A rank that opens a gem socket says so in its own blue chip, so the +3 jump is never a surprise." },
+      { tag: "improved", text: "A piece already at its best reads \"Every stat is already at its best\" under its Masterwork chip." },
+    ],
+  },
+  {
+    version: "1.72.0",
+    date: "December 21, 2026",
+    title: "The Vault Filter Update",
+    summary: "The vault is the biggest shelf in the game and the only one you could not narrow. A row of chips now counts what it holds by kind, so finding a stored weapon no longer means reading every square.",
+    changes: [
+      { tag: "new", text: "Filter chips above the vault grid: All, Weapon, Armour, Helm, Boots, Trinket, Consumable and Material, each with how many the vault holds." },
+      { tag: "improved", text: "Squares the filter excludes step back to a ghost of themselves instead of disappearing, so a slot number still points at the same square when you take something out." },
+      { tag: "improved", text: "A kind the vault does not hold shows a dead chip rather than a filter that empties the shelf." },
+    ],
+  },
+  {
+    version: "1.71.0",
+    date: "December 20, 2026",
+    title: "The Quiet Tracker Update",
+    summary: "The quest tracker always took a corner of the screen, whether you were reading it or not. It can now be folded down to a single chip, and it stays folded until you want it back.",
+    changes: [
+      { tag: "new", text: "A small chevron on the tracker folds the whole stack away, leaving one Quests chip in the corner." },
+      { tag: "improved", text: "The fold is remembered between sessions, so a player who plays without it never sees the full stack again." },
+      { tag: "improved", text: "The chevron only appears when the tracker has something to show, and it dims until you hover, so it never competes with the quests themselves." },
+    ],
+  },
+  {
+    version: "1.70.0",
+    date: "December 20, 2026",
+    title: "The Buff Readout Update",
+    summary: "A buff chip used to say only its name and a clock, so you knew something was running but never what it was doing for you. Each one now leads with its amount and wears the colour of the stat it touches.",
+    changes: [
+      { tag: "improved", text: "Buff chips now read as amount first, then name, then seconds left, so a battle cry is told from a ward without hovering." },
+      { tag: "new", text: "Each chip carries a coloured edge by what it touches: orange for attack, blue for defence, green for speed and red for health." },
+      { tag: "new", text: "Hovering a chip spells it out in full, for example Battle Cry: +25% attack for 8s." },
+      { tag: "fixed", text: "A buff that changes its strength now redraws, instead of holding the old figure until the timer ticked over." },
+    ],
+  },
+  {
+    version: "1.69.0",
+    date: "December 20, 2026",
+    title: "The Vault Colours Update",
+    summary: "The vault is the biggest shelf in the game, and it was the only grid that did not colour its cells by rarity, so a legendary looked like a plain ore stack until you clicked it.",
+    changes: [
+      { tag: "new", text: "Vault cells now carry the same rarity stripe as the pack, so a legendary piece shows gold from across the room." },
+      { tag: "new", text: "Hovering a vault cell now names the item and its rarity, so taking the right piece back is not a guess." },
+      { tag: "fixed", text: "Both sides of the vault share the pack's look, so moving gear in and out reads as one shelf, not two." },
+    ],
+  },
+  {
+    version: "1.68.0",
+    date: "December 20, 2026",
+    title: "The Bulk Sell Update",
+    summary: "Selling worked like buying used to: the game could move a whole stack, but the pack only ever asked for one piece. A sell-amount selector now sits over your pack, and every square tells you what the chosen amount pays.",
+    changes: [
+      { tag: "new", text: "One, x5 and x10 chips sit above your pack, so emptying a stack of ore no longer means one click per piece." },
+      { tag: "new", text: "The price under each square now reads for the amount you chose, so x10 shows what ten pay rather than one." },
+      { tag: "fixed", text: "A stack never sells past what the square holds: x10 on a stack of five sells the five." },
+    ],
+  },
+  {
+    version: "1.67.0",
+    date: "December 20, 2026",
+    title: "The Bulk Buy Update",
+    summary: "The counter already knew how to sell a whole stack, but the Buy button only ever asked for one. A buy-amount selector now sits over the shelves, so ten potions is one press instead of ten.",
+    changes: [
+      { tag: "new", text: "One, x5 and x10 chips sit above the stock, and the price, the upgrade note and the button all follow your choice." },
+      { tag: "new", text: "The button reads Buy x10 so you can see the amount before you press it, and a stack never buys past its own limit." },
+      { tag: "fixed", text: "A bulk buy now fails honestly when the pack cannot hold the whole amount, instead of quietly buying part of it." },
+    ],
+  },
+  {
+    version: "1.66.0",
+    date: "December 20, 2026",
+    title: "The Diary Filter Update",
+    summary: "The diary mixed kills, quests, falls and loot into one page. It now has a chip row so you can read just one kind of memory at a time.",
+    changes: [
+      { tag: "new", text: "The hero's diary has a filter row: All, Kills, Quests, Bosses, Levels, Loot, Falls, Places and Deeds." },
+      { tag: "new", text: "Each chip carries a count, and a chip only appears when the diary actually holds an entry of that kind." },
+      { tag: "improved", text: "Picking a chip redraws just the diary, so the journal stays exactly where you were reading." },
+    ],
+  },
+  {
+    version: "1.65.0",
+    date: "December 19, 2026",
+    title: "The Set Complete Update",
+    summary: "Gear sets were raising your stats with nothing on screen to say so. Now the character sheet counts what you wear.",
+    changes: [
+      { tag: "new", text: "The character sheet now has a Gear sets block: every set you are wearing, how many pieces, and which tiers are live." },
+      { tag: "improved", text: "Each tier shows its full effect, lit when you have it and dimmed when you do not, so you can see exactly what a set is giving you." },
+      { tag: "new", text: "One line per set names what the very next piece would add — no more wearing three of four and never knowing what the fourth did." },
+    ],
+  },
+  {
+    version: "1.64.0",
+    date: "December 19, 2026",
+    title: "The Read the Room Update",
+    summary: "Rest the pointer on a monster and it tells you what it is — and what an elite's rule actually does to you.",
+    changes: [
+      { tag: "new", text: "Hover a monster to see its name, level and remaining health, held near the body so your eyes stay on the fight." },
+      { tag: "new", text: "Elites now explain their affix in plain words: Swift moves faster, Armored soaks a third of your damage, Venomous poisons every swing, Volatile bursts when it dies." },
+      { tag: "improved", text: "Bosses and enraged bodies say so on the same card, so the state of a fight is readable without opening a panel." },
+    ],
+  },
+  {
+    version: "1.63.0",
+    date: "December 18, 2026",
+    title: "The Rename and Reset Update",
+    summary: "Two things a hero should always be able to do: change their name, and put their settings back the way they were.",
+    changes: [
+      { tag: "new", text: "Rename hero - a button in Settings next to your export and delete buttons. Press it, type the new name, and everything that prints your name follows at once." },
+      { tag: "new", text: "Reset settings - one button at the bottom of Settings that returns every switch, slider, volume and keybind to how a fresh install has them. It asks first, and your heroes and saves are never touched." },
+      { tag: "fixed", text: "A name is trimmed of extra spaces and held to 16 letters, so a pasted name cannot break a save." },
+    ],
+  },
+  {
+    version: "1.62.0",
+    date: "December 17, 2026",
+    title: "The Map Doors Update",
+    summary: "The big map is now a way to get somewhere: tap a gold door and you travel through it.",
+    changes: [
+      { tag: "improved", text: "Doors on the zone map are clickable rings. Tap one you have already found and your hero travels there at once, instead of closing the map and walking." },
+      { tag: "improved", text: "A door you have not found yet stays a dim square, and tapping it says so instead of doing nothing." },
+      { tag: "new", text: "A line under the map names the place under your pointer, so a door is never a guess." }
+    ]
+  },
+  {
+    version: "1.61.0",
+    date: "December 16, 2026",
+    title: "The Loot Found Update",
+    summary: "Gear that drops is now written into your feed, and rare and better pieces announce themselves.",
+    changes: [
+      { tag: "fixed", text: "Dropped gear used to be thrown away silently by the interface - a monster could drop an epic and the corner feed said nothing. Every drop now writes a line naming the item and how many." },
+      { tag: "new", text: "Rare, epic and legendary drops raise a short banner with the rarity and the item name, so a good find is impossible to walk past." }
+    ]
+  },
+  {
+    version: "1.60.0",
+    date: "December 15, 2026",
+    title: "The Level Ledger Update",
+    summary: "A level-up now says what it gave you, and the pause screen shows what the next one brings.",
+    changes: [
+      { tag: "new", text: "Every level-up writes its gains into the feed - how much health, attack, defence and resource it added - instead of only announcing the number." },
+      { tag: "new", text: "The pause screen now shows the next level under your progress: the health, attack and resource it will bring, and the name of the next skill you unlock with the level it arrives at." },
+      { tag: "improved", text: "The feed also names the next skill or talent tier waiting for you, so a level with no new button still tells you what to work towards." },
+    ],
+  },
+  {
+    version: "1.59.0",
+    date: "December 14, 2026",
+    title: "The Second Wind Update",
+    summary: "A new Auto-potion switch sips your best healing potion by itself once health drops under 35%.",
+    changes: [
+      { tag: "new", text: "Settings now has an Auto-potion switch. While it is on, the game drinks your strongest healing potion for you the moment your health falls below 35%, so one bad moment no longer needs a reach for the keyboard." },
+      { tag: "improved", text: "The sip still obeys every rule you already know: the one-second potion cooldown, an empty bag, and any Descent pact that forbids potions." },
+      { tag: "fixed", text: "It stays silent when it cannot help, so a full health bar or an empty bag never fills the log." },
+    ],
+  },
+  {
+    version: "1.58.0",
+    date: "December 14, 2026",
+    title: "The Photo Roll Update",
+    summary: "A shot taken in photo mode no longer leaves the game: your last twelve stay in a Photos panel.",
+    changes: [
+      { tag: "new", text: "Every picture you take is now kept in a Photos panel, reachable from the pause screen. Tap one to save it again, or delete the ones you do not want." },
+      { tag: "new", text: "The roll holds your last twelve shots with the zone, hero and date under each, and the oldest drops off so it never grows forever." },
+      { tag: "improved", text: "Pictures are stored as small thumbnails on this device, so keeping a dozen costs almost nothing and never slows your save down." },
+    ],
+  },
+  {
+    version: "1.57.0",
+    date: "December 13, 2026",
+    title: "The Read The Fight Update",
+    summary: "The boss bar now shows where a boss turns, so a phase change stops being a surprise.",
+    changes: [
+      { tag: "new", text: "The boss health bar carries two marks, at 66% and 33% - the exact points where a boss changes phase, so you can see the turn coming." },
+      { tag: "improved", text: "The bar heats up as the fight goes on: deep red at the start, ember orange in phase two, and white-hot with a glow in the final phase." }
+    ]
+  },
+  {
+    version: "1.56.0",
+    date: "December 13, 2026",
+    title: "The Never Lose The Boss Update",
+    summary: "A boss that chases you past the edge of the view now gets a marker at the rim of the screen pointing at it.",
+    changes: [
+      { tag: "new", text: "A gold arrow appears at the edge of the view when a hunting boss is off-screen, with its name underneath, so a fight never turns into a search." },
+      { tag: "improved", text: "The arrow turns to face the boss and breathes gently, so it reads as a direction and not a decoration." },
+      { tag: "improved", text: "Reduce motion keeps the marker still, and it also stays put while a panel is open." },
+    ],
+  },
+  {
+    version: "1.55.0",
+    date: "December 13, 2026",
+    title: "The Choose Wisely Update",
+    summary: "The creation screen now shows every skill a class owns before you commit to it.",
+    changes: [
+      { tag: "improved", text: "The kit preview lists each skill as a card: its icon, its element, when it unlocks, what it costs, how far it reaches and what it does." },
+      { tag: "improved", text: "Keywords in those descriptions are colour-coded, so a burn, a shield and a stun read apart at a glance." },
+    ],
+  },
+  {
+    version: "1.54.0",
+    date: "December 13, 2026",
+    title: "The Clearer Death Update",
+    summary: "A fall now shows the whole fight, and the long settings list can be searched.",
+    changes: [
+      { tag: "new", text: "The death card lists what wore you down: every attacker, its hits and its total, heaviest first." },
+      { tag: "new", text: "The death card names who landed the biggest blow, not just the killing one." },
+      { tag: "improved", text: "Settings has a search box: type \"shake\", \"music\" or \"frame\" and only the matching rows stay." },
+      { tag: "improved", text: "Rows in the colour of the damage type, so a burn death reads orange and a shadow one purple." }
+    ]
+  },
+  {
+    version: "1.53.0",
+    date: "December 13, 2026",
+    title: "The Whole Map Update",
+    summary: "Tap the corner map to see the entire zone at once, and a new switch stops the full-screen colour bursts for anyone they bother.",
+    changes: [
+      { tag: "new", text: "A full zone map: tap the minimap (or press Esc and choose Map) to see every wall, portal, chest and hostile on one screen, with your own position ringed in white." },
+      { tag: "new", text: "Reduce flashes in Settings under Comfort and access. It stops the boss-phase and ultimate colour bursts while keeping the screen shake and the motion." },
+      { tag: "improved", text: "The full map counts what is left in the zone - hostiles, unopened chests and portals - so a cleared room is obvious before you walk back into it." },
+      { tag: "improved", text: "Treasure-hunt chests stay off both maps, because those are meant to be found by walking to them." },
+    ],
+  },
+  {
+    version: "1.52.0",
+    date: "December 13, 2026",
+    title: "The Bag Safety Update",
+    summary: "Your bag can now protect the piece you care about, and a frame-rate readout tells you when the phone is struggling.",
+    changes: [
+      { tag: "new", text: "Lock any item in your bag. A locked item is never sold by Sell junk, and its Sell button is disabled until you unlock it." },
+      { tag: "new", text: "A locked slot shows a small gold mark in the corner, so a favourite is obvious at a glance." },
+      { tag: "new", text: "Settings has a Frame rate switch: a small readout in the corner, green when smooth, amber under 50 and red under 30." },
+      { tag: "improved", text: "Sell junk now says what it skipped rather than quietly selling a piece you meant to keep." },
+    ],
+  },
+  {
+    version: "1.51.0",
+    date: "December 13, 2026",
+    title: "The Pause Screen Update",
+    summary: "Escape now opens a proper pause screen instead of dropping you into the full settings list: who you are, four numbers, and one tap to anywhere.",
+    changes: [
+      { tag: "new", text: "Pressing Escape, or the gamepad menu button, opens a pause screen with your name, class, zone, level progress, gold, attack, defence and health." },
+      { tag: "new", text: "Six buttons under it go straight to Resume, Backpack, Journal, Talents, Settings or Controls, so you no longer scroll a settings list to get to your bag." },
+      { tag: "new", text: "Save now writes your progress on the spot, and Return to hero list leaves the run deliberately." },
+      { tag: "improved", text: "The world stays frozen and the run stays safe for as long as the pause screen is open, the same way the other panels already behaved." },
+    ],
+  },
+  {
     version: "1.50.0",
     date: "December 13, 2026",
     title: "The Whole Game Polish Update",

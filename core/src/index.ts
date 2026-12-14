@@ -39,6 +39,7 @@ export * from "./sim/guide";
 export * from "./sim/journal";
 export * from "./data/awakening";
 export * from "./data/cosmetics";
+export * from "./data/story";
 export * from "./sim/weather";
 export * from "./sim/bounties";
 export * from "./sim/diary";

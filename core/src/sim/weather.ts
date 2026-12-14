@@ -101,6 +101,29 @@ function seedFor(zone: ZoneId, block: number): number {
   return hash;
 }
 
+/**
+ * The weather's effects as short labels a player can read at a glance, e.g. "-5% speed".
+ * Only the parts that actually move something are listed, so a clear sky says nothing.
+ */
+export function weatherEffectChips(effects: WeatherState["effects"]): string[] {
+  const chips: string[] = [];
+  const signed = (value: number): string => (value > 0 ? `+${value}` : `${value}`);
+
+  if (effects.moveSpeed !== 0) chips.push(`${signed(effects.moveSpeed)}% speed`);
+  if (effects.monsterSpeed !== 0) chips.push(`${signed(effects.monsterSpeed)}% monster speed`);
+  if (effects.crit !== 0) chips.push(`${signed(effects.crit)}% crit`);
+  if (effects.dropBonus !== 0) chips.push(`${signed(effects.dropBonus)}% drops`);
+  if (effects.visibility < 1) chips.push(`${Math.round((effects.visibility - 1) * 100)}% sight`);
+
+  return chips;
+}
+
+/** How many seconds of play are left before the sky turns over. */
+export function weatherSecondsLeft(playtime: number): number {
+  const intoBlock = Math.max(0, playtime) % WEATHER_BLOCK_SECONDS;
+  return Math.max(0, Math.ceil(WEATHER_BLOCK_SECONDS - intoBlock));
+}
+
 /** The weather right now, given the place and how long the hero has been playing. */
 export function weatherFor(zone: ZoneId, playtime: number): WeatherState {
   const block = Math.max(0, Math.floor(playtime / WEATHER_BLOCK_SECONDS));

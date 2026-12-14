@@ -2,6 +2,10 @@ import {
   AFFIXES,
   CLASSES,
   ITEMS,
+  MONSTERS,
+  RECIPES,
+  SHOPS,
+  ZONES,
   abilityIcon,
   charFrame,
   itemIcon,
@@ -131,6 +135,111 @@ export function statLines(stats?: StatBonus): string[] {
     });
 }
 
+/**
+ * Which places drop a given item, worked out once from the monster tables so
+ * an item card can say where to hunt for it.
+ */
+const dropSourceIndex = new Map<string, { monster: string; zone: string; chance: number }[]>();
+
+function buildDropSourceIndex(): void {
+  for (const zone of Object.values(ZONES)) {
+    for (const spawn of zone.monsterSpawns) {
+      const def = MONSTERS[spawn.id];
+      if (!def) continue;
+
+      for (const entry of def.loot) {
+        const list = dropSourceIndex.get(entry.itemId) ?? [];
+        const known = list.find((source) => source.zone === zone.name);
+        if (known) {
+          known.chance = Math.max(known.chance, entry.chance);
+        } else {
+          list.push({ monster: def.name, zone: zone.name, chance: entry.chance });
+        }
+        dropSourceIndex.set(entry.itemId, list);
+      }
+    }
+  }
+}
+
+function dropSourcesFor(itemId: string): { monster: string; zone: string; chance: number }[] {
+  if (dropSourceIndex.size === 0) buildDropSourceIndex();
+
+  return (dropSourceIndex.get(itemId) ?? [])
+    .slice()
+    .sort((a, b) => b.chance - a.chance)
+    .slice(0, 4);
+}
+
+/** Which shop sells an item, so a card can point at a counter instead of a corpse. */
+const vendorIndex = new Map<string, string>();
+
+function buildVendorIndex(): void {
+  for (const shop of Object.values(SHOPS)) {
+    for (const itemId of shop.itemIds) {
+      if (!vendorIndex.has(itemId)) vendorIndex.set(itemId, shop.name);
+    }
+  }
+}
+
+function vendorFor(itemId: string): string | undefined {
+  if (vendorIndex.size === 0) buildVendorIndex();
+  return vendorIndex.get(itemId);
+}
+
+/**
+ * One short line answering "where do I get this" for any item, used by the journal
+ * search so a result can point somewhere instead of only naming the thing.
+ */
+export function itemWhereToFind(itemId: string): string {
+  const dropped = dropSourcesFor(itemId);
+  const shopName = vendorFor(itemId);
+  const recipe = RECIPES.find((entry) => entry.resultItemId === itemId);
+
+  if (shopName) return `Sold at ${shopName}`;
+  if (dropped.length > 0) return `Dropped by ${dropped[0]!.monster} in ${dropped[0]!.zone}`;
+  if (recipe) return "Made at a forge";
+
+  return "No known source";
+}
+
+/**
+ * Everything an item card can say about where the item comes from: which monsters
+ * drop it, which shop sells it, and what the forge wants for it.
+ */
+function itemSourceHtml(itemId: string): string {
+  const dropped = dropSourcesFor(itemId);
+  const shopName = vendorFor(itemId);
+  const recipe = RECIPES.find((entry) => entry.resultItemId === itemId);
+
+  if (dropped.length === 0 && !shopName && !recipe) {
+    return `<div class="item-source none">No monster drops it, no shop sells it and no forge makes it</div>`;
+  }
+
+  const rows = dropped.map(
+    (source) =>
+      `<span class="item-source-row">${esc(source.monster)} in ${esc(source.zone)} <b>${Math.round(source.chance * 100)}%</b></span>`,
+  );
+
+  if (shopName) {
+    rows.push(`<span class="item-source-row src-vendor">Sold at ${esc(shopName)} in ${esc(ZONES.village.name)}</span>`);
+  }
+
+  if (recipe) {
+    const materials = recipe.materials.map((entry) => `${entry.qty} ${getItem(entry.itemId)?.name ?? entry.itemId}`).join(" + ");
+    rows.push(`<span class="item-source-row src-craft">Forge recipe: ${esc(materials)} · parts sold in ${esc(recipe.zone)}</span>`);
+    const vendors = new Set<string>();
+    for (const material of recipe.materials) {
+      const soldBy = vendorFor(material.itemId);
+      if (soldBy) vendors.add(soldBy);
+    }
+    for (const soldBy of vendors) {
+      rows.push(`<span class="item-source-row src-vendor">Its parts are sold at ${esc(soldBy)}</span>`);
+    }
+  }
+
+  return `<div class="item-source"><span class="item-source-label">Found from</span>${rows.join("")}</div>`;
+}
+
 export function itemDetailHtml(stack: ItemStack | null, compareTo: ItemStack | null = null): string {
   if (!stack) return `<div class="item-detail"><p class="muted">Select an item to inspect it.</p></div>`;
   const def = getItem(stack.itemId);
@@ -169,6 +278,7 @@ export function itemDetailHtml(stack: ItemStack | null, compareTo: ItemStack | n
     ${stack.instance?.gems?.length ? `<div class="small">Gems: ${stack.instance.gems.map((gemId) => esc(getGem(gemId)?.name ?? gemId)).join(" · ")}</div>` : ""}
     ${set ? `<div class="small" style="color:var(--gold)">Set: ${esc(set.name)}</div>${set.bonuses.map((bonus) => `<div class="small muted">${bonus.pieces} pieces: ${esc(bonus.text)}</div>`).join("")}` : ""}
     ${comparison}
+    ${itemSourceHtml(def.id)}
     ${def.heal ? `<div class="item-stat">Restores ${def.heal} health</div>` : ""}
     ${def.restore ? `<div class="item-stat">Restores ${def.restore} resource</div>` : ""}
     ${def.buy ? `<div class="muted small">Value: ${def.buy} gold · Sells for ${itemSellValue(stack)}</div>` : `<div class="muted small">Sells for ${itemSellValue(stack)}</div>`}

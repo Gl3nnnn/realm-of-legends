@@ -50,6 +50,8 @@ export const POTION_COOLDOWN = 1;
 export const PICKUP_RANGE = 20;
 /** Drops are pulled in from a little further away, so a fight does not end in a victory lap. */
 export const AUTOLOOT_RADIUS = 34;
+/** How long before a drop fades that the hero is told it is about to go. */
+export const LOOT_WARN_SECONDS = 10;
 export const RESPAWN_SECONDS = 4;
 export const AUTOSAVE_INTERVAL_MS = 30_000;
 export const COMBAT_TIMEOUT = 6;

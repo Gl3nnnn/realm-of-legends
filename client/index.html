@@ -7,6 +7,46 @@
     <meta name="description" content="Realm of Legends - an offline-first pixel-art action RPG set in Eldoria." />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <title>Realm of Legends</title>
+    <script>
+      // A page-level guard, so a bundle that never runs still gets an explanation.
+      // The game reports back through window.__realmStarted and window.__realmReady.
+      (function () {
+        var said = false;
+        function fail(headline, detail) {
+          if (said || window.__realmReady) return;
+          said = true;
+          window.__realmBootFail && window.__realmBootFail(headline, detail || "");
+        }
+        function drawingProblem() {
+          try {
+            var probe = document.createElement("canvas");
+            var gl = probe.getContext("webgl2") || probe.getContext("webgl");
+            if (!gl) return "This browser cannot draw the kind of graphics the game needs.";
+          } catch (err) {
+            return "This browser blocked the game's graphics canvas from starting.";
+          }
+          return null;
+        }
+        window.addEventListener("error", function (event) {
+          if (window.__realmReady || !event.message) return;
+          fail("Something in the game's files failed to run.", event.message);
+        });
+        window.addEventListener("unhandledrejection", function (event) {
+          if (window.__realmReady) return;
+          var reason = event.reason && event.reason.message ? event.reason.message : String(event.reason || "");
+          fail("The game stopped part-way through starting.", reason);
+        });
+        var glProblem = drawingProblem();
+        if (glProblem) fail(glProblem);
+        setTimeout(function () {
+          if (window.__realmStarted || window.__realmReady) return;
+          fail(
+            "The game's own code did not begin loading.",
+            "A file was probably blocked or cached badly. A reload usually clears it."
+          );
+        }, 5000);
+      })();
+    </script>
   </head>
   <body>
     <div id="game" aria-label="Realm of Legends game canvas"></div>
@@ -116,7 +156,11 @@
           <span class="boss-name" id="boss-name">The Bone Warden</span>
           <span class="boss-hp" id="boss-hp">0 / 0</span>
         </div>
-        <div class="bar boss"><div id="boss-fill" class="bar-fill"></div></div>
+        <div class="bar boss" id="boss-track">
+          <div id="boss-fill" class="bar-fill"></div>
+          <span class="boss-notch" style="left:66%" aria-hidden="true"></span>
+          <span class="boss-notch" style="left:33%" aria-hidden="true"></span>
+        </div>
       </div>
 
       <div id="buff-bar" class="buff-bar"></div>
@@ -130,6 +174,9 @@
         <div id="pet-chip" class="pet-chip hidden" aria-live="polite"></div>
         <button type="button" id="talent-chip" class="talent-chip hidden" aria-live="polite" title="Click to open Talents"></button>
         <div id="status-chips" class="status-chips" aria-live="polite" aria-label="Active effects"></div>
+        <div id="dodge-chip" class="dodge-chip ready" aria-live="off" title="Shift to dodge"><span class="dodge-mark" aria-hidden="true">&#8679;</span><span class="dodge-text">Dodge</span></div>
+        <div id="recall-chip" class="recall-chip ready" aria-live="off" title="H to go home"><span class="recall-mark" aria-hidden="true">&#8962;</span><span class="recall-text">Home</span></div>
+        <div id="fps-chip" class="fps-chip hidden" aria-live="off" title="Frames per second"></div>
       </div>
       <div id="danger-vignette" class="danger-vignette hidden" aria-hidden="true"></div>
       <div id="quest-tracker" class="quest-tracker" aria-live="polite" aria-label="Quest tracker"></div>

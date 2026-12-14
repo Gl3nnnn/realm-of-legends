@@ -17,14 +17,28 @@ export interface JournalStat {
   note?: string;
 }
 
-export interface AchievementRow extends AchievementDef {
+export interface AchievementRow extends Omit<AchievementDef, "progress" | "stalled"> {
   earned: boolean;
+  /** How far along the hero is, counted the same way the goal is decided. */
+  current: number;
+  target: number;
+  /** True when the goal can no longer be reached in this life. */
+  stalled: boolean;
 }
 
 /** Every achievement in a fixed order, marked with whether this hero has it. */
 export function achievementRows(save: CharacterSave): AchievementRow[] {
   const earned = new Set(save.achievements);
-  return ACHIEVEMENTS.map((achievement) => ({ ...achievement, earned: earned.has(achievement.id) }));
+  return ACHIEVEMENTS.map((achievement) => {
+    const progress = achievement.progress(save);
+    return {
+      ...achievement,
+      earned: earned.has(achievement.id),
+      current: Math.min(progress.current, progress.target),
+      target: progress.target,
+      stalled: achievement.stalled ? achievement.stalled(save) : false,
+    };
+  });
 }
 
 /** "3 of 14 earned", so the journal can show progress at a glance. */
@@ -68,7 +82,25 @@ export function journalStats(save: CharacterSave): JournalStat[] {
     { label: "Items found", value: stats.itemsFound.toLocaleString() },
     { label: "Potions drunk", value: stats.potionsUsed.toLocaleString() },
     { label: "Perfect dodges", value: stats.perfectDodges.toLocaleString() },
+    {
+      label: "Tells dodged",
+      value: stats.tellsDodged.toLocaleString(),
+      note: stats.tellsDodged === 0 ? "Step out of the yellow shape to start" : undefined,
+    },
+    { label: "Weakness hits", value: stats.weaknessHits.toLocaleString() },
+    { label: "Shrugged off", value: stats.resistedHits.toLocaleString() },
     { label: "Best single hit", value: Math.round(stats.bestHit).toLocaleString() },
+    { label: "Best combo", value: stats.bestCombo.toLocaleString() },
+    { label: "Flawless fights", value: stats.flawlessFights.toLocaleString() },
+    { label: "Gems fused", value: stats.gemsFused.toLocaleString() },
+    { label: "Mimics sprung", value: stats.mimicsSprung.toLocaleString() },
+    { label: "Blood moons", value: stats.bloodMoons.toLocaleString() },
+    { label: "Gold gambled", value: stats.gambledGold.toLocaleString(), note: `${stats.gambledItems.toLocaleString()} prizes taken from the table` },
+    {
+      label: "Dummy record",
+      value: Math.round(stats.bestDummyHit).toLocaleString(),
+      note: stats.bestDummyCombo > 0 ? `best chain on the dummy ${stats.bestDummyCombo.toLocaleString()}` : undefined,
+    },
     { label: "Best kill streak", value: stats.bestStreak.toLocaleString() },
     { label: "Times fallen", value: stats.deaths.toLocaleString(), note: stats.deaths === 0 ? "Never yet — keep it that way" : undefined },
     { label: "Distance walked", value: `${Math.round(stats.distanceWalked).toLocaleString()} m` },

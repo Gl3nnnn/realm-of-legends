@@ -6,10 +6,24 @@ import { Sfx } from "./audio/sfx";
 import { createGameConfig } from "./game/config";
 import { SaveRepository } from "./persistence/db";
 import { UIManager } from "./ui/UIManager";
+import { installBootGuard, markBootReady, markBootStarted, recoverBoot, showBootFailure } from "./ui/bootGuard";
+
+// The page-level guard needs a way back in before the bundle finishes loading.
+(window as unknown as Record<string, unknown>).__realmBootFail = showBootFailure;
+markBootStarted();
+installBootGuard();
 
 const repo = new SaveRepository();
 const sfx = new Sfx();
-const game = new Phaser.Game(createGameConfig("game"));
+
+let game: Phaser.Game;
+try {
+  game = new Phaser.Game(createGameConfig("game"));
+} catch (err) {
+  // No canvas at all: nothing else can run, so say why instead of hanging.
+  showBootFailure("The game's graphics could not be created on this device.", err instanceof Error ? err.message : String(err));
+  throw err;
+}
 
 const ui = new UIManager({
   repo,
@@ -36,11 +50,13 @@ const ui = new UIManager({
 
 game.events.once("boot-ready", () => {
   game.scene.stop("boot");
+  markBootReady();
+  recoverBoot();
   void ui.startup();
 });
 
-game.events.once("boot-error", () => {
-  ui.toast("The game failed to load. Refresh the page to try again.", "bad");
+game.events.once("boot-error", (detail?: string) => {
+  showBootFailure("The game's files did not all download.", detail ?? "");
 });
 
 if (import.meta.env.PROD) {

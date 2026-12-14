@@ -10,6 +10,10 @@ const BOOT_TIPS = [
   "Monsters shove against walls. Slam them into stone.",
   "Every class casts in its own two colours.",
   "Press P to clear the screen and take a photo of the fight.",
+  "A creature shrugs off its own element. Read the bestiary before you swing.",
+  "Sold something by mistake? The shop sells it back for five minutes.",
+  "The Work board in the journal lists jobs you have not found yet.",
+  "One box under Find anything searches gear, monsters, skills and jobs at once.",
 ];
 
 export class BootScene extends Phaser.Scene {

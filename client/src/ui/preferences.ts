@@ -35,6 +35,14 @@ export interface GamePreferences {
   haptics: boolean;
   /** Trim particles and ambient effects for older phones. */
   performanceMode: boolean;
+  /** A small frame-rate readout in the corner, for spotting a slow scene. */
+  showFps: boolean;
+  /** Sip the best healing potion automatically once health drops under 35%. */
+  autoPotion: boolean;
+  /** Keeps full-screen colour flashes out of fights while leaving the motion alone. */
+  reduceFlash: boolean;
+  /** Fold the quest tracker down to a single chip so it stops covering the view. */
+  questTrackerCollapsed: boolean;
   cameraZoom: 1.5 | 2 | 2.5;
   effectIntensity: 0.5 | 1 | 1.5;
   brightness: 1 | 1.2 | 1.4;
@@ -135,6 +143,10 @@ const DEFAULTS: GamePreferences = {
   autoAim: false,
   haptics: true,
   performanceMode: false,
+  showFps: false,
+  autoPotion: false,
+  reduceFlash: false,
+  questTrackerCollapsed: false,
   cameraZoom: 2,
   effectIntensity: 1,
   brightness: 1,
@@ -207,6 +219,10 @@ export function loadPreferences(): GamePreferences {
       autoAim: Boolean(parsed.autoAim),
       haptics: parsed.haptics !== false,
       performanceMode: Boolean(parsed.performanceMode),
+      showFps: Boolean(parsed.showFps),
+      autoPotion: Boolean(parsed.autoPotion),
+      reduceFlash: Boolean(parsed.reduceFlash),
+      questTrackerCollapsed: Boolean(parsed.questTrackerCollapsed),
       cameraZoom: parsed.cameraZoom === 1.5 || parsed.cameraZoom === 2.5 ? parsed.cameraZoom : 2,
       effectIntensity: parsed.effectIntensity === 0.5 || parsed.effectIntensity === 1.5 ? parsed.effectIntensity : 1,
       brightness: parsed.brightness === 1.2 || parsed.brightness === 1.4 ? parsed.brightness : 1,
@@ -246,6 +262,14 @@ export function applyPreferences(preferences: GamePreferences): void {
   // the game scene, which cannot see a data attribute. Announcing the change lets the
   // scene apply what it owns (camera zoom) without waiting for a zone reload.
   window.dispatchEvent(new CustomEvent("realm:preferences", { detail: preferences }));
+}
+
+/** Put every preference back the way a fresh install has it, keys and pad binds included. */
+export function resetPreferences(): GamePreferences {
+  const next: GamePreferences = { ...DEFAULTS, keybinds: { ...DEFAULT_KEYBINDS }, padBinds: { ...DEFAULT_PAD_BINDS } };
+  savePreferences(next);
+  applyPreferences(next);
+  return next;
 }
 
 export function updatePreferences(patch: Partial<GamePreferences>): GamePreferences {

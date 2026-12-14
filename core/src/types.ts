@@ -181,6 +181,8 @@ export interface ItemStack {
   itemId: string;
   qty: number;
   instance?: ItemInstance;
+  /** Locked by the player: never sold by a bulk action, and marked in the bag. */
+  locked?: boolean;
 }
 
 export type Equipment = Partial<Record<EquipSlot, ItemStack>>;
@@ -341,6 +343,8 @@ export interface GroundLoot {
   y: number;
   ttl: number;
   instance?: ItemInstance;
+  /** Set once the hero has been told this drop is about to fade, so it is said once. */
+  warned?: boolean;
 }
 
 export interface TelegraphInstance {
@@ -501,6 +505,8 @@ export interface SaveStats {
   bestCombo: number;
   /** Weakness hits landed, the "did you read the bestiary" counter. */
   weaknessHits: number;
+  /** Hits a creature shrugged off with its own element, the "read the other half" counter. */
+  resistedHits: number;
   /** The biggest single hit the training dummy has soaked. */
   bestDummyHit: number;
   /** The longest clean chain landed on the training dummy. */
@@ -773,7 +779,12 @@ export type SimEvent =
   | { type: "perfectDodge"; x: number; y: number }
   | { type: "immune"; x: number; y: number }
   | { type: "death"; who: "player" | "monster"; defId?: string; x: number; y: number; boss?: boolean }
-  | { type: "levelup"; level: number }
+  | {
+      type: "levelup";
+      level: number;
+      /** What this level actually added, so the feed can name it instead of just the number. */
+      gains?: { maxHp: number; maxResource: number; attack: number; defense: number };
+    }
   | { type: "xp"; amount: number }
   | { type: "gold"; amount: number }
   | { type: "loot"; itemId: string; qty: number; x: number; y: number }

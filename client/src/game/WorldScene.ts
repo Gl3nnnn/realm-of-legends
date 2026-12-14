@@ -4,6 +4,7 @@ import {
   BOSS_KILL_SLOWMO_SECONDS,
   HIT_FREEZE_CRIT_SECONDS,
   HIT_FREEZE_SECONDS,
+  LOOT_WARN_SECONDS,
   MONSTERS,
   NPCS,
   RARITY_COLORS,
@@ -40,6 +41,8 @@ import {
 } from "./skillFx";
 import { bloomFx, debrisFx, groundWaveFx, streakFx, zoomPunch } from "./skillVisuals";
 import { elementCastFx } from "./elementLayer";
+import { InspectCard } from "./inspectCard";
+import { guardFrame } from "./frameGuard";
 import { bladeBandFx, coreFlashFx, lightPoolFx, rimGlowFx, shockwaveFx } from "./fxKit";
 import { comboHeatAlpha, comboHeatColor, flinchOffset, perfectDodgeFx, reactionColor, reactionFx, whiffFx } from "./hitFeel";
 import {
@@ -145,6 +148,10 @@ export class WorldScene extends Phaser.Scene {
   private petSprites = new Map<string, Phaser.GameObjects.Sprite>();
   /** The last boss phase the shell has seen, per monster, so a change can be announced once. */
   private bossPhaseSeen = new Map<string, number>();
+  /** Screen-space pointer to a boss that is hunting the hero from off the view. */
+  private bossMarker?: Phaser.GameObjects.Container;
+  /** Hovering a monster names it, and tells you what an elite affix does. */
+  private inspectCard?: InspectCard;
   private lootSprites = new Map<string, { icon: Phaser.GameObjects.Sprite; glow: Phaser.GameObjects.Arc; beam?: Phaser.GameObjects.Rectangle }>();
   private chestSprites = new Map<string, Phaser.GameObjects.Image>();
   private chestLabels = new Map<string, Phaser.GameObjects.Text>();
@@ -759,6 +766,33 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /**
+   * A purse imp is running for the edge with a purse the hero has already earned.
+   * The chase lasts three seconds and only a hit restarts it, so the countdown is
+   * drawn over its head - without it the imp simply vanished mid-fight.
+   */
+  private updateFleeMarker(uid: string, x: number, y: number, seconds: number): void {
+    const left = Math.max(0, seconds);
+    const text = `ESCAPING ${left.toFixed(1)}s`;
+    let marker = this.statusMarkers.get(uid);
+    if (!marker) {
+      marker = this.add.text(x, y - 32, text, {
+        fontSize: "11px",
+        color: left <= 1 ? "#ff8e7a" : "#ffd76a",
+        stroke: "#1a1210",
+        strokeThickness: 3,
+      }).setOrigin(0.5, 1);
+      this.statusMarkers.set(uid, marker);
+    }
+    marker
+      .setText(text)
+      .setColor(left <= 1 ? "#ff8e7a" : "#ffd76a")
+      .setPosition(x, y - 32)
+      .setDepth(y + 1)
+      // It shrinks as the last second runs out, so the corner of the eye catches it.
+      .setScale(left <= 1 ? 0.94 + Math.sin(this.time.now / 70) * 0.06 : 1);
+  }
+
+  /**
    * A monster leaving the world: its body sinks, fades and rolls over instead of blinking
    * out, and a soft puff of dust settles where it stood. Bosses get a bigger, longer version
    * so the fight's last moment reads as one.
@@ -851,7 +885,7 @@ export class WorldScene extends Phaser.Scene {
     const preferences = loadPreferences();
     if (preferences.reducedMotion) return;
     this.cameras.main.shake(phase >= 2 ? 320 : 200, phase >= 2 ? 0.009 : 0.005);
-    this.cameras.main.flash(180, 120, 40, 30);
+    if (!preferences.reduceFlash) this.cameras.main.flash(180, 120, 40, 30);
     this.rumble(2);
   }
 
@@ -1337,7 +1371,137 @@ export class WorldScene extends Phaser.Scene {
     this.createWeather();
   }
 
+  /**
+   * A boss that is chasing the hero can wander past the edge of the view, and at
+   * that point nothing on screen says where it went. This paints a small arrow at
+   * the rim of the view pointing at it, with the boss name under it, so the fight
+   * never becomes a hunt for an invisible threat.
+   */
+  private updateBossMarker(preferences: GamePreferences): void {
+    if (!this.session) return;
+
+    const boss = this.session.monsters.find((monster) => {
+      if (monster.state !== "chase" && monster.state !== "attack") return false;
+      return MONSTERS[monster.defId]?.boss === true;
+    });
+
+    if (!boss) {
+      this.bossMarker?.setVisible(false);
+      return;
+    }
+
+    const cam = this.cameras.main;
+    const screenX = (boss.x - cam.scrollX) * cam.zoom;
+    const screenY = (boss.y - cam.scrollY) * cam.zoom;
+    const w = this.scale.width;
+    const h = this.scale.height;
+    const pad = 46;
+
+    if (screenX > -pad && screenX < w + pad && screenY > -pad && screenY < h + pad) {
+      this.bossMarker?.setVisible(false);
+      return;
+    }
+
+    const marker = this.bossMarker ?? this.createBossMarker();
+    const cx = w / 2;
+    const cy = h / 2;
+    const angle = Math.atan2(screenY - cy, screenX - cx);
+    const limitX = cx - pad;
+    const limitY = cy - pad;
+    const scale = Math.min(
+      Math.abs(limitX / Math.cos(angle)) || Number.POSITIVE_INFINITY,
+      Math.abs(limitY / Math.sin(angle)) || Number.POSITIVE_INFINITY,
+    );
+    const edgeX = Phaser.Math.Clamp(cx + Math.cos(angle) * scale, pad, w - pad);
+    const edgeY = Phaser.Math.Clamp(cy + Math.sin(angle) * scale, pad, h - pad);
+
+    marker.setVisible(true).setPosition(edgeX, edgeY);
+    const arrow = marker.getAt(0) as Phaser.GameObjects.Triangle;
+    arrow.setRotation(angle);
+    const label = marker.getAt(1) as Phaser.GameObjects.Text;
+    const bossName = MONSTERS[boss.defId]?.name ?? "BOSS";
+    if (label.text !== bossName) label.setText(bossName);
+    if (!preferences.reducedMotion) {
+      marker.setScale(1 + Math.sin(this.time.now / 190) * 0.08);
+    } else {
+      marker.setScale(1);
+    }
+    const alpha = 0.55 + Math.sin(this.time.now / 220) * 0.15;
+    arrow.setAlpha(preferences.reducedMotion ? 0.85 : alpha);
+  }
+
+  private createBossMarker(): Phaser.GameObjects.Container {
+    const arrow = this.add
+      .triangle(0, 0, 0, -15, 13, 11, -13, 11, 0xffb347)
+      .setStrokeStyle(2, 0x2a1405, 0.9);
+    const label = this.add
+      .text(0, 20, "BOSS", {
+        fontFamily: '"Press Start 2P", monospace',
+        fontSize: "7px",
+        color: "#ffd8a0",
+        stroke: "#000000",
+        strokeThickness: 3,
+        align: "center",
+      })
+      .setOrigin(0.5, 0);
+    const marker = this.add
+      .container(0, 0, [arrow, label])
+      .setScrollFactor(0)
+      .setDepth(9550)
+      .setVisible(false);
+    this.bossMarker = marker;
+    return marker;
+  }
+
+  /** Names whatever living body the pointer rests on, and explains an elite's rule. */
+  private updateInspectCard(): void {
+    if (!this.session || !this.pointerMoved || this.ui.modalOpen) {
+      this.inspectCard?.hide();
+      return;
+    }
+    const pointer = this.input.activePointer;
+    const cam = this.cameras.main;
+    const world = cam.getWorldPoint(pointer.x, pointer.y);
+
+    let best: { monster: MonsterInstance; dist: number } | undefined;
+    for (const monster of this.session.monsters) {
+      if (monster.state === "dead") continue;
+      const distance = Math.hypot(monster.x - world.x, monster.y - world.y);
+      if (distance > 46) continue;
+      if (!best || distance < best.dist) best = { monster, dist: distance };
+    }
+    if (!best) {
+      this.inspectCard?.hide();
+      return;
+    }
+
+    const def = MONSTERS[best.monster.defId];
+    if (!def) {
+      this.inspectCard?.hide();
+      return;
+    }
+    if (!this.inspectCard) this.inspectCard = new InspectCard(this);
+    this.inspectCard.show({
+      name: def.name,
+      level: def.level,
+      hp: best.monster.hp,
+      maxHp: best.monster.maxHp ?? def.maxHp,
+      elite: best.monster.elite,
+      boss: def.boss,
+      enraged: best.monster.enraged,
+      weakness: this.session.weaknessFor(def.id),
+      x: (best.monster.x - cam.worldView.x) * cam.zoom,
+      y: (best.monster.y - cam.worldView.y) * cam.zoom,
+    });
+  }
+
   update(time: number, delta: number): void {
+    // The engine stops calling update the moment it throws, which leaves the run
+    // frozen with no explanation. Contain each frame instead of dying inside one.
+    guardFrame(() => this.updateFrame(time, delta));
+  }
+
+  private updateFrame(time: number, delta: number): void {
     if (!this.session) return;
     this.syncWeather();
     this.syncDaylight();
@@ -1352,8 +1516,12 @@ export class WorldScene extends Phaser.Scene {
     if (this.ui.modalOpen) {
       if (pad.cancel) this.ui.closeMenu();
       this.ui.update(0);
+      this.updateBossMarker(preferences);
+      this.inspectCard?.hide();
       return;
     }
+    this.updateBossMarker(preferences);
+    this.updateInspectCard();
     if (!this.pointerMoved) {
       const facing = this.facingVector(this.session.facing);
       this.aim = { x: this.session.save.x + facing.x * 120, y: this.session.save.y + facing.y * 120 };
@@ -1530,8 +1698,12 @@ export class WorldScene extends Phaser.Scene {
       switch (event.type) {
         case "damage":
           if (preferences.showDamage) {
-            const color = event.target === "player" ? "#ff8f8f" : event.crit ? "#ffd76a" : DAMAGE_TEXT_COLORS[event.damageType] ?? "#fff0cc";
-            this.floatText(event.x, event.y - 12, `-${Math.round(event.amount)}${event.crit ? "!" : ""}`, color, event.crit ? 11 : 9);
+            // A hit on an element the creature is soft against is the best thing you can do,
+            // so it gets its own colour and a small mark instead of looking like any other hit.
+            const weak = event.target === "monster" && event.uid ? this.isWeaknessHit(event.uid, event.damageType) : false;
+            const color = event.target === "player" ? "#ff8f8f" : weak ? "#d8ffb0" : event.crit ? "#ffd76a" : DAMAGE_TEXT_COLORS[event.damageType] ?? "#fff0cc";
+            const mark = `${event.crit ? "!" : ""}${weak ? " ▾" : ""}`;
+            this.floatText(event.x, event.y - 12, `-${Math.round(event.amount)}${mark}`, color, event.crit ? 11 : weak ? 10 : 9);
           }
           if (event.target === "player" && preferences.screenShake && !preferences.reducedMotion) {
             this.cameras.main.shake(90, Math.min(0.004, event.amount / 30_000));
@@ -1654,7 +1826,7 @@ export class WorldScene extends Phaser.Scene {
           this.burst(this.session.save.x, this.session.save.y, 0xe8c05a);
           break;
         case "respawn":
-          if (!preferences.reducedMotion) this.cameras.main.flash(260, 232, 192, 90);
+          if (!preferences.reducedMotion && !preferences.reduceFlash) this.cameras.main.flash(260, 232, 192, 90);
           break;
         case "zone":
           this.cameras.main.fadeOut(160, 10, 8, 14);
@@ -1789,7 +1961,11 @@ export class WorldScene extends Phaser.Scene {
       else if (monster.elite === "volatile") sprite.setTint(0xff9a6a);
       else if (def?.id && MONSTER_TINTS[def.id] !== undefined) sprite.setTint(MONSTER_TINTS[def.id]);
       else sprite.clearTint();
-      this.updateStatusMarkers(monster.uid, monster.x, monster.y, [...monster.statuses.map((status) => status.kind), ...(monster.elite ? ["elite"] : [])]);
+      if (monster.state === "flee" && monster.fleeTimer !== undefined) {
+        this.updateFleeMarker(monster.uid, drawX, drawY, monster.fleeTimer);
+      } else {
+        this.updateStatusMarkers(monster.uid, monster.x, monster.y, [...monster.statuses.map((status) => status.kind), ...(monster.elite ? ["elite"] : [])]);
+      }
       if (def?.boss) this.checkBossPhase(monster.uid, monster.phase ?? 0, monster.x, monster.y, def.name);
     }
     for (const [uid, sprite] of this.monsterSprites) {
@@ -1861,6 +2037,8 @@ export class WorldScene extends Phaser.Scene {
     const activeLoot = new Set<string>();
     for (const drop of session.loot) {
       activeLoot.add(drop.uid);
+      // Gear the floor never reclaims should not look temporary: no fade, no dimming.
+      const permanent = session.lootKeepsForever(drop);
       let entry = this.lootSprites.get(drop.uid);
       if (!entry) {
         const def = getItem(drop.itemId);
@@ -1895,6 +2073,15 @@ export class WorldScene extends Phaser.Scene {
         }
         entry = { icon, glow, beam };
         this.lootSprites.set(drop.uid, entry);
+      }
+      // A drop on its last few seconds dims and shrinks so the warning is visible, not just
+      // written in the log. Permanent drops keep full brightness the whole time.
+      if (permanent) {
+        if (entry.icon.alpha < 1) entry.icon.setAlpha(1);
+        if (entry.icon.scaleX < 1) entry.icon.setScale(1);
+      } else if (drop.ttl <= LOOT_WARN_SECONDS) {
+        const fade = Math.max(0.25, drop.ttl / LOOT_WARN_SECONDS);
+        entry.icon.setAlpha(fade).setScale(0.8 + fade * 0.2);
       }
     }
     for (const [uid, entry] of this.lootSprites) {
@@ -1987,7 +2174,7 @@ export class WorldScene extends Phaser.Scene {
       if (run) run();
       // An ultimate lands with one frame of colour across the whole screen, which is
       // the cheapest trick a fight scene has for making a blow feel final.
-      if (ultimate && !preferences.reducedMotion && preferences.screenShake) {
+      if (ultimate && !preferences.reducedMotion && !preferences.reduceFlash && preferences.screenShake) {
         const c = Phaser.Display.Color.IntegerToColor(color);
         this.cameras.main.flash(90, c.red, c.green, c.blue);
       }
@@ -2668,6 +2855,16 @@ export class WorldScene extends Phaser.Scene {
       return { x: 0, y: 0 };
     }
     return flinchOffset(flinch.dx, flinch.dy, flinch.power, progress);
+  }
+
+  /**
+   * Whether this landed blow used the element the target cannot stand. The species is
+   * looked up by instance uid, because the same creature can appear at several levels.
+   */
+  private isWeaknessHit(uid: string, damageType: string): boolean {
+    const monster = this.session.monsters.find((entry) => entry.uid === uid);
+    if (!monster) return false;
+    return this.session.isWeakTo(monster.defId, damageType);
   }
 
   /**
