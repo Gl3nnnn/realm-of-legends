@@ -184,6 +184,11 @@ export class UIManager {
   private lastPickupSound = 0;
   private persistTimer: number | null = null;
   private panelOpener: HTMLElement | null = null;
+  // A panel leaving the screen keeps its box for one short beat so it can fade instead
+  // of vanishing. This holds the timer that finishes the job, and the kind last drawn
+  // so re-rendering the same panel does not replay the entrance.
+  private panelAnim: number | null = null;
+  private panelShownKind: string | null = null;
   /** The ask waiting for a yes/no answer (erase a hero, or begin a new cycle), and the button that asked. */
   private confirmAsk: { kind: "delete" | "ng-plus"; save: CharacterSave; opener: HTMLElement | null } | null = null;
   private minimapCollapsed = false;
@@ -244,6 +249,7 @@ export class UIManager {
     safe: must("hud-safe"),
     cycle: must("hud-cycle"),
     gold: must("hud-gold"),
+    hudSave: must("hud-save"),
     dayPart: must("hud-daypart"),
     weatherTag: must("hud-weather"),
     streakChip: must("streak-chip"),
@@ -385,7 +391,7 @@ export class UIManager {
     this.closeConfirm(false);
     this.closePanel(false);
     this.dom.hud.classList.add("hidden");
-    this.dom.boot.classList.add("hidden");
+    this.fadeBoot();
     this.dom.charSelect.classList.remove("hidden");
     this.dom.death.classList.add("hidden");
     this.dom.tutorial.classList.add("hidden");
@@ -394,6 +400,28 @@ export class UIManager {
     this.dom.log.innerHTML = "";
     await this.renderSelect();
     this.updateBoardBadge();
+  }
+
+  // The loading screen dissolves instead of blinking out of existence.
+  private fadeBoot(): void {
+    const boot = this.dom.boot;
+    if (boot.classList.contains("hidden")) return;
+    boot.classList.add("boot-out");
+    window.setTimeout(() => {
+      boot.classList.remove("boot-out");
+      boot.classList.add("hidden");
+    }, 300);
+  }
+
+  // A short wash of the game's own dark tone as the world takes over.
+  private flashEnter(): void {
+    const layer = document.getElementById("screen-fade");
+    if (!layer) return;
+    layer.classList.remove("enter");
+    // Restart the animation even when two entrances land back to back.
+    void layer.offsetWidth;
+    layer.classList.add("enter");
+    window.setTimeout(() => layer.classList.remove("enter"), 420);
   }
 
   attachSession(session: GameSession): void {
@@ -405,6 +433,7 @@ export class UIManager {
     this.dom.overlay.innerHTML = "";
     this.dom.charSelect.classList.add("hidden");
     this.dom.boot.classList.add("hidden");
+    this.flashEnter();
     this.dom.hud.classList.remove("hidden");
     this.selectedSlot = null;
     this.selectedEquip = null;
@@ -1408,20 +1437,46 @@ export class UIManager {
 
   closePanel(persist = true): void {
     if (!this.panel) return;
-    this.panel = null;
-    this.dom.overlay.classList.add("hidden");
-    this.dom.overlay.setAttribute("aria-hidden", "true");
-    this.dom.overlay.innerHTML = "";
-    this.updateHud(true);
-    this.refreshTouchVisibility();
     const opener = this.panelOpener;
+    this.panel = null;
+    this.panelShownKind = null;
     this.panelOpener = null;
-    if (opener?.isConnected && !opener.closest(".hidden")) opener.focus();
-    if (persist) this.schedulePersist();
+    const overlay = this.dom.overlay;
+    const panel = overlay.querySelector<HTMLElement>(".panel");
+    const still = document.documentElement.dataset.motion === "reduced"
+      || document.documentElement.dataset.performance === "on";
+    if (this.panelAnim !== null) {
+      window.clearTimeout(this.panelAnim);
+      this.panelAnim = null;
+    }
+    const finish = () => {
+      this.panelAnim = null;
+      overlay.classList.remove("overlay-out");
+      panel?.classList.remove("panel-out");
+      overlay.classList.add("hidden");
+      overlay.setAttribute("aria-hidden", "true");
+      overlay.innerHTML = "";
+      this.updateHud(true);
+      this.refreshTouchVisibility();
+      if (opener?.isConnected && !opener.closest(".hidden")) opener.focus();
+      if (persist) this.schedulePersist();
+    };
+    if (still || !panel) {
+      finish();
+      return;
+    }
+    overlay.classList.add("overlay-out");
+    panel.classList.add("panel-out");
+    this.panelAnim = window.setTimeout(finish, 130);
   }
 
   private renderPanel(): void {
     if (!this.panel) return;
+    if (this.panelAnim !== null) {
+      window.clearTimeout(this.panelAnim);
+      this.panelAnim = null;
+      this.dom.overlay.classList.remove("overlay-out");
+    }
     const focused = document.activeElement instanceof HTMLElement && this.dom.overlay.contains(document.activeElement)
       ? document.activeElement
       : null;
@@ -1485,11 +1540,29 @@ export class UIManager {
       <header class="panel-head"><h2 id="overlay-title">${esc(title)}</h2><button class="panel-close" data-action="close-panel" aria-label="Close">X</button></header>
       <div class="panel-body">${body}</div>
     </section>`;
-    this.dom.overlay.classList.remove("hidden");
+    const entered = this.panelShownKind !== this.panel.kind;
+    this.panelShownKind = this.panel.kind;
+    this.dom.overlay.classList.remove("hidden", "overlay-out");
     this.dom.overlay.setAttribute("aria-hidden", "false");
     requestAnimationFrame(() => {
       const panel = this.dom.overlay.querySelector<HTMLElement>(".panel");
       if (!panel) return;
+      if (entered) {
+        panel.classList.add("panel-in");
+        this.dom.overlay.classList.remove("overlay-in");
+        void this.dom.overlay.offsetWidth;
+        this.dom.overlay.classList.add("overlay-in");
+        Array.from(panel.querySelectorAll<HTMLElement>(".panel-body > *")).slice(0, 8).forEach((child, index) => {
+          child.style.setProperty("--stagger", String(index));
+        });
+      } else {
+        // Same panel, new contents - a tab or a filter was clicked. A short
+        // fade on the rows says the body changed without replaying the entrance.
+        panel.classList.add("panel-swap");
+        Array.from(panel.querySelectorAll<HTMLElement>(".panel-body > *")).slice(0, 8).forEach((child, index) => {
+          child.style.setProperty("--stagger", String(index));
+        });
+      }
       const focusTarget = focusSignature
         ? Array.from(panel.querySelectorAll<HTMLElement>("[data-action]")).find((element) =>
             element.dataset.action === focusSignature[1]
@@ -1873,6 +1946,15 @@ export class UIManager {
       } else if (action === "delete-loadout" && target.dataset.index !== undefined) {
         changed = session.deleteLoadout(Number(target.dataset.index));
         if (changed) this.toast("Gear set forgotten.", "info");
+      } else if (action === "buy-aura" && target.dataset.aura) {
+        changed = session.buyAura(target.dataset.aura);
+        if (changed) {
+          this.sfx.level();
+          this.toast("Aura bought and worn.", "good");
+        }
+      } else if (action === "wear-aura") {
+        changed = session.wearAura(target.dataset.aura || null);
+        if (changed) this.toast("Look changed.", "info");
       } else if (action === "fast-travel" && target.dataset.zone) {
         const zone = target.dataset.zone as Parameters<GameSession["fastTravel"]>[0];
         changed = session.fastTravel(zone);
@@ -2601,8 +2683,10 @@ export class UIManager {
     this.dom.dummyChip.classList.toggle("hidden", !show);
     if (!show) return;
     const text = dummy.hits > 0
-      ? `Dummy - ${dummy.hits} hits - ${Math.round(dummy.damage)} damage - ${dummy.combo} combo - best ${Math.round(dummy.bestHit)}`
-      : `Dummy - personal best combo ${dummy.bestCombo}`;
+      ? `Dummy - ${Math.round(dummy.dps)}/s over ${dummy.seconds.toFixed(1)}s - ${dummy.hits} hits - ${Math.round(dummy.damage)} damage - ${dummy.combo} combo - best ${Math.round(dummy.bestHit)}${dummy.lastDps > 0 ? ` - last ${Math.round(dummy.lastDps)}/s` : ""}`
+      : dummy.lastDps > 0
+        ? `Dummy - last run ${Math.round(dummy.lastDps)}/s over ${dummy.lastSeconds.toFixed(1)}s - hit it to beat it`
+        : `Dummy - personal best combo ${dummy.bestCombo}`;
     if (this.dom.dummyChip.textContent !== text) this.dom.dummyChip.textContent = text;
   }
 
@@ -3136,13 +3220,32 @@ export class UIManager {
   async persist(): Promise<void> {
     if (!this.session || this.session.dead) return;
     this.setSaveStatus("Saving...", "info");
+    this.setHudSave("Saving…", "saving");
     try {
       await this.repo.put(this.session.snapshot());
       this.setSaveStatus(`Saved at ${new Date().toLocaleTimeString()}`, "good");
+      this.setHudSave(`Saved ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`, "good");
     } catch (err) {
       const problem = classifyStorageError(err);
       this.setSaveStatus("Not saved. Your last save is still on this device.", "bad");
+      this.setHudSave("Not saved", "bad");
       this.toast(storageSummary(problem), "bad");
+    }
+  }
+
+  // A quiet line in the zone card, so a player in the middle of a fight still sees progress land.
+  private hudSaveTimer: number | null = null;
+
+  private setHudSave(text: string, tone: "saving" | "good" | "bad"): void {
+    const node = this.dom.hudSave;
+    if (!node) return;
+    if (this.hudSaveTimer !== null) window.clearTimeout(this.hudSaveTimer);
+    node.textContent = text;
+    node.className = `hud-save show ${tone === "good" ? "" : tone}`.trim();
+    if (tone === "good") {
+      this.hudSaveTimer = window.setTimeout(() => {
+        node.classList.remove("show");
+      }, 2600);
     }
   }
 

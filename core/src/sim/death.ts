@@ -75,4 +75,6 @@ export function respawnMonster(_session: GameSession, monster: MonsterInstance):
   monster.attackTimer = 0;
   monster.statuses = [];
   monster.respawnTimer = 0;
+  // A fresh body comes back calm: the rage belongs to the fight that nearly killed it.
+  monster.enraged = false;
 }

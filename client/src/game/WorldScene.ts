@@ -39,6 +39,7 @@ import {
   ultimateFx,
 } from "./skillFx";
 import { bloomFx, debrisFx, groundWaveFx, streakFx, zoomPunch } from "./skillVisuals";
+import { elementCastFx } from "./elementLayer";
 import { bladeBandFx, coreFlashFx, lightPoolFx, rimGlowFx, shockwaveFx } from "./fxKit";
 import { comboHeatAlpha, comboHeatColor, flinchOffset, perfectDodgeFx, reactionColor, reactionFx, whiffFx } from "./hitFeel";
 import {
@@ -132,6 +133,9 @@ export class WorldScene extends Phaser.Scene {
   floorFx!: Phaser.GameObjects.Graphics;
   rangeFx!: Phaser.GameObjects.Graphics;
   private comboGlow!: Phaser.GameObjects.Image;
+  // A quiet ring of the hero's own class colour under his feet, so each of the
+  // twenty-five classes reads as itself the moment it walks on screen.
+  private classAura!: Phaser.GameObjects.Image;
   interactionFx!: Phaser.GameObjects.Graphics;
   barFx!: Phaser.GameObjects.Graphics;
   monsterSprites = new Map<string, Phaser.GameObjects.Sprite>();
@@ -254,7 +258,7 @@ export class WorldScene extends Phaser.Scene {
     this.barFx = this.add.graphics().setDepth(9000);
     // The glow that warms under the hero as the hit chain climbs. Under the sprite, so
     // it never covers the character, only the floor around his feet.
-    this.comboGlow = softGlow(this, session.save.x, session.save.y + 10, 0xffe9a0, 70, 0, session.save.y - 2).setScale(1, 0.55);
+    this.comboGlow = softGlow(this, session.save.x, session.save.y + 10, session.auraColor, 70, 0, session.save.y - 2).setScale(1, 0.55);
 
     for (const monster of session.monsters) this.spawnMonster(monster);
     for (const pet of session.pets) this.spawnPet(pet.uid, pet.kind);
@@ -268,7 +272,20 @@ export class WorldScene extends Phaser.Scene {
     const onResize = () => this.applyCameraZoom(loadPreferences().cameraZoom);
     this.scale.on("resize", onResize);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scale.off("resize", onResize));
-    if (!preferences.reducedMotion) this.cameras.main.fadeIn(260, 10, 8, 14);
+    if (!preferences.reducedMotion) {
+      this.cameras.main.fadeIn(260, 10, 8, 14);
+      // The camera settles out of a loose frame as the fade clears, so an arrival
+      // reads as the hero stepping in rather than a hard cut.
+      const settle = this.cameras.main.zoom * 1.06;
+      this.cameras.main.zoom = settle;
+      this.tweens.add({
+        targets: this.cameras.main,
+        zoom: this.cameras.main.zoom / 1.06,
+        duration: 520,
+        ease: "Cubic.easeOut",
+      });
+    }
+    this.createZoneBanner(preferences.reducedMotion);
     const vignette = this.add.graphics().setScrollFactor(0).setDepth(9500);
     const vw = this.scale.width;
     const vh = this.scale.height;
@@ -429,6 +446,87 @@ export class WorldScene extends Phaser.Scene {
     });
   }
 
+  /**
+   * The name of the place, laid over the view for the first moments of an arrival.
+   * Built from the zone itself, so every map — including the Descent's floors — gets
+   * one without anything being written by hand.
+   */
+  private createZoneBanner(reducedMotion: boolean): void {
+    const zone = this.session.zone;
+    const tones: Record<string, { accent: string; label: string }> = {
+      village: { accent: "#e8c05a", label: "SAFE GROUND" },
+      forest: { accent: "#8fdc8a", label: "WILD WOOD" },
+      marsh: { accent: "#9fe8b0", label: "MIRE" },
+      dungeon: { accent: "#c0a6ee", label: "ANCIENT DEPTHS" },
+      frost: { accent: "#9ad4ff", label: "FROZEN REACH" },
+      throne: { accent: "#f28f6a", label: "THE LAST SEAT" },
+    };
+    const tone = tones[zone.ambience] ?? tones.village;
+    const accentNum = this.hexColor(tone.accent);
+    const cx = this.scale.width / 2;
+    const cy = this.scale.height * 0.26;
+    const banner = this.add.container(cx, cy).setScrollFactor(0).setDepth(9600);
+    const rule = this.add.graphics();
+    rule.lineStyle(2, accentNum, 0.75);
+    rule.lineBetween(-130, 0, -14, 0);
+    rule.lineBetween(14, 0, 130, 0);
+    rule.fillStyle(accentNum, 0.9);
+    rule.fillCircle(-10, 0, 2.5);
+    rule.fillCircle(10, 0, 2.5);
+    const name = this.add
+      .text(0, -18, zone.name.toUpperCase(), {
+        fontFamily: '"Press Start 2P", monospace',
+        fontSize: "13px",
+        color: tone.accent,
+        stroke: "#000000",
+        strokeThickness: 5,
+        align: "center",
+      })
+      .setOrigin(0.5, 1);
+    const kind = this.add
+      .text(0, 8, tone.label, {
+        fontFamily: '"Press Start 2P", monospace',
+        fontSize: "6px",
+        color: "#e8e2d2",
+        stroke: "#000000",
+        strokeThickness: 3,
+        align: "center",
+      })
+      .setOrigin(0.5, 0)
+      .setAlpha(0.85);
+    banner.add([rule, name, kind]);
+    banner.setAlpha(0);
+    banner.y = reducedMotion ? cy : cy - 10;
+    const showMs = reducedMotion ? 160 : 340;
+    const holdMs = 1500;
+    const hideMs = reducedMotion ? 200 : 420;
+    this.tweens.add({
+      targets: banner,
+      alpha: 1,
+      y: cy,
+      duration: showMs,
+      ease: "Cubic.easeOut",
+      onComplete: () => {
+        this.tweens.add({
+          targets: banner,
+          alpha: 0,
+          y: reducedMotion ? cy : cy - 8,
+          delay: holdMs,
+          duration: hideMs,
+          ease: "Sine.easeIn",
+          onComplete: () => banner.destroy(),
+        });
+      },
+    });
+    // A resize mid-banner must not leave it off-centre on the new width.
+    const onResize = () => banner.setX(this.scale.width / 2);
+    this.scale.on("resize", onResize);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.scale.off("resize", onResize);
+      banner.destroy();
+    });
+  }
+
   private createPortals(): void {
     const highContrast = loadPreferences().highContrast;
     for (const portal of this.session.zone.portals) this.createPortal(portal, highContrast);
@@ -437,6 +535,21 @@ export class WorldScene extends Phaser.Scene {
   private createPortal(portal: (typeof this.session.zone.portals)[number], highContrast = loadPreferences().highContrast): void {
     const cx = portal.x + portal.w / 2;
     const cy = portal.y + portal.h / 2;
+    const reducedMotion = loadPreferences().reducedMotion;
+    // A shaft of light rising from the pad, so a door reads from across the map
+    // instead of only when the hero is standing on it.
+    if (!highContrast) {
+      const shaft = this.add
+        .rectangle(cx, cy - portal.h * 0.9, portal.w * 0.8, portal.h * 1.8, 0x9a7ae0, 0.12)
+        .setBlendMode(Phaser.BlendModes.ADD)
+        .setDepth(1);
+      shaft.setOrigin(0.5, 1);
+      this.backdropPieces.push(shaft);
+      if (!reducedMotion) {
+        this.calmTween({ targets: shaft, alpha: { from: 0.12, to: 0.03 }, duration: 2200, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
+        this.calmTween({ targets: shaft, scaleX: { from: 1, to: 1.08 }, duration: 2600, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
+      }
+    }
     const pad = this.add.rectangle(cx, cy, portal.w, portal.h, 0x7a5ac0, 0.2).setDepth(2).setAlpha(0.35);
     pad.setStrokeStyle(highContrast ? 3 : 2, highContrast ? 0xffffff : 0xe8c05a, 0.9);
     this.calmTween({ targets: pad, alpha: { from: 0.35, to: 0.9 }, duration: 1200, yoyo: true, repeat: -1 });
@@ -584,6 +697,15 @@ export class WorldScene extends Phaser.Scene {
     const sprite = this.session.classInfo.sprite;
     this.playerShadow = this.add.ellipse(save.x, save.y + 12, 20, 7, 0x000000, 0.32).setDepth(save.y - 1);
     this.buffGlow = softGlow(this, save.x, save.y + 12, 0xffd76a, 48, 0.28, save.y - 1).setScale(0.85, 0.3).setVisible(false);
+    this.classAura = softGlow(
+      this,
+      save.x,
+      save.y + 12,
+      this.hexColor(classTint(this.session.save.classId, "#e8c07d")),
+      40,
+      0.22,
+      save.y - 3,
+    ).setScale(0.9, 0.34);
     this.player = this.add
       .sprite(save.x, save.y, "characters", charFrame(sprite, "down", 0))
       .setDepth(save.y)
@@ -1464,6 +1586,16 @@ export class WorldScene extends Phaser.Scene {
           this.floatText(event.x, event.y - 22, `${event.name} +${Math.round(event.amount)}`, "#ffd9a0", 9);
           this.burst(event.x, event.y, 0xffd9a0, 4, 0.45);
           break;
+        case "multi-kill":
+          // Bodies dropping inside one window are counted as a burst, so a good chain gets a
+          // shout instead of passing silently between two normal kills.
+          this.floatText(event.x, event.y - 34, event.label.toUpperCase(), "#ffd76a", 11 + event.count * 2);
+          this.burst(event.x, event.y, 0xffd76a, 5 + event.count * 2, 0.9);
+          if (event.count >= 3) {
+            this.rumble(1);
+            this.ui.playSlam();
+          }
+          break;
         case "poise-break":
           // The guard came off: the body staggers for a moment, and the window is shown.
           this.floatText(event.x, event.y - 30, "STAGGER", "#a8d4ff", 11);
@@ -1477,6 +1609,12 @@ export class WorldScene extends Phaser.Scene {
           this.burst(event.x, event.y, 0x8a7a5c, 7, 0.8);
           this.ui.playSlam();
           this.rumble(1);
+          break;
+        case "enrage":
+          // Wounded past caution: the body glows hot and the hero is told why the fight
+          // just got faster, instead of it looking like a bug in the attack timing.
+          this.floatText(event.x, event.y - 30, `${event.name.toUpperCase()} ENRAGED`, "#ff9a5c", 10);
+          this.burst(event.x, event.y, 0xff7a3c, 8, 0.8);
           break;
         case "heal":
           if (preferences.showDamage) this.floatText(event.x, event.y - 12, `+${Math.round(event.amount)}`, "#8ef0a0", 9);
@@ -1586,10 +1724,25 @@ export class WorldScene extends Phaser.Scene {
     const session = this.session;
     const save = session.save;
     const playerFrame = session.moving ? Math.floor(session.animationTime * 9) % 4 : 0;
-    this.player.setPosition(save.x, save.y);
+    // The simulation never sees this; only the picture moves. An idle breath, plus a
+    // small hop on each step, so a hero standing still is not a frozen sticker.
+    const motion = loadPreferences().reducedMotion;
+    const bob = session.dead || motion ? 0 : session.moving
+      ? -Math.abs(Math.sin(session.animationTime * 9)) * 1.6
+      : Math.sin(session.animationTime * 2.2) * 0.9;
+    this.player.setPosition(save.x, save.y + bob);
     this.player.setFrame(charFrame(session.classInfo.sprite, session.facing, playerFrame));
     this.player.setDepth(save.y);
     this.player.setAlpha(session.dead ? 0.25 : 1);
+    if (this.classAura) {
+      const auraPulse = motion ? 0 : 0.5 + 0.5 * Math.sin(session.animationTime * 2.4);
+      this.classAura
+        .setPosition(save.x, save.y + 12)
+        .setDepth(save.y - 3)
+        .setVisible(!session.dead)
+        .setAlpha(0.16 + auraPulse * 0.1)
+        .setScale(0.9 + auraPulse * 0.08, 0.34 + auraPulse * 0.04);
+    }
     this.updateGearIcon();
     this.playerShadow.setPosition(save.x, save.y + 12).setDepth(save.y - 1).setAlpha(session.dead ? 0.12 : 0.32);
     this.updateBuffGlow(session.buffs.length > 0 && !session.dead);
@@ -1787,6 +1940,21 @@ export class WorldScene extends Phaser.Scene {
       this.bowDrawFx(event.x, event.y, angle, color, vfx.duration);
     }
     this.castMotion(this.session.save.classId, event.y, angle, preferences);
+    // Every skill is also made of an element, and the element is drawn on top of the
+    // shape: heat lifts embers, cold snaps shards, holy light falls. This runs before
+    // the wind-up beat so the caster is already lit when the skill leaves the hand.
+    elementCastFx(
+      this,
+      event.x,
+      event.y,
+      event.targetX,
+      event.targetY,
+      color,
+      accent,
+      vfx.element,
+      ability.basic ? 0.7 : vfx.radius >= 60 ? 1.35 : 1,
+      vfx.duration,
+    );
     // Every skill now has a wind-up, and an ultimate announces itself with its
     // own sigil, shock rings and a brief flash in the skill's colour.
     const ultimate = ability.signature === true;

@@ -37,6 +37,8 @@ export * from "./save/vault";
 export * from "./sim/GameSession";
 export * from "./sim/guide";
 export * from "./sim/journal";
+export * from "./data/awakening";
+export * from "./data/cosmetics";
 export * from "./sim/weather";
 export * from "./sim/bounties";
 export * from "./sim/diary";

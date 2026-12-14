@@ -39,6 +39,7 @@ import {
   heroVerdict,
   journalStats,
   waypointRows,
+  awakeningRank,
   BLESSINGS,
   MAX_MASTERY,
   diaryRows,
@@ -105,7 +106,7 @@ export function characterSelectHtml(saves: CharacterSave[]): string {
         ${classPortrait(save.classId, 64)}
         <div>
           <h3>${esc(save.name)}${save.hardcore ? ` <span class="hc-badge" title="One death and this hero is gone for good">Hardcore</span>` : ""}</h3>
-          <div class="muted">${esc(def.name)} · Level ${save.level}</div>
+          <div class="muted">${esc(def.name)} · Level ${save.level}${save.awakening > 0 ? ` · ${esc(awakeningRank(save.awakening).name)} ${save.awakening}` : ""}</div>
           <div class="meta">
             <span>${esc(ZONES[save.zone]?.name ?? save.zone)}</span>
             <span>Playtime ${formatTime(save.playtime)} · ${esc(updated)}</span>
@@ -141,7 +142,8 @@ export function createPanelHtml(selectedClass: ClassId, roleFilter: string = "al
     .filter((def) => !query || `${def.name} ${def.role} ${def.weapon} ${def.description}`.toLocaleLowerCase().includes(query));
   const cards = visibleClasses.map((def) => {
     const flagship = FLAGSHIP_CLASSES.includes(def.id);
-    return `<button class="class-card ${def.id === selectedClass ? "selected" : ""}" data-action="select-class" data-class="${def.id}" aria-pressed="${def.id === selectedClass}">
+    return `<button class="class-card ${def.id === selectedClass ? "selected" : ""}" data-action="select-class" data-class="${def.id}" aria-pressed="${def.id === selectedClass}" style="--class-tint:${classTint(def.id)}">
+      <span class="card-tint-bar" aria-hidden="true"></span>
       ${classPortrait(def.id, 52, "card-portrait")}
       <span>
         <span class="class-name">${esc(def.name)}</span>
@@ -191,7 +193,10 @@ export function createPanelHtml(selectedClass: ClassId, roleFilter: string = "al
       ${cards ? `<div class="class-grid">${cards}</div>` : `<div class="empty-state">${esc(t("classNoResults"))}</div>`}
     </div>
     <div class="class-preview">
-      <div class="preview-hero">${classPortrait(def.id, 128, "preview-portrait")}</div>
+      <div class="preview-hero" style="--class-tint:${classTint(def.id)}">
+        <span class="preview-aura" aria-hidden="true"></span>
+        ${classPortrait(def.id, 128, "preview-portrait")}
+      </div>
       <div>
         <div class="section-title">Starting stats</div>
         <div class="preview-stats">${previewStats}</div>
@@ -212,8 +217,9 @@ export function abilityBarHtml(session: GameSession): string {
   // The bar wears the hero's own colour, so two players' bars never look alike.
   const tint = classTint(session.save.classId, session.classInfo.accent);
   const basic = session.classInfo.basic;
-  const basicSlot = `<button class="ability-slot basic" data-cast="basic" data-card="basic" title="${esc(basic.name)} — click or Space">
+  const basicSlot = `<button class="ability-slot basic" data-cast="basic" data-card="basic" data-element="${primaryDamageType(basic)}" style="--el:${damageColor(primaryDamageType(basic))}" title="${esc(basic.name)} — click or Space">
     <span class="ability-key">LMB</span>
+    <span class="ability-el" aria-hidden="true"></span>
     <span style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)">${abilityIconHtml(basic.icon, 40)}</span>
   </button>`;
   const slots = session.classInfo.abilities.slice(0, 5).map((ability, i) => {
@@ -221,8 +227,9 @@ export function abilityBarHtml(session: GameSession): string {
     const notEnough = unlocked && session.save.resource < ability.cost;
     // An ultimate gets a gold rim and a slow shine, so the big button stands out.
     const ultimate = ability.signature === true;
-    return `<button class="ability-slot ${unlocked ? "ready" : "empty"} ${notEnough ? "no-resource" : ""} ${ultimate ? "ultimate" : ""}" data-cast="${unlocked ? ability.id : ""}" data-card="${ability.id}" title="${esc(ability.name)} — ${esc(ability.description)}">
+    return `<button class="ability-slot ${unlocked ? "ready" : "empty"} ${notEnough ? "no-resource" : ""} ${ultimate ? "ultimate" : ""}" data-cast="${unlocked ? ability.id : ""}" data-card="${ability.id}" data-element="${primaryDamageType(ability)}" style="--el:${damageColor(primaryDamageType(ability))}" title="${esc(ability.name)} — ${esc(ability.description)}">
       <span class="ability-key">${i + 1}</span>
+      <span class="ability-el" aria-hidden="true"></span>
       ${ultimate ? `<span class="ultimate-shine" aria-hidden="true"></span>` : ""}
       ${unlocked ? `<span style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)">${abilityIconHtml(ability.icon, 40)}</span>` : ""}
       ${ability.cost > 0 && unlocked ? `<span class="ability-cost">${ability.cost}</span>` : ""}
@@ -539,10 +546,11 @@ export function inventoryPanelHtml(
     : "Nothing selected";
   return `<div class="inv-sheet">
     <header class="inv-hero">
-      <div class="inv-hero-portrait">${classPortrait(save.classId, 56)}</div>
+      <div class="inv-hero-portrait" style="--class-tint:${classTint(save.classId)}">${classPortrait(save.classId, 56)}</div>
       <div class="inv-hero-body">
         <strong>${esc(save.name)}</strong>
         <span class="small muted">${esc(getClass(save.classId).name)} · Level ${save.level} · ${esc(session.zone.name)}</span>
+        ${session.awakeningInfo.rank > 0 || session.awakeningInfo.atCap ? `<span class="awaken-chip" title="Experience past level 50 opens Awakening ranks">${esc(session.awakeningInfo.name)} ${session.awakeningInfo.rank}/${session.awakeningInfo.max}</span>` : ""}
         <div class="inv-hero-chips">
           <span class="settings-chip gold">${formatNumber(save.gold)} gold</span>
           <span class="settings-chip ${bagTone}">${usedSquares} of 24 squares</span>
@@ -576,7 +584,7 @@ export function inventoryPanelHtml(
             <span class="inv-card-note">Five slots, their socket gems, and the totals they add up to</span>
           </div>
           <div class="gear-board">
-            <div class="gear-doll">
+            <div class="gear-doll" style="--class-tint:${classTint(save.classId)}">
               ${classPortrait(save.classId, 76)}
               <div class="doll-name">${esc(save.name)}</div>
               <div class="small muted">Level ${save.level} ${esc(getClass(save.classId).name)}</div>
@@ -920,7 +928,7 @@ export function stashPanelHtml(session: GameSession): string {
         </section>`;
   return `<div class="inv-sheet">
     <header class="inv-hero">
-      <div class="inv-hero-portrait">${classPortrait(save.classId, 56)}</div>
+      <div class="inv-hero-portrait" style="--class-tint:${classTint(save.classId)}">${classPortrait(save.classId, 56)}</div>
       <div class="inv-hero-body">
         <strong>The village vault</strong>
         <span class="small muted">${esc(getClass(save.classId).name)} \u00b7 Level ${save.level} \u00b7 ${used} of ${capacity} squares stored</span>
@@ -1541,7 +1549,7 @@ export function questsPanelHtml(session: GameSession, bestiarySearch = ""): stri
     </section>`;
   // One strip answers the question the page is opened for: what is waiting on me?
   const heroStrip = `<header class="inv-hero quest-hero">
-      <div class="inv-hero-portrait">${classPortrait(save.classId, 56)}</div>
+      <div class="inv-hero-portrait" style="--class-tint:${classTint(save.classId)}">${classPortrait(save.classId, 56)}</div>
       <div class="inv-hero-body">
         <strong>${esc(save.name)}</strong>
         <span class="small muted">${esc(getClass(save.classId).name)} \u00b7 Level ${save.level} \u00b7 ${esc(session.zone.name)} \u00b7 ${esc(save.title)}</span>
@@ -1567,7 +1575,7 @@ export function questsPanelHtml(session: GameSession, bestiarySearch = ""): stri
     ${group("Work", "What to do next", [questsCard, bountySection(session), journeySection(session), deedsSection(session)])}
     ${group("Trials", "The ring, the descent and the week", [bloodMoonSection(session), runRecapSection(session, "descent"), arenaSection(session), descentSection(session), seasonSection(session), rivalSection(session)])}
     ${group("Your hero", "Numbers, sets and the diary", [heroSection(session), masterySection(session), reactionSection(session), loadoutsSection(session), diarySection(session)])}
-    ${group("Records", "Places, beasts and old stories", [travelSection(session), bestiarySection(session, bestiarySearch), loreSection])}
+    ${group("Records", "Places, beasts and old stories", [cosmeticSection(session), travelSection(session), bestiarySection(session, bestiarySearch), loreSection])}
     <div class="small muted quest-tip">Tip: quests with collect objectives count items in your backpack. Selling them before turning in can undo progress.</div>
   </div>`;
 }
@@ -1663,12 +1671,46 @@ function heroSection(session: GameSession): string {
   </div>`;
 }
 
+/** Cosmetics: looks bought with gold, so a long purse has somewhere to go. */
+function cosmeticSection(session: GameSession): string {
+  const rows = session.auraRows
+    .map((aura) => {
+      const blocked = aura.worn ? "Worn" : aura.owned ? "Wear" : !aura.levelMet ? `Level ${aura.requiresLevel}` : !aura.affordable ? `${formatNumber(aura.cost)} g` : "Buy";
+      const action = aura.owned ? "wear-aura" : "buy-aura";
+      return `<button class="aura-row ${aura.worn ? "worn" : ""}" data-action="${action}" data-aura="${esc(aura.id)}" ${aura.worn || (!aura.owned && (!aura.levelMet || !aura.affordable)) ? "disabled" : ""}>
+        <span class="aura-swatch" style="background:#${aura.color.toString(16).padStart(6, "0")}"></span>
+        <span class="aura-body">
+          <span class="travel-name">${esc(aura.name)}</span>
+          <span class="small muted">${esc(aura.blurb)}</span>
+        </span>
+        <span class="small muted">${esc(blocked)}</span>
+      </button>`;
+    })
+    .join("");
+  return `<div class="lore-section" id="journal-cosmetics">
+    <div class="qtitle">The Dyer's Cart</div>
+    <div class="small muted">Colours for the light under your feet. They change nothing but the look, and once bought they are yours for good.</div>
+    <div class="shop-stats">
+      <div class="shop-stat gold"><span>Purse</span><strong>${formatNumber(session.save.gold)} g</strong></div>
+    </div>
+    <div class="aura-list">${rows}</div>
+    ${session.save.aura ? `<button class="btn ghost small" data-action="wear-aura">Take the aura off</button>` : ""}
+  </div>`;
+}
+
 /** Fast travel: only places the hero has already stood in, so nothing is skipped. */
 function travelSection(session: GameSession): string {
   const rows = waypointRows(session.save)
-    .map((point) => `<button class="travel-row ${point.here ? "here" : ""}" data-action="fast-travel" data-zone="${point.id}" ${point.here ? "disabled" : ""}>
-        <span class="travel-name">${esc(point.name)}</span>
-        <span class="small muted">${point.here ? "You are here" : point.safe ? "Safe ground" : "Hostile"}</span>
+    .map((point) => `<button class="travel-row ${point.here ? "here" : ""}" data-action="fast-travel" data-zone="${point.id}" ${point.here ? "disabled" : ""} title="Built for level ${point.danger.level}">
+        <span class="travel-gem" aria-hidden="true" style="background:${point.tone}"></span>
+        <span class="travel-body">
+          <span class="travel-name">${esc(point.name)}</span>
+          <span class="travel-sub">${point.here ? "You are here" : point.safe ? "Safe ground" : "Hostile ground"}</span>
+        </span>
+        <span class="travel-meta">
+          <span class="danger-badge danger-${point.danger.verdict.replace(" ", "-")}">${esc(point.danger.label)} ${point.danger.level}</span>
+
+        </span>
       </button>`)
     .join("");
   const locked = Object.values(ZONES).filter((zone) => !session.save.waypoints.includes(zone.id)).length;
@@ -1763,8 +1805,32 @@ function characterSheet(session: GameSession): string {
         ${note ? `<span class="sheet-note">${esc(note)}</span>` : ""}
       </div>`)
     .join("");
+  // A finished hero is a pile of small bonuses, so the sheet names the pieces
+  // instead of leaving one number nobody can trace back to a relic or a talent.
+  const sources = session.statSources;
+  // Every stage multiplies the last, so a share is what that stage added on top
+  // of the one before it - the percentages of the whole add up to 100%.
+  const shares = session.attackShares;
+  const splitBar = shares.length === 0 ? "" : `<div class="sheet-share-bar">${shares.map((share) => `<span class="sheet-share-slice rarity-${share.tone}" style="flex-grow:${Math.max(0.5, share.attack)}" title="${esc(share.label)}: ${share.percent.toFixed(1)}%"></span>`).join("")}</div>`;
+  const breakdown = sources.length === 0 ? "" : `<div class="sheet-breakdown">
+      <div class="small muted" style="margin-top:10px">What makes your numbers</div>
+      ${splitBar}
+      ${shares.map((share) => `<div class="sheet-source rarity-${share.tone}"><span class="sheet-source-name">${esc(share.label)}</span><span class="sheet-source-split"><span class="sheet-source-pct">${share.percent.toFixed(1)}%</span><span class="sheet-source-amount">+${Math.round(share.attack)}</span></span></div>`).join("")}
+      ${shares.length > 0 ? `<div class="sheet-source-total"><span>Attack in full</span><span>${Math.round(stats.attack)}</span></div>` : ""}
+      ${(() => {
+        const shareTones = new Set(shares.map((share) => `${share.tone}|${share.label}`));
+        const extras = sources.filter((entry) => {
+          if (shareTones.has(`${entry.tone}|${entry.label}`)) return false;
+          // These four get a shortened label in the share rows, so they are matched by prefix.
+          return !shares.some((share) => entry.label.startsWith(share.label) || share.label.startsWith(entry.label.split(" (")[0]));
+        });
+        return extras.length === 0 ? "" : `<div class="small muted" style="margin-top:10px">Also helping, outside your attack</div>
+      ${extras.map((entry) => `<div class="sheet-source rarity-${entry.tone}"><span class="sheet-source-name">${esc(entry.label)}</span><span class="sheet-source-value">${esc(entry.value)}</span></div>`).join("")}`;
+      })()}
+    </div>`;
   return `<div class="character-sheet">
     <div class="sheet-grid">${grid}</div>
+    ${breakdown}
     <div class="small muted" style="margin-top:10px">Wearing</div>
     <div class="gear-row">${equipped || `<span class="small muted">Nothing equipped but what you started with.</span>`}</div>
   </div>`;
@@ -2108,7 +2174,7 @@ export function controlsPanelHtml(preferences: GamePreferences, session: GameSes
   return `<div class="inv-sheet controls-sheet">
     <header class="inv-hero">
       ${session
-        ? `<div class="inv-hero-portrait">${classPortrait(session.save.classId, 56)}</div>`
+        ? `<div class="inv-hero-portrait" style="--class-tint:${classTint(session.save.classId)}">${classPortrait(session.save.classId, 56)}</div>`
         : `<div class="inv-hero-portrait" style="display:grid;place-items:center;font-size:22px">?</div>`}
       <div class="inv-hero-body">
         <strong>${session ? esc(session.save.name) : "Every control"}</strong>
@@ -2204,7 +2270,7 @@ export function settingsPanelHtml(
   const classInfo = session ? getClass(session.save.classId) : null;
   return `<div class="settings-grid">
     ${session ? `<header class="settings-hero">
-      <div class="settings-hero-portrait">${classPortrait(session.save.classId, 56)}</div>
+      <div class="settings-hero-portrait" style="--class-tint:${classTint(session.save.classId)}">${classPortrait(session.save.classId, 56)}</div>
       <div class="settings-hero-body">
         <strong>${esc(session.save.name)}</strong>
         <span class="small muted">${esc(classInfo?.name ?? "")} · Level ${session.save.level} · ${esc(session.zone.name)}</span>

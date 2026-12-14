@@ -90,14 +90,65 @@ export function heroVerdict(save: CharacterSave): string {
   return "A new legend, still writing its first page.";
 }
 
-/** Fast-travel destinations the hero has unlocked, named for the map. */
-export function waypointRows(save: CharacterSave): { id: ZoneId; name: string; safe: boolean; here: boolean }[] {
+/**
+ * Fast-travel destinations the hero has unlocked, named for the map, each with
+ * the danger of the monsters that actually live there.
+ */
+export function waypointRows(save: CharacterSave): { id: ZoneId; name: string; safe: boolean; here: boolean; tone: string; danger: ZoneDanger }[] {
   return save.waypoints.map((id) => ({
     id,
     name: ZONES[id]?.name ?? id,
     safe: Boolean(ZONES[id]?.safe),
     here: save.zone === id,
+    tone: ZONE_TONES[ZONES[id]?.ambience ?? "village"] ?? ZONE_TONES.village,
+    danger: zoneDangerFor(save, id),
   }));
+}
+
+/** Each kind of ground gets one colour, used wherever a place is listed or named. */
+export const ZONE_TONES: Record<string, string> = {
+  village: "#e8c05a",
+  forest: "#8fdc8a",
+  marsh: "#9fe8b0",
+  dungeon: "#c0a6ee",
+  frost: "#9ad4ff",
+  throne: "#f28f6a",
+};
+
+export interface ZoneDanger {
+  /** The level the zone is built around, taken from the monsters that spawn there. */
+  level: number;
+  /** A short name for the band, from "Calm" to "Deadly". */
+  label: string;
+  /** How far the zone sits from the hero's own level. */
+  verdict: "too easy" | "fair" | "risky" | "deadly";
+}
+
+/**
+ * How dangerous a zone is, read from the monsters that spawn in it rather than
+ * typed in by hand, so a zone can never drift away from its own content.
+ */
+export function zoneDanger(zoneId: ZoneId): ZoneDanger {
+  const zone = ZONES[zoneId];
+  const levels = (zone?.monsterSpawns ?? [])
+    .map((spawn) => getMonster(spawn.id)?.level ?? 0)
+    .filter((level) => level > 0);
+  if (levels.length === 0) return { level: 1, label: "Calm", verdict: "fair" };
+  const average = levels.reduce((sum, level) => sum + level, 0) / levels.length;
+  const highest = Math.max(...levels);
+  // A zone is judged by its hardest resident as much as its average, because the
+  // boss is the thing that decides whether the trip was a mistake.
+  const level = Math.round((average + highest) / 2);
+  const label = level <= 4 ? "Calm" : level <= 10 ? "Settled" : level <= 18 ? "Hostile" : level <= 28 ? "Severe" : "Deadly";
+  return { level, label, verdict: "fair" };
+}
+
+/** The same danger, judged against the hero's own level. */
+export function zoneDangerFor(save: CharacterSave, zoneId: ZoneId): ZoneDanger {
+  const danger = zoneDanger(zoneId);
+  const gap = danger.level - save.level;
+  const verdict: ZoneDanger["verdict"] = gap <= -8 ? "too easy" : gap <= 3 ? "fair" : gap <= 9 ? "risky" : "deadly";
+  return { ...danger, verdict };
 }
 
 /** The boss the hero has beaten most recently, for the stats page. */

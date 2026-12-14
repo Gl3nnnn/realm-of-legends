@@ -1,5 +1,17 @@
 import Phaser from "phaser";
 
+// One line of advice while the realm loads, so the wait teaches something.
+const BOOT_TIPS = [
+  "Hold a skill key to see its reach before you commit.",
+  "Dodge early and you slip through a blow that would have landed.",
+  "Fire then ice on the same monster cracks it apart.",
+  "The training dummy in the village shows damage per second.",
+  "Two heroes on one seed walk the very same Descent.",
+  "Monsters shove against walls. Slam them into stone.",
+  "Every class casts in its own two colours.",
+  "Press P to clear the screen and take a photo of the fight.",
+];
+
 export class BootScene extends Phaser.Scene {
   constructor() {
     super("boot");
@@ -9,13 +21,21 @@ export class BootScene extends Phaser.Scene {
     this.load.setBaseURL(import.meta.env.BASE_URL);
     const progress = document.getElementById("boot-progress");
     const track = document.getElementById("boot-progress-track");
+    const steps = Array.from(document.querySelectorAll<HTMLElement>("#boot-steps li"));
     const messages = ["Waking the realm…", "Loading the lands…", "Summoning heroes…", "Almost ready…"];
+    const markStep = (index: number): void => {
+      steps.forEach((step, position) => {
+        step.classList.toggle("done", position < index);
+        step.classList.toggle("active", position === index);
+      });
+    };
+    markStep(0);
     this.load.on("progress", (value: number) => {
       const pct = Math.round(value * 100);
-      if (progress) {
-        progress.textContent = `${messages[Math.min(messages.length - 1, Math.floor(value * messages.length))]} ${pct}%`;
-      }
+      const stepIndex = Math.min(messages.length - 1, Math.floor(value * messages.length));
+      if (progress) progress.textContent = `${messages[stepIndex]} ${pct}%`;
       if (track) track.style.width = `${pct}%`;
+      markStep(stepIndex);
     });
     this.load.on("loaderror", (file: Phaser.Loader.File) => {
       console.error("Failed to load asset", file.key);
@@ -47,6 +67,13 @@ export class BootScene extends Phaser.Scene {
     }
     // Hold the loading screen briefly so the bar and percentage can be seen.
     const progress = document.getElementById("boot-progress");
+    const steps = Array.from(document.querySelectorAll<HTMLElement>("#boot-steps li"));
+    steps.forEach((step) => {
+      step.classList.remove("active");
+      step.classList.add("done");
+    });
+    const tip = document.getElementById("boot-tip");
+    if (tip) tip.textContent = BOOT_TIPS[Math.floor(Math.random() * BOOT_TIPS.length)];
     if (progress) progress.textContent = "Ready! 100%";
     await new Promise((resolve) => setTimeout(resolve, 2400));
     this.game.events.emit("boot-ready");

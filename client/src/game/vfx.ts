@@ -53,6 +53,9 @@ export interface VfxDescriptor {
   radius: number;
   duration: number;
   shake: number;
+  // The element the skill is built on. Every cast gets an element layer drawn from it,
+  // so ice snaps, fire lifts embers and holy light falls - not just a different colour.
+  element: DamageType;
 }
 
 const DAMAGE_COLORS: Record<DamageType, string> = {
@@ -411,6 +414,7 @@ export function resolveAbilityVfx(classId: ClassId, ability: AbilityDef, classAc
     style,
     color,
     accent: palette.secondary,
+    element: damageType,
     radius: Math.round((signature ? radius * 1.3 : dramatic ? radius * 1.5 : radius) * intensity),
     duration: signature ? Math.round(STYLE_DURATION[style] * 1.25) : dramatic ? Math.round(STYLE_DURATION[style] * 1.4) : STYLE_DURATION[style],
     shake: (signature ? 0.004 : dramatic ? 0.004 : heavy ? 0.0025 : 0) * intensity,

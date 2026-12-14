@@ -42,6 +42,8 @@ import { forgedRunewords, runewordRows } from "../data/runewords";
 import { petStageFor, nextPetStage } from "../data/pets";
 import { achievementReward, getAchievement } from "../data/achievements";
 import { TORMENT_TIERS, tormentTier, unlockedTorment } from "../data/torment";
+import { AWAKENING_MAX, awakeningRank, awakeningXpToNext } from "../data/awakening";
+import { COSMETIC_AURAS, auraColor, getAura } from "../data/cosmetics";
 import { MEDAL_LABELS, MEDAL_MODES, medalClock, medalCounts, medalFor, medalKey, medalRank, medalRows, medalTargets, type MedalMode, type MedalRow, type MedalTier } from "../data/medals";
 import { FRIEND_GIFTS, FRIEND_KEEPSAKES, KEEPSAKE_HEARTS, KEEPSAKE_WORDS, friendRows, heartLevel, type FriendRow } from "../data/friends";
 import { monsterTell } from "../data/tells";
@@ -150,6 +152,12 @@ export const DAMAGE_COLORS: Record<DamageType, string> = {
 
 const RESOURCE_GAIN: Record<ClassDef["resource"], number> = { rage: 9, energy: 6, mana: 4 };
 
+/** Kills inside this window count as one burst, the way arena games tally a multi-kill. */
+const BURST_WINDOW = 4;
+/** What each tally is called, and what it pays on top of the kills themselves. */
+const BURST_LABELS: Record<number, string> = { 2: "Double kill", 3: "Triple kill", 4: "Quadra kill" };
+const BURST_GOLD: Record<number, number> = { 3: 25, 4: 60 };
+
 export class GameSession {
   readonly save: CharacterSave;
   zone: ZoneData;
@@ -190,6 +198,8 @@ export class GameSession {
   lastImmuneEvent = -999;
   /** Monsters killed in a row without being hit; shown as a chip and used by achievements. */
   killStreak = 0;
+  /** Recent kills, so a fast chain of them can be called out as one burst. */
+  recentKills: { at: number; x: number; y: number }[] = [];
   /** Seconds since the hero last took damage, so a streak can be judged fairly. */
   hurtRecently = 0;
   private achievementTimer = 0;
@@ -256,6 +266,12 @@ export class GameSession {
   dummyDamage = 0;
   dummyCombo = 0;
   dummyBestHit = 0;
+  /** Seconds of real time the current measuring run has been going. */
+  private dummySeconds = 0;
+  /** The finished run, kept so a new relic or talent can be compared against the last one. */
+  private dummyLastDps = 0;
+  private dummyLastDamage = 0;
+  private dummyLastSeconds = 0;
   private dummyTimer = 0;
   private descentAnnounced = -1;
   /** Counters for the run in progress, so the recap card can report real numbers. */
@@ -288,6 +304,80 @@ export class GameSession {
 
   get classInfo(): ClassDef {
     return this.classDef;
+  }
+
+  get statSources(): { label: string; value: string; tone: string }[] {
+    const out: { label: string; value: string; tone: string }[] = [];
+    const base = deriveStats(this.classDef, this.save.level, this.save.equipment, talentBonuses(this.save.classId, this.save.talents));
+    const gearOnly = deriveStats(this.classDef, this.save.level, {}, talentBonuses(this.save.classId, this.save.talents));
+    out.push({ label: `Class growth (level ${this.save.level})`, value: `${Math.round(gearOnly.attack)} attack`, tone: "common" });
+    const gearAttack = base.attack - gearOnly.attack;
+    if (Math.abs(gearAttack) >= 0.5) out.push({ label: "Gear and set bonuses", value: `${gearAttack > 0 ? "+" : ""}${Math.round(gearAttack)} attack`, tone: "rare" });
+    const awakened = awakeningRank(this.save.awakening).powerPct;
+    if (awakened > 0) out.push({ label: `Awakening ${this.save.awakening}`, value: `+${awakened}% to all`, tone: "legendary" });
+    const relics = this.relicStats;
+    if (relics.attack > 0 || relics.maxHp > 0) out.push({ label: "Relics kept forever", value: `+${Math.round(relics.attack)}% attack, +${Math.round(relics.maxHp)}% health`, tone: "epic" });
+    const village = this.villageEffects;
+    if (village.attackPct > 0 || village.defenseFlat > 0) out.push({ label: "Rebuilt village", value: `+${Math.round(village.attackPct)}% attack, +${Math.round(village.defenseFlat)} defence`, tone: "uncommon" });
+    const pet = petStageFor(this.petLevel).bonus;
+    const petLoadout = this.petLoadout;
+    if (pet.attack + petLoadout.attack > 0) out.push({ label: `${this.save.companion?.name ?? "Companion"} beside you`, value: `+${Math.round(pet.attack + petLoadout.attack)} attack, +${Math.round(pet.maxHp + petLoadout.maxHp)} health`, tone: "uncommon" });
+    const boons = this.descentBonuses;
+    if (boons.attack > 0 || boons.maxHp > 0) out.push({ label: "Descent boons this run", value: `+${Math.round(boons.attack)}% attack, +${Math.round(boons.maxHp)}% health`, tone: "rare" });
+    if (this.buffs.length > 0) {
+      const named = this.buffs.map((buff) => `${buff.stat} ${buff.percent > 0 ? "+" : ""}${Math.round(buff.percent)}%`).join(", ");
+      out.push({ label: "Temporary buffs", value: named, tone: "legendary" });
+    }
+    return out;
+  }
+
+  /**
+   * How much of the hero's final attack each source added. Every stage multiplies the
+   * running number, so a share is what that stage contributed on top of the one before
+   * it - added up, the shares equal the attack the sheet shows.
+   */
+  get attackShares(): { label: string; tone: string; attack: number; percent: number }[] {
+    const talents = talentBonuses(this.save.classId, this.save.talents);
+    const growth = deriveStats(this.classDef, this.save.level, {});
+    const geared = deriveStats(this.classDef, this.save.level, this.save.equipment, talents);
+    const stages: { label: string; tone: string; before: number; after: number }[] = [
+      { label: "Class growth", tone: "common", before: 0, after: growth.attack },
+    ];
+    let running = growth.attack;
+    const gearGain = geared.attack - running;
+    if (Math.abs(gearGain) >= 0.5) {
+      stages.push({ label: "Gear and set bonuses", tone: "rare", before: running, after: geared.attack });
+      running = geared.attack;
+    }
+    const bump = (label: string, tone: string, percent: number) => {
+      if (percent <= 0) return;
+      const before = running;
+      running *= 1 + percent / 100;
+      stages.push({ label, tone, before, after: running });
+    };
+    // Two attack buffs stack, so they are summed into one stage instead of repeated rows.
+    const buffPercent = this.buffs.filter((buff) => buff.stat === "attack").reduce((sum, buff) => sum + buff.percent, 0);
+    bump("Temporary buffs", "legendary", buffPercent);
+    bump("Descent boons this run", "rare", this.descentBonuses.attack);
+    bump("Relics kept forever", "epic", this.relicStats.attack);
+    bump(`Awakening ${this.save.awakening}`, "legendary", awakeningRank(this.save.awakening).powerPct);
+    bump("Rebuilt village", "uncommon", this.villageEffects.attackPct);
+    const petFlat = petStageFor(this.petLevel).bonus.attack + this.petLoadout.attack;
+    if (petFlat > 0) {
+      const before = running;
+      running += petFlat;
+      stages.push({ label: `${this.save.companion?.name ?? "Companion"} beside you`, tone: "uncommon", before, after: running });
+    }
+    const final = running;
+    if (final <= 0) return [];
+    return stages
+      .filter((stage) => stage.after - stage.before > 0)
+      .map((stage) => ({
+        label: stage.label,
+        tone: stage.tone,
+        attack: Math.round((stage.after - stage.before) * 10) / 10,
+        percent: ((stage.after - stage.before) / final) * 100,
+      }));
   }
 
   get stats(): DerivedStats {
@@ -540,6 +630,26 @@ export class GameSession {
     }
   }
 
+  /**
+   * A kill lands. Kills that fall inside the burst window are tallied together, so the shell
+   * can shout "Triple kill" instead of three separate lines in the log.
+   */
+  recordBurstKill(x: number, y: number): void {
+    this.recentKills.push({ at: this.elapsed, x, y });
+    this.recentKills = this.recentKills.filter((kill) => this.elapsed - kill.at <= BURST_WINDOW);
+    const count = this.recentKills.length;
+    if (!BURST_LABELS[count]) return;
+    const last = this.recentKills[this.recentKills.length - 1];
+    const span = Math.max(0.1, this.elapsed - this.recentKills[0].at);
+    this.emit({ type: "multi-kill", count, label: BURST_LABELS[count], seconds: span, x: last.x, y: last.y });
+    // A big burst pays a small bonus on top, so chaining bodies is worth doing on purpose.
+    const bonus = BURST_GOLD[count] ?? 0;
+    if (bonus > 0) {
+      this.gainGold(bonus);
+      this.emit({ type: "log", text: `${BURST_LABELS[count]} ${bonus} gold in one breath.`, tone: "good" });
+    }
+  }
+
   /** Any hit taken ends the clean streak. */
   resetKillStreak(): void {
     if (this.killStreak >= 5) {
@@ -668,6 +778,12 @@ export class GameSession {
     defense *= 1 + relics.defense / 100;
     maxHp *= 1 + relics.maxHp / 100;
     moveSpeed *= 1 + relics.moveSpeed / 100;
+    // Awakening ranks are the only reward for play past the cap, so they lift
+    // the three numbers a finished hero already leans on.
+    const awakening = awakeningRank(this.save.awakening).powerPct / 100;
+    attack *= 1 + awakening;
+    defense *= 1 + awakening;
+    maxHp *= 1 + awakening;
     // A rebuilt village helps every hero on this account, so its bonus lands here too.
     const village = this.villageEffects;
     attack *= 1 + village.attackPct / 100;
@@ -726,9 +842,7 @@ export class GameSession {
       this.openDungeonWing(false);
     }
     const savedState = this.zoneStates.get(zone.id);
-    this.monsters = savedState?.monsters ?? zone.monsterSpawns
-      .filter((spawn) => !(getMonster(spawn.id).boss && this.save.defeatedBosses.includes(spawn.id)))
-      .map((spawn) => this.makeMonster(spawn));
+    this.monsters = savedState?.monsters ?? this.spawnZoneMonsters(zone);
     // The training dummy never rejoins a fight: its page in the meter starts clean.
     this.dummyTimer = 0;
     this.traps = zone.traps.map((trap) => ({
@@ -785,6 +899,41 @@ export class GameSession {
       this.emit({ type: "passage", zone: "dungeon", x, y, width, height, portal });
       this.emit({ type: "log", text: "The Bone Warden's defeat opens the eastern crypt passage to Ashen Marsh.", tone: "quest" });
     }
+  }
+
+  /**
+   * Lay out a zone's monsters. One spawn in a dangerous zone may become a pack: a champion
+   * and two of its kind around it, so a fight can be found on purpose rather than one at a time.
+   */
+  private spawnZoneMonsters(zone: ZoneData): MonsterInstance[] {
+    const living = zone.monsterSpawns.filter((spawn) => !(getMonster(spawn.id).boss && this.save.defeatedBosses.includes(spawn.id)));
+    const monsters: MonsterInstance[] = [];
+    let packRolled = false;
+    for (const spawn of living) {
+      const def = getMonster(spawn.id);
+      const canPack = !zone.safe && !def.boss && !packRolled && this.rng.chance(0.18);
+      if (!canPack) {
+        monsters.push(this.makeMonster(spawn));
+        continue;
+      }
+      packRolled = true;
+      const champion = this.makeMonster(spawn);
+      champion.packLeader = true;
+      champion.elite = champion.elite ?? this.rng.pick(["swift", "armored", "venomous", "volatile"] as const);
+      monsters.push(champion);
+      for (let index = 0; index < 2; index += 1) {
+        const angle = this.rng.between(0, Math.PI * 2);
+        const mate = this.makeMonster({
+          id: spawn.id,
+          x: spawn.x + Math.cos(angle) * this.rng.between(34, 58),
+          y: spawn.y + Math.sin(angle) * this.rng.between(34, 58),
+        });
+        mate.state = "idle";
+        monsters.push(mate);
+      }
+      this.emit({ type: "log", text: `A pack of ${def.name.toLowerCase()}s holds this ground, led by a champion.`, tone: "info" });
+    }
+    return monsters;
   }
 
   private makeMonster(spawn: { id: string; x: number; y: number }, uid?: string): MonsterInstance {
@@ -1102,7 +1251,7 @@ export class GameSession {
    * The training dummy's meter, in plain numbers. It exists so a build can be measured
    * instead of guessed at: the same skill, before and after a relic or a talent.
    */
-  get dummyStatus(): { hits: number; damage: number; combo: number; bestHit: number; bestCombo: number; resetting: boolean } {
+  get dummyStatus(): { hits: number; damage: number; combo: number; bestHit: number; bestCombo: number; resetting: boolean; seconds: number; dps: number; lastDps: number; lastDamage: number; lastSeconds: number } {
     const dummy = this.monsters.find((monster) => monster.invulnerable);
     return {
       hits: this.dummyHits,
@@ -1111,6 +1260,11 @@ export class GameSession {
       bestHit: this.dummyBestHit,
       bestCombo: this.save.stats.bestDummyCombo,
       resetting: Boolean(dummy && this.dummyTimer > 0),
+      seconds: this.dummySeconds,
+      dps: this.dummySeconds > 0.3 ? this.dummyDamage / this.dummySeconds : 0,
+      lastDps: this.dummyLastDps,
+      lastDamage: this.dummyLastDamage,
+      lastSeconds: this.dummyLastSeconds,
     };
   }
 
@@ -1122,6 +1276,7 @@ export class GameSession {
     this.dummyDamage = 0;
     this.dummyCombo = 0;
     this.dummyBestHit = 0;
+    this.dummySeconds = 0;
     this.dummyTimer = 0;
     this.emit({ type: "log", text: "The dummy's meter is wiped. Hit it again.", tone: "info" });
     return true;
@@ -1133,6 +1288,7 @@ export class GameSession {
     this.dummyDamage += amount;
     this.dummyCombo += 1;
     this.dummyBestHit = Math.max(this.dummyBestHit, amount);
+    // The clock restarts on every hit, so the seconds counted are seconds spent fighting.
     this.dummyTimer = DUMMY_RESET_SECONDS;
     if (this.dummyCombo > this.save.stats.bestDummyCombo) this.save.stats.bestDummyCombo = this.dummyCombo;
   }
@@ -1143,12 +1299,21 @@ export class GameSession {
     // Every hit fills it back up, so the same skill can be hit again without waiting.
     dummy.hp = dummy.maxHp ?? 100000;
     if (this.dummyTimer > 0) {
+      this.dummySeconds += dt;
       this.dummyTimer = Math.max(0, this.dummyTimer - dt);
       if (this.dummyTimer === 0) {
+        // A finished run is filed away before the meter clears, so the next run
+        // can be read against it and a new relic proves its worth.
+        if (this.dummyHits > 0) {
+          this.dummyLastDamage = this.dummyDamage;
+          this.dummyLastSeconds = this.dummySeconds;
+          this.dummyLastDps = this.dummySeconds > 0 ? this.dummyDamage / this.dummySeconds : 0;
+        }
         this.dummyHits = 0;
         this.dummyDamage = 0;
         this.dummyCombo = 0;
         this.dummyBestHit = 0;
+        this.dummySeconds = 0;
       }
     }
   }
@@ -1399,6 +1564,17 @@ export class GameSession {
       }
       monster.wanderTimer -= dt;
 
+      // A badly wounded body stops fighting carefully. It is a one-way door, so the
+      // fight gets harder to finish, never easier, and the hero sees why.
+      if (!monster.enraged && !monster.invulnerable && monster.state !== "idle" && !def.boss) {
+        const maxHp = monster.maxHp ?? def.maxHp;
+        if (maxHp > 0 && monster.hp / maxHp <= 0.3) {
+          monster.enraged = true;
+          monster.attackTimer = Math.min(monster.attackTimer, 0.25);
+          this.emit({ type: "enrage", uid: monster.uid, name: def.name, x: monster.x, y: monster.y });
+        }
+      }
+
       const playerDist = length(player.x - monster.x, player.y - monster.y);
       const leashDist = length(monster.spawnX - monster.x, monster.spawnY - monster.y);
       if (leashDist > def.leashRadius) {
@@ -1410,7 +1586,7 @@ export class GameSession {
       }
 
       if (stunned) continue;
-      const speed = def.speed * (monster.elite === "swift" ? 1.3 : 1) * (slowed ? 1 - slowed.value / 100 : 1) * (1 + this.weather.effects.monsterSpeed / 100);
+      const speed = def.speed * (monster.elite === "swift" ? 1.3 : 1) * (slowed ? 1 - slowed.value / 100 : 1) * (1 + this.weather.effects.monsterSpeed / 100) * (monster.enraged ? 1.15 : 1);
 
       // A fleeing purse imp ignores the fight and runs for the zone edge instead.
       if (monster.state === "flee" && monster.fleeX !== undefined && monster.fleeY !== undefined) {
@@ -1461,11 +1637,11 @@ export class GameSession {
         } else if (!this.hasLineOfSight(monster.x, monster.y, player.x, player.y)) {
           monster.state = "chase";
         } else if (monster.attackTimer <= 0) {
-          monster.attackTimer = def.attackCooldown;
+          monster.attackTimer = def.attackCooldown * (monster.enraged ? 0.75 : 1);
           const modeScale = this.descentActive && monster.uid.startsWith("descent_") ? 1 + this.pact.attack / 100 : 1;
           // Everything hits harder under a red sky, which is what makes the fatter purse fair.
           const moonDanger = 1 + this.bloodMoonEffects.dangerBonus;
-          const raw = def.attack * this.difficultyScale.attack * modeScale * moonDanger * this.rng.between(0.85, 1.15) * (marked ? 1.2 : 1);
+          const raw = def.attack * this.difficultyScale.attack * modeScale * moonDanger * this.rng.between(0.85, 1.15) * (marked ? 1.2 : 1) * (monster.enraged ? 1.2 : 1);
           if (def.role === "support") {
             const ally = this.monsters
               .filter((candidate) =>
@@ -2524,6 +2700,77 @@ export class GameSession {
     return villageEffects(this.save.village);
   }
 
+  /** The Awakening rank this hero stands at, and what it is called. */
+  get awakeningInfo() {
+    const atCap = this.save.level >= LEVEL_CAP;
+    return {
+      atCap,
+      rank: this.save.awakening,
+      max: AWAKENING_MAX,
+      name: awakeningRank(this.save.awakening).name,
+      powerPct: awakeningRank(this.save.awakening).powerPct,
+      bountyPct: awakeningRank(this.save.awakening).bountyPct,
+      xp: this.save.xp,
+      xpToNext: atCap ? awakeningXpToNext(this.save.awakening, this.save.xp) : 0,
+    };
+  }
+
+  /** The color the light under the hero's feet is tinted with. */
+  get auraColor(): number {
+    return auraColor(this.save.aura);
+  }
+
+  /** Every aura in the shop, marked with what this hero already owns. */
+  get auraRows() {
+    const owned = new Set(this.save.aurasOwned);
+    return COSMETIC_AURAS.filter((aura) => aura.id !== "aura_none").map((aura) => ({
+      ...aura,
+      owned: owned.has(aura.id),
+      worn: this.save.aura === aura.id,
+      affordable: this.save.gold >= aura.cost,
+      levelMet: this.save.level >= aura.requiresLevel,
+    }));
+  }
+
+  /** Buy one cosmetic aura. Every check is made here, not in the panel. */
+  buyAura(id: string): boolean {
+    const aura = getAura(id);
+    if (!aura || aura.id === "aura_none") return false;
+    if (this.save.aurasOwned.includes(aura.id)) {
+      this.emit({ type: "log", text: `You already own ${aura.name}.`, tone: "info" });
+      return false;
+    }
+    if (this.save.level < aura.requiresLevel) {
+      this.emit({ type: "log", text: `${aura.name} needs level ${aura.requiresLevel}.`, tone: "bad" });
+      return false;
+    }
+    if (this.save.gold < aura.cost) {
+      this.emit({ type: "log", text: `${aura.name} costs ${aura.cost} gold.`, tone: "bad" });
+      return false;
+    }
+    this.save.gold -= aura.cost;
+    this.save.aurasOwned.push(aura.id);
+    this.save.aura = aura.id;
+    this.emit({ type: "log", text: `Bought ${aura.name} and put it on.`, tone: "good" });
+    writeDiary(this.save, "loot", `Bought the ${aura.name} aura.`);
+    return true;
+  }
+
+  /** Wear an aura already paid for, or take it off with null. */
+  wearAura(id: string | null): boolean {
+    if (id === null) {
+      if (this.save.aura === null) return false;
+      this.save.aura = null;
+      this.emit({ type: "log", text: "Aura removed.", tone: "info" });
+      return true;
+    }
+    if (!this.save.aurasOwned.includes(id)) return false;
+    if (this.save.aura === id) return false;
+    this.save.aura = id;
+    this.emit({ type: "log", text: `Wearing ${getAura(id)?.name ?? id}.`, tone: "info" });
+    return true;
+  }
+
   /** The rows the village panel draws, with what each stage costs and whether it can be paid. */
   get villageRows() {
     const rows = villageRows(this.save.village);
@@ -3034,7 +3281,7 @@ export class GameSession {
     // The Workshop and the hero's own luck raise what the world pays out.
     // The Blood Moon pays half again on top of that while it is up.
     const moonBonus = this.bloodMoonEffects.goldBonus;
-    const raised = amount * (1 + this.villageEffects.goldPct / 100) * (1 + moonBonus);
+    const raised = amount * (1 + this.villageEffects.goldPct / 100) * (1 + moonBonus) * (1 + awakeningRank(this.save.awakening).bountyPct / 100);
     const gained = Math.max(0, Math.min(MAX_GOLD - this.save.gold, Math.floor(raised)));
     if (gained > 0) {
       this.save.gold += gained;
@@ -3046,7 +3293,8 @@ export class GameSession {
   }
 
   gainXp(amount: number): void {
-    if (this.save.level >= LEVEL_CAP || amount <= 0) return;
+    if (this.save.level >= LEVEL_CAP && this.save.awakening >= AWAKENING_MAX) return;
+    if (amount <= 0) return;
     // The Archive makes every hour spent in the world worth a little more.
     // The Blood Moon makes a red night worth more than a quiet one.
     const raised = Math.floor(amount * (1 + this.villageEffects.xpPct / 100) * (1 + this.bloodMoonEffects.xpBonus));
@@ -3069,7 +3317,31 @@ export class GameSession {
         if (ability.unlockLevel === this.save.level) this.emit({ type: "log", text: `New ability unlocked: ${ability.name}.`, tone: "good" });
       }
     }
-    if (this.save.level >= LEVEL_CAP) this.save.xp = 0;
+    if (this.save.level >= LEVEL_CAP) this.awaken();
+  }
+
+  /**
+   * Spend the experience the hero gained past the cap on Awakening ranks.
+   * Without this the bar simply stopped at level 50 and every later kill was
+   * wasted, so a finished hero had nothing left to earn.
+   */
+  private awaken(): void {
+    while (this.save.level >= LEVEL_CAP && this.save.awakening < AWAKENING_MAX) {
+      const needed = awakeningXpToNext(this.save.awakening, 0);
+      if (this.save.xp < needed) break;
+      this.save.xp -= needed;
+      this.save.awakening += 1;
+      this.save.hp = Math.min(this.stats.maxHp, this.save.hp + Math.floor(this.stats.maxHp * 0.05));
+      this.emit({ type: "levelup", level: this.save.level });
+      this.emit({
+        type: "log",
+        text: `Awakened to ${awakeningRank(this.save.awakening).name}! Rank ${this.save.awakening} of ${AWAKENING_MAX}.`,
+        tone: "good",
+      });
+      writeDiary(this.save, "level", `Awakened to rank ${this.save.awakening}, ${awakeningRank(this.save.awakening).name}.`);
+    }
+    this.save.awakeningXp = this.save.xp;
+    if (this.save.awakening >= AWAKENING_MAX) this.save.xp = 0;
   }
 
   private resourceGain(amount: number): void {

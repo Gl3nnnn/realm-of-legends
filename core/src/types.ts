@@ -292,6 +292,10 @@ export interface MonsterInstance {
   /** Where the fleeing thief is running to. */
   fleeX?: number;
   fleeY?: number;
+  /** The elite that leads a pack: kills it and the rest break. */
+  packLeader?: boolean;
+  /** Wounded past the point of caution: it hits faster and harder, and stays that way. */
+  enraged?: boolean;
 }
 
 /** A coin that points at a hidden chest, one per zone, worth the walk. */
@@ -566,6 +570,14 @@ export interface CharacterSave {
   waypoints: ZoneId[];
   /** Experience earned by the hatched companion. */
   petXp: number;
+  /** Experience the hero earned after the level cap, kept toward an Awakening rank. */
+  awakeningXp: number;
+  /** How many Awakening ranks this hero has opened past the cap. */
+  awakening: number;
+  /** The cosmetic floor glow bought with gold, or null for the plain one. */
+  aura: string | null;
+  /** Auras already paid for, so each one is bought once. */
+  aurasOwned: string[];
   /** The title worn by the hero, earned from achievements. */
   title: string;
   /** Progress on the rotating bounty board. */
@@ -810,6 +822,10 @@ export type SimEvent =
   | { type: "secret-room"; zone: ZoneId; x: number; y: number; count: number }
   /** The zone moving on its own: an ambush sprung on the hero, or a supply cart to find. */
   | { type: "zone-event"; kind: "ambush" | "supply"; label: string; x: number; y: number }
+  /** Several bodies dropped in one breath: the shell shouts the tally. */
+  | { type: "multi-kill"; count: number; label: string; seconds: number; x: number; y: number }
+  /** A body was wounded past caution and stopped holding back. */
+  | { type: "enrage"; uid: string; name: string; x: number; y: number }
   | { type: "error"; message: string }
   /** A hardcore hero has died for good; the shell writes the entry to the wall and removes the save. */
   | { type: "hardcore-end"; entry: MemorialEntry };

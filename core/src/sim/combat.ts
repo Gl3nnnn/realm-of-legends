@@ -102,6 +102,7 @@ export function killMonster(s: GameSession, monster: MonsterInstance): void {
     writeDiary(s.save, "loot", `${s.save.companion?.name ?? "Your companion"} grew into a ${s.petStage.name}.`);
   }
   s.bumpKillStreak();
+  s.recordBurstKill(monster.x, monster.y);
   // A kill gives back a slice of every cooldown. It is small on purpose: a clean chain
   // speeds a fight up without ever letting a skill be held down forever.
   const killRefund = def.boss ? 4 : 1.4;

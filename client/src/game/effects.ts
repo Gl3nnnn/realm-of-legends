@@ -142,6 +142,12 @@ export function renderFloorEffects(scene: WorldScene, time: number): void {
       bars.lineStyle(1, 0xe8c46a, 0.85);
       bars.strokeRect(monster.x - width / 2 - 2, y - 2, width + 4, 6);
     }
+    // An enraged body is the dangerous one, so its bar gets a hot rim: the hero
+    // should be able to pick it out of a crowd without reading anything.
+    if (monster.enraged) {
+      bars.lineStyle(1, 0xff7a3c, 0.9);
+      bars.strokeRect(monster.x - width / 2 - 2, y - 2, width + 4, 6);
+    }
     // The guard sits under the health bar: chip it away and the body can be staggered.
     if (monster.poiseMax && (monster.poise ?? monster.poiseMax) < monster.poiseMax - 0.5) {
       const poiseRatio = Math.max(0, Math.min(1, (monster.poise ?? 0) / monster.poiseMax));

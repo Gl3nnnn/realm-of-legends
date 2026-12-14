@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { INVENTORY_SIZE, LEVEL_CAP, MAX_GOLD, PLAYER_RADIUS, SAVE_VERSION, STASH_CAPACITIES, STASH_SIZE, TORMENT_MAX } from "../constants";
+import { AWAKENING_MAX } from "../data/awakening";
 import { getClass, CLASSES } from "../data/classes";
 import { AFFIX_IDS, GEM_ITEM_IDS, ITEMS, MAX_UPGRADE, canClassUse, isEquippable } from "../data/items";
 import { getTalentChoice, talentTierChosen } from "../data/talents";
@@ -205,6 +206,17 @@ export const saveSchema = z.object({
   keepsakeClaims: z.array(z.string().min(1).max(40)).max(16).default([]),
   /** Blood Moons the hero has lived through. */
   bloodMoonSeen: z.number().int().min(0).max(99_999).default(0),
+  /**
+   * Experience the hero earned after the level cap. It is kept rather than
+   * thrown away, and a full bar opens one Awakening rank.
+   */
+  awakeningXp: z.number().int().min(0).max(MAX_GOLD).default(0),
+  /** How many Awakening ranks this hero has opened, from 0 to the ladder's end. */
+  awakening: z.number().int().min(0).max(AWAKENING_MAX).default(0),
+  /** The cosmetic floor glow this hero wears. */
+  aura: z.string().max(24).nullable().default(null),
+  /** Auras already paid for with gold. */
+  aurasOwned: z.array(z.string().max(24)).max(16).default([]),
   /** The last run the hero left, so the recap card can reopen it after a reload. */
   lastRun: z.object({
     mode: z.enum(["ring", "descent", "gauntlet"]),
@@ -381,6 +393,10 @@ export function createCharacter(name: string, classId: ClassId, options: { id?: 
     keepsakeClaims: [],
     bloodMoonSeen: 0,
     lastRun: null,
+    awakeningXp: 0,
+    awakening: 0,
+    aura: null,
+    aurasOwned: [],
   };
 }
 
@@ -618,6 +634,18 @@ export function migrateSave(input: unknown): CharacterSave {
     migrated.bloodMoonSeen = 0;
     migrated.lastRun = null;
     migrated.version = 21;
+  }
+  if (migrated.version === 21) {
+    // Awakening: experience earned past the cap is now kept and slowly opens ranks.
+    migrated.awakeningXp = 0;
+    migrated.awakening = 0;
+    migrated.version = 22;
+  }
+  if (migrated.version === 22) {
+    // Gold-bought cosmetic auras, so a long purse has something to look at.
+    migrated.aura = null;
+    migrated.aurasOwned = [];
+    migrated.version = 23;
   }
   if (typeof migrated.gold === "number" && Number.isFinite(migrated.gold) && migrated.gold > MAX_GOLD) {
     migrated.gold = MAX_GOLD;
