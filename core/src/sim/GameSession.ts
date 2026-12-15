@@ -2179,9 +2179,14 @@ export class GameSession {
     if (!deed || this.save.deeds.includes(deed.id)) return;
     this.save.deeds.push(deed.id);
     this.save.journeyPoints += deed.points;
-    this.save.stats.goldEarned += deed.gold;
-    this.save.gold = Math.min(MAX_GOLD, this.save.gold + deed.gold);
-    this.emit({ type: "log", text: `Deed done: ${deed.name}. +${deed.points} Journey, +${deed.gold} gold.`, tone: "good" });
+    // Paid through gainGold like every other payout: the purse cap clips honestly,
+    // the lifetime counter moves by what landed, and the log says what that was
+    // instead of promising the full amount while the purse quietly kept it.
+    const gained = this.gainGold(deed.gold);
+    const goldNote = gained < deed.gold
+      ? gained > 0 ? `+${gained} gold (your purse took what it could hold)` : "no gold landed - your purse is full"
+      : `+${gained} gold`;
+    this.emit({ type: "log", text: `Deed done: ${deed.name}. +${deed.points} Journey, ${goldNote}.`, tone: "good" });
     writeDiary(this.save, "quest", `Finished the deed "${deed.name}".`);
     // A finished deed can push the journey over the next stop, so check it right away.
     this.checkJourneyStop();
@@ -2239,6 +2244,7 @@ export class GameSession {
       }
       this.save.journeyClaimed = stop.level;
       this.save.gold = Math.min(MAX_GOLD, this.save.gold + stop.gold);
+      this.save.stats.goldEarned += stop.gold;
       if (stop.itemId) {
         const leftover = this.addItem(stop.itemId, 1);
         // A full bag must not quietly destroy the reward: what did not fit drops at the
@@ -2419,8 +2425,9 @@ export class GameSession {
     this.arenaAlive = Math.max(0, this.arenaAlive - 1);
     if (this.arenaAlive > 0) return;
     const wave = arenaWave(this.arenaWaveNumber);
-    this.save.gold = Math.min(MAX_GOLD, this.save.gold + wave.gold);
-    this.save.stats.goldEarned += wave.gold;
+    // Paid through gainGold like the Descent's waves: what lands is what the log
+    // promises, the lifetime counter moves by that much, and the run recap sees it.
+    const gained = this.gainGold(wave.gold);
     this.gainXp(wave.xp);
     this.recordDeed("arena", 1);
     if (this.arenaWaveNumber > this.save.arenaBest) {
@@ -2429,7 +2436,7 @@ export class GameSession {
         this.emit({ type: "log", text: `Deepest run yet: wave ${this.arenaWaveNumber}.`, tone: "good" });
       }
     }
-    this.emit({ type: "log", text: `Wave ${this.arenaWaveNumber} cleared. +${wave.gold} gold.`, tone: "good" });
+    this.emit({ type: "log", text: `Wave ${this.arenaWaveNumber} cleared. +${gained} gold.`, tone: "good" });
     // A short breath between waves, then the next one is already on its way in.
     this.startArenaWave();
   }

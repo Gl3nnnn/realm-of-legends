@@ -21,6 +21,17 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.135.0",
+    date: "January 1, 2027",
+    title: "Deed and arena gold now pays through the purse, honestly",
+    summary: "Finishing a deed and clearing an arena wave paid their gold by hand, around the one payout path every shop, chest and claim already used. At a full purse the cap quietly kept the gold, the log still promised the whole amount, the lifetime gold counter counted money that never landed, and the arena's run recap never saw the wave gold at all. Both now pay through the same path as the Descent's waves: what lands is what the log says, what is counted is what landed, and a full purse says so plainly. Journey stop gold now counts toward the lifetime total too.",
+    changes: [
+      { tag: "fixed", text: "A deed finished at a full purse still finishes, but the log now says no gold landed instead of promising gold the purse refused." },
+      { tag: "fixed", text: "Arena wave gold now lands in the purse, the lifetime counter and the run recap - and the wave log quotes the amount that actually arrived." },
+      { tag: "fixed", text: "Gold earned from Journey stops now counts toward your lifetime gold total." },
+    ],
+  },
+  {
     version: "1.134.0",
     date: "January 1, 2027",
     title: "Resisted poison now counts, even when only the tick is cut",
