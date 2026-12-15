@@ -59,4 +59,41 @@ describe("selling and trading at a full purse", () => {
     expect(s.save.gold).toBe(200);
     expect(s.save.descentShards).toBe(0);
   });
+
+  it("a near-full purse refuses a single sale instead of clipping the price", () => {
+    const s = session();
+    s.save.gold = MAX_GOLD - 1;
+    s.save.inventory = [{ itemId: "iron_ore", qty: 5 }];
+    expect(s.sell(0, 5)).toBe(false);
+    expect(s.countItem("iron_ore")).toBe(5);
+    expect(s.save.gold).toBe(MAX_GOLD - 1);
+  });
+
+  it("a near-full purse refuses bulk material sales instead of clipping the price", () => {
+    const s = session();
+    s.save.gold = MAX_GOLD - 1;
+    s.save.inventory = [{ itemId: "iron_ore", qty: 5 }];
+    expect(s.sellAllMaterials()).toBe(0);
+    expect(s.countItem("iron_ore")).toBe(5);
+    expect(s.save.gold).toBe(MAX_GOLD - 1);
+  });
+
+  it("a near-full purse refuses bulk junk sales instead of clipping the price", () => {
+    const s = session();
+    s.save.gold = MAX_GOLD - 1;
+    const weaponId = s.save.equipment.weapon!.itemId;
+    s.save.inventory = [{ itemId: weaponId, qty: 1 }];
+    expect(s.sellAllJunk()).toBe(0);
+    expect(s.countItem(weaponId)).toBe(1);
+    expect(s.save.gold).toBe(MAX_GOLD - 1);
+  });
+
+  it("a normal single sale still pays and removes the item", () => {
+    const s = session();
+    s.save.gold = 0;
+    s.save.inventory = [{ itemId: "iron_ore", qty: 2 }];
+    expect(s.sell(0, 2)).toBe(true);
+    expect(s.countItem("iron_ore")).toBe(0);
+    expect(s.save.gold).toBeGreaterThan(0);
+  });
 });

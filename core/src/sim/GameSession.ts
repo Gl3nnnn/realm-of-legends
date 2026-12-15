@@ -3587,13 +3587,22 @@ export class GameSession {
     this.shieldRemaining = Math.max(this.shieldRemaining, duration);
   }
 
+  /** The gold a payout of `amount` would actually bring in, before the purse limit clips it. */
+  private goldPayout(amount: number): number {
+    const moonBonus = this.bloodMoonEffects.goldBonus;
+    return Math.floor(amount * (1 + this.villageEffects.goldPct / 100) * (1 + moonBonus) * (1 + awakeningRank(this.save.awakening).bountyPct / 100));
+  }
+
+  /** True when paying out `amount` would overflow the purse and clip the gain. */
+  private purseWouldClip(amount: number): boolean {
+    return this.goldPayout(amount) > MAX_GOLD - this.save.gold;
+  }
+
   gainGold(amount: number): number {
     if (!Number.isFinite(amount)) return 0;
     // The Workshop and the hero's own luck raise what the world pays out.
     // The Blood Moon pays half again on top of that while it is up.
-    const moonBonus = this.bloodMoonEffects.goldBonus;
-    const raised = amount * (1 + this.villageEffects.goldPct / 100) * (1 + moonBonus) * (1 + awakeningRank(this.save.awakening).bountyPct / 100);
-    const gained = Math.max(0, Math.min(MAX_GOLD - this.save.gold, Math.floor(raised)));
+    const gained = Math.max(0, Math.min(MAX_GOLD - this.save.gold, this.goldPayout(amount)));
     if (gained > 0) {
       this.save.gold += gained;
       this.save.stats.goldEarned += gained;
@@ -4555,6 +4564,7 @@ export class GameSession {
     }
     let gold = 0;
     let sold = 0;
+    const indexes: number[] = [];
     for (let i = 0; i < this.save.inventory.length; i += 1) {
       const stack = this.save.inventory[i];
       if (!stack) continue;
@@ -4564,12 +4574,17 @@ export class GameSession {
       if (isGem(stack.itemId) || getPetGear(stack.itemId)) continue;
       gold += itemSellValue(stack) * stack.qty;
       sold += stack.qty;
-      this.save.inventory[i] = null;
+      indexes.push(i);
     }
     if (sold === 0) {
       this.emit({ type: "log", text: "You have no spare materials to sell.", tone: "info" });
       return 0;
     }
+    if (this.purseWouldClip(gold)) {
+      this.emit({ type: "log", text: "Your purse cannot hold that much gold. Nothing was sold — spend some gold first.", tone: "bad" });
+      return 0;
+    }
+    for (const index of indexes) this.save.inventory[index] = null;
     const gained = this.gainGold(gold);
     this.emit({ type: "log", text: `Sold ${sold} materials for ${gained} gold.`, tone: "good" });
     this.refreshCollectQuests();
@@ -4588,6 +4603,7 @@ export class GameSession {
     let gold = 0;
     let sold = 0;
     let skipped = 0;
+    const indexes: number[] = [];
     const worn = new Set(Object.values(this.save.equipment).filter((stack): stack is ItemStack => Boolean(stack)));
     for (let i = 0; i < this.save.inventory.length; i += 1) {
       const stack = this.save.inventory[i];
@@ -4602,13 +4618,18 @@ export class GameSession {
       }
       gold += itemSellValue(stack) * stack.qty;
       sold += stack.qty;
-      this.save.inventory[i] = null;
+      indexes.push(i);
     }
     if (sold === 0) {
       const kept = skipped > 0 ? ` ${skipped} locked piece${skipped === 1 ? " stays" : "s stay"} with you.` : "";
       this.emit({ type: "log", text: `No junk gear to sell. Everything left is rare or better.${kept}`, tone: "info" });
       return 0;
     }
+    if (this.purseWouldClip(gold)) {
+      this.emit({ type: "log", text: "Your purse cannot hold that much gold. Nothing was sold — spend some gold first.", tone: "bad" });
+      return 0;
+    }
+    for (const index of indexes) this.save.inventory[index] = null;
     const gained = this.gainGold(gold);
     const kept = skipped > 0 ? ` ${skipped} locked piece${skipped === 1 ? " was" : "s were"} kept.` : "";
     this.emit({ type: "log", text: `Sold ${sold} pieces of junk gear for ${gained} gold.${kept}`, tone: "good" });
@@ -5192,6 +5213,12 @@ export class GameSession {
     const amount = Math.max(1, Math.min(qty, stack.qty));
     const def = getItem(stack.itemId);
     const gold = itemSellValue(stack) * amount;
+    // A purse near its limit would clip the payment and destroy the item for a
+    // fraction of its price, so refuse the sale outright instead.
+    if (this.purseWouldClip(gold)) {
+      this.emit({ type: "log", text: "Your purse cannot hold that much gold. Spend some first — nothing was sold.", tone: "bad" });
+      return false;
+    }
     // Remember exactly what was sold, with its rolled stats, before anything is removed.
     const sold: ItemStack = {
       itemId: stack.itemId,

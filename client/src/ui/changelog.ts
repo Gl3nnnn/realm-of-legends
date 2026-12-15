@@ -21,6 +21,16 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.123.0",
+    date: "January 1, 2027",
+    title: "A nearly full purse no longer clips your sale price",
+    summary: "The gold limit guard only refused sales when the purse was completely full. One coin below the limit, a sale still went through - the item left your bag and the payment was cut down to whatever room was left, so a legendary could go for a handful of gold. The same clip waited in the sell-all buttons, which cleared your bag before paying.",
+    changes: [
+      { tag: "fixed", text: "Selling an item by hand now refuses when the payment would overflow your purse, and says nothing was sold." },
+      { tag: "fixed", text: "Sell all materials and sell all junk now check the purse before emptying your bag, so a near-full purse keeps every piece instead of paying a clipped price." },
+    ],
+  },
+  {
     version: "1.122.0",
     date: "January 1, 2027",
     title: "A full purse no longer eats your shards or your stock",
