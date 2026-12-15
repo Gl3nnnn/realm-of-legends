@@ -21,6 +21,16 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.141.0",
+    date: "January 1, 2027",
+    title: "Torment now follows you into every zone",
+    summary: "Raising the Torment tier only toughened the monsters where you stood. Zones you had already visited kept their gentler scaling, so the dial could be dodged by walking somewhere seen. Changing Torment now re-scales every monster, here and in every cached zone, and a zone you return to is re-scaled to today's rules on the way in.",
+    changes: [
+      { tag: "fixed", text: "Torment re-scales monsters in all zones, not just the one you are standing in." },
+      { tag: "fixed", text: "A zone revisited after Torment, difficulty or the weekly turn moved now meets present-day scaling." },
+    ],
+  },
+  {
     version: "1.140.0",
     date: "January 1, 2027",
     title: "A missed day ends your daily streak on the card too",

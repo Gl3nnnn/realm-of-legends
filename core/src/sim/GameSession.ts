@@ -833,6 +833,13 @@ export class GameSession {
     if (this.dead) return false;
     if (!["story", "normal", "nightmare"].includes(difficulty)) return false;
     this.save.difficulty = difficulty;
+    this.rescaleAllMonsters();
+    this.emit({ type: "log", text: `Difficulty set to ${difficulty}.`, tone: "info" });
+    return true;
+  }
+
+  /** Re-scale every monster the session holds, in this zone and in the cached ones. */
+  private rescaleAllMonsters(): void {
     const seen = new Set<string>();
     for (const monster of this.monsters) {
       seen.add(monster.uid);
@@ -845,8 +852,6 @@ export class GameSession {
         this.rescaleMonster(monster);
       }
     }
-    this.emit({ type: "log", text: `Difficulty set to ${difficulty}.`, tone: "info" });
-    return true;
   }
 
   private rescaleMonster(monster: MonsterInstance): void {
@@ -995,6 +1000,10 @@ export class GameSession {
     }
     const savedState = this.zoneStates.get(zone.id);
     this.monsters = savedState?.monsters ?? this.spawnZoneMonsters(zone);
+    // A cached zone was scaled by the rules in force when it was left. Torment,
+    // difficulty and the weekly turn can all have moved since, so restored
+    // monsters are re-scaled to the present before they are fought again.
+    if (savedState) for (const monster of this.monsters) this.rescaleMonster(monster);
     // The training dummy never rejoins a fight: its page in the meter starts clean.
     this.dummyTimer = 0;
     this.traps = zone.traps.map((trap) => ({
@@ -2899,7 +2908,7 @@ export class GameSession {
     }
     if (this.save.torment === wanted) return false;
     this.save.torment = wanted;
-    for (const monster of this.monsters) this.rescaleMonster(monster);
+    this.rescaleAllMonsters();
     this.emit({ type: "log", text: `${tormentTier(wanted).name}: ${tormentTier(wanted).description}`, tone: wanted > 0 ? "quest" : "info" });
     return true;
   }
