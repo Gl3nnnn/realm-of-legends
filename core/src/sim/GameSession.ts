@@ -2404,6 +2404,12 @@ export class GameSession {
       this.emit({ type: "log", text: "Finish the Descent before stepping into the ring.", tone: "info" });
       return false;
     }
+    // Re-entering would zero the wave counters while the current wave still
+    // stands on the floor, so its kills would pay out against the new wave.
+    if (this.arenaActive) {
+      this.emit({ type: "log", text: "You are already in the ring. Leave it before starting again.", tone: "info" });
+      return false;
+    }
     this.arenaActive = true;
     this.arenaWaveNumber = 0;
     this.ringClock = 0;
@@ -5295,7 +5301,7 @@ export class GameSession {
 
   /** Gems that can be fused right now, three of a kind into one better stone. */
   get gemFuseRows(): { gemId: string; name: string; qty: number; target: string | null; targetName: string }[] {
-    return ALL_GEM_ITEM_IDS.filter((gemId) => this.countItem(gemId) >= 2).map((gemId) => {
+    return ALL_GEM_ITEM_IDS.filter((gemId) => this.countItem(gemId) >= 3).map((gemId) => {
       const target = gemFuseTarget(gemId);
       return {
         gemId,

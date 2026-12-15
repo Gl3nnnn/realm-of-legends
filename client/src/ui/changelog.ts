@@ -21,6 +21,16 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.143.0",
+    date: "January 1, 2027",
+    title: "The ring cannot be restarted from inside itself",
+    summary: "Stepping into the Hollow Ring while a run was already live reset the wave counters to zero - but the wave you were fighting stayed on the floor, so its kills would have paid out against the fresh run. The ring now refuses a second entry until the current run is left properly, the same guard the Descent and the gauntlet already had. The gem list also stops offering stones you cannot fuse yet.",
+    changes: [
+      { tag: "fixed", text: "Entering the ring during a live run no longer restarts it or corrupts the wave count." },
+      { tag: "fixed", text: "The gem fusion list now waits until you hold three of a kind, not two." },
+    ],
+  },
+  {
     version: "1.142.0",
     date: "January 1, 2027",
     title: "You cannot soften a boss from the Settings page either",
