@@ -61,7 +61,7 @@ export function openChest(session: GameSession, id: string): void {
   for (const item of items) {
     const leftover = session.addItem(item.itemId, item.qty);
     if (leftover > 0) {
-      session.loot.push({ uid: session.nextUid("l"), itemId: item.itemId, qty: leftover, x: chest.x, y: chest.y, ttl: 120 });
+      session.pushLoot({ uid: session.nextUid("l"), itemId: item.itemId, qty: leftover, x: chest.x, y: chest.y, ttl: 120 });
     }
     session.emit({ type: "loot", itemId: item.itemId, qty: item.qty - leftover, x: chest.x, y: chest.y });
   }

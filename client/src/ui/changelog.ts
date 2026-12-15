@@ -31,6 +31,18 @@ export const GAME_UPDATES: GameUpdate[] = [
     ],
   },
   {
+    version: "1.112.0",
+    date: "December 31, 2026",
+    title: "A ceiling on the floor",
+    summary: "Gear worth chasing no longer fades - which meant a long session kept piling drops on the floor, in memory and in the save file.",
+    changes: [
+      { tag: "fixed", text: "A zone's floor now holds at most 40 drops. Once it is full the oldest is retired, so a busy afternoon cannot leave a hundred glow beams lying about and slow the game down." },
+      { tag: "improved", text: "Every way a drop can appear goes through the same ceiling: monster kills, chests that overflow a full bag, quest rewards and the reward behind a secret wall." },
+      { tag: "improved", text: "A save written before the ceiling existed is trimmed as it loads, so an old file with a crowded floor opens clean." },
+      { tag: "improved", text: "The journal's new pages are now guarded by a real browser test: the codex, the find box and the Words page are opened and typed into, not just assumed to work." },
+    ],
+  },
+  {
     version: "1.111.0",
     date: "December 31, 2026",
     title: "Rare loot you can actually pick up",

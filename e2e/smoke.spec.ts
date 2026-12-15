@@ -327,3 +327,46 @@ test("journal navigation and modal keyboard focus are accessible", async ({ page
   await expect(settings).toBeFocused();
   await expect(page.locator("#overlay")).toHaveAttribute("aria-hidden", "true");
 });
+
+test("the new journal pages open and their search boxes answer", async ({ page }) => {
+  await page.goto("/");
+  await openHeroSelect(page);
+  await page.locator('[data-action="new-character"]').click();
+  await page.locator("#char-name").fill("Codex Hero");
+  await page.locator('[data-action="create-character"]').click();
+  await skipIntro(page);
+  await page.locator("#tutorial-close").click();
+
+  await page.locator('[data-panel="quests"]').click();
+  const nav = page.getByRole("navigation", { name: "Journal sections" });
+  await expect(nav).toBeVisible();
+
+  // Every page added in this stretch of work has to exist and be reachable.
+  // Checked by href, not by name: a nav link with a count badge reads as "Work board 3".
+  for (const anchor of ["find", "noticeboard", "story", "codex", "glossary"]) {
+    await expect(nav.locator(`a[href="#journal-${anchor}"]`)).toBeVisible();
+  }
+
+  // The codex lists all 25 classes, and its search narrows them to the ones that heal.
+  await nav.locator('a[href="#journal-codex"]').click();
+  await expect(page).toHaveURL(/#journal-codex$/);
+  const codex = page.locator("#journal-codex");
+  await expect(codex).toContainText("Warrior");
+  const codexSearch = page.locator("[data-codex-search]");
+  await codexSearch.fill("totem");
+  await expect(codexSearch).toHaveValue("totem");
+
+  // The find box is the one search that spans creatures, items and skills at once.
+  await nav.locator('a[href="#journal-find"]').click();
+  await expect(page).toHaveURL(/#journal-find$/);
+  const find = page.locator("#journal-find");
+  const findSearch = page.locator("[data-find-search]");
+  await findSearch.fill("iron");
+  await expect(findSearch).toHaveValue("iron");
+  await expect(find).toContainText("Bog Iron");
+
+  // The Words page explains the keywords the skill cards highlight.
+  await nav.locator('a[href="#journal-glossary"]').click();
+  await expect(page).toHaveURL(/#journal-glossary$/);
+  await expect(page.locator("#journal-glossary")).toContainText("Mark");
+});

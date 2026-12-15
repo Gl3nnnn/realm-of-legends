@@ -52,6 +52,12 @@ export const PICKUP_RANGE = 20;
 export const AUTOLOOT_RADIUS = 34;
 /** How long before a drop fades that the hero is told it is about to go. */
 export const LOOT_WARN_SECONDS = 10;
+/**
+ * Most drops one zone's floor may hold. Gear worth chasing never fades, so without a
+ * ceiling a long session would pile up every rare it ever dropped - in memory, in the
+ * per-frame scan, and in the save file.
+ */
+export const MAX_LOOT_DROPS = 40;
 export const RESPAWN_SECONDS = 4;
 export const AUTOSAVE_INTERVAL_MS = 30_000;
 export const COMBAT_TIMEOUT = 6;

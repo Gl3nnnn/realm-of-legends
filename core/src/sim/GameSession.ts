@@ -8,6 +8,7 @@ import {
   INTERACT_RANGE,
   INVENTORY_SIZE,
   LOOT_WARN_SECONDS,
+  MAX_LOOT_DROPS,
   PICKUP_RANGE,
   PERFECT_DODGE_WINDOW,
   PLAYER_RADIUS,
@@ -938,6 +939,9 @@ export class GameSession {
     this.projectiles = [];
     this.pets = [];
     this.loot = savedState?.loot ?? [];
+    // A save written before the floor had a ceiling could hold more than it should, so the
+    // oldest drops are shed on the way in rather than trusting what is on disk.
+    if (this.loot.length > MAX_LOOT_DROPS) this.loot = this.loot.slice(-MAX_LOOT_DROPS);
     this.telegraphs = [];
     this.statuses = [];
     this.buffs = [];
@@ -1535,7 +1539,7 @@ export class GameSession {
       const def = ITEMS[itemId];
       if (!def) continue;
       const instance = isEquippable(def) ? createItemInstance(itemId, this.rng, 1) : undefined;
-      this.loot.push({
+      this.pushLoot({
         uid: this.nextUid("l"),
         itemId,
         qty: instance ? 1 : 2,
@@ -3396,6 +3400,16 @@ export class GameSession {
     if (!def) return false;
     if (def.rarity === "rare" || def.rarity === "epic" || def.rarity === "legendary") return true;
     return Boolean(drop.instance && this.isWanted(drop.instance));
+  }
+
+  /**
+   * Puts a drop on the floor, retiring the oldest once the zone holds too many. Rare gear
+   * never fades, so a floor with no ceiling would keep every rare of a long session alive -
+   * in memory, in the per-frame scan, and in the save file.
+   */
+  pushLoot(drop: GroundLoot): void {
+    if (this.loot.length >= MAX_LOOT_DROPS) this.loot.shift();
+    this.loot.push(drop);
   }
 
   private updateLoot(dt: number): void {

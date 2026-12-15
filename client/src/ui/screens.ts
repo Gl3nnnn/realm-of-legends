@@ -1934,7 +1934,7 @@ export function questsPanelHtml(session: GameSession, bestiarySearch = "", diary
         { href: "#journal-loadouts", label: "Sets" },
         { href: "#journal-bestiary", label: t("journalBestiaryNav") },
         { href: "#journal-codex", label: "Classes & Skills" },
-            { href: "#journal-glossary", label: "Words" },
+        { href: "#journal-glossary", label: "Words" },
       ],
     },
     {

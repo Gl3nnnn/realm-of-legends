@@ -187,7 +187,7 @@ export function turnInQuest(session: GameSession, questId: string): boolean {
   for (const reward of quest.rewards.items ?? []) {
     const leftover = session.addItem(reward.itemId, reward.qty);
     if (leftover > 0) {
-      session.loot.push({ uid: session.nextUid("l"), itemId: reward.itemId, qty: leftover, x: session.save.x, y: session.save.y, ttl: 120 });
+      session.pushLoot({ uid: session.nextUid("l"), itemId: reward.itemId, qty: leftover, x: session.save.x, y: session.save.y, ttl: 120 });
     }
   }
   state.completions += 1;
@@ -228,7 +228,7 @@ export function pickQuestReward(session: GameSession, questId: string, index: nu
   for (const item of reward.items ?? []) {
     const leftover = session.addItem(item.itemId, item.qty);
     if (leftover > 0) {
-      session.loot.push({ uid: session.nextUid("l"), itemId: item.itemId, qty: leftover, x: session.save.x, y: session.save.y, ttl: 120 });
+      session.pushLoot({ uid: session.nextUid("l"), itemId: item.itemId, qty: leftover, x: session.save.x, y: session.save.y, ttl: 120 });
     }
   }
   session.emit({ type: "log", text: `${quest.name}: you chose your reward.`, tone: "good" });

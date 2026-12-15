@@ -140,7 +140,7 @@ export function killMonster(s: GameSession, monster: MonsterInstance): void {
   for (const drop of drops) {
     const item = ITEMS[drop.itemId];
     if (!item) continue;
-    s.loot.push({
+    s.pushLoot({
       uid: s.nextUid("l"),
       itemId: drop.itemId,
       qty: drop.qty,
