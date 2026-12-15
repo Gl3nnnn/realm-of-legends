@@ -573,9 +573,16 @@ export class GameSession {
       this.emit({ type: "log", text: `That bounty needs ${bounty.need} ${bounty.monsterName} kills.`, tone: "info" });
       return false;
     }
-    if (!bountyBoard.markBountyClaimed(this.save, key, bounty.need)) return false;
     const bonus = 1 + Math.min(0.5, this.save.bountyStreak * 0.1);
-    const gold = this.gainGold(Math.round(bounty.gold * bonus));
+    const amount = Math.round(bounty.gold * bonus);
+    // A purse at its limit would clip this payment and still spend the bounty.
+    // Refuse before claiming, so the finished bounty waits until gold is spent.
+    if (this.purseWouldClip(amount)) {
+      this.emit({ type: "log", text: "Your purse cannot hold that much gold. Nothing was claimed - spend some gold first.", tone: "bad" });
+      return false;
+    }
+    if (!bountyBoard.markBountyClaimed(this.save, key, bounty.need)) return false;
+    const gold = this.gainGold(amount);
     this.gainXp(Math.round(bounty.xp * bonus));
     this.save.bountyStreak += 1;
     this.save.stats.bountyGold = (this.save.stats.bountyGold ?? 0) + gold;
@@ -2155,6 +2162,13 @@ export class GameSession {
     for (const stop of JOURNEY_STOPS) {
       if (this.save.journeyPoints < stop.needed) break;
       if (this.save.journeyClaimed >= stop.level) continue;
+      // Journey gold is paid straight, without the payout bonuses, so it checks
+      // against the purse itself. Claiming a stop that would clip spends it
+      // for a partial payment, so the stop waits until some gold is spent.
+      if (this.save.gold + stop.gold > MAX_GOLD) {
+        this.emit({ type: "log", text: "Your purse cannot hold that much gold. Nothing was claimed - spend some gold first.", tone: "bad" });
+        break;
+      }
       this.save.journeyClaimed = stop.level;
       this.save.gold = Math.min(MAX_GOLD, this.save.gold + stop.gold);
       if (stop.itemId) {
@@ -2388,6 +2402,12 @@ export class GameSession {
       return false;
     }
     const reward = status.reward;
+    // The daily reward can only be collected once. A purse that would clip its
+    // gold must not consume the day, so refuse and let it wait.
+    if (this.purseWouldClip(reward.gold)) {
+      this.emit({ type: "log", text: "Your purse cannot hold that much gold. Nothing was claimed - spend some gold first.", tone: "bad" });
+      return false;
+    }
     const gold = this.gainGold(reward.gold);
     if (reward.xp > 0) this.gainXp(reward.xp);
     if (reward.itemId) this.grantReward(reward.itemId, 1);
@@ -2878,12 +2898,18 @@ export class GameSession {
     if (!this.save.achievements.includes(id)) return false;
     if (this.save.achievementClaims.includes(id)) return false;
     const reward = achievementReward(id);
+    // Claiming is one-way, so a purse that would clip the gold refuses before
+    // the claim is recorded. The reward waits until some gold is spent.
+    if (this.purseWouldClip(reward.gold)) {
+      this.emit({ type: "log", text: "Your purse cannot hold that much gold. Nothing was claimed - spend some gold first.", tone: "bad" });
+      return false;
+    }
     this.save.achievementClaims.push(id);
-    this.gainGold(reward.gold);
+    const gained = this.gainGold(reward.gold);
     if (reward.xp > 0) this.gainXp(reward.xp);
     const def = getItem(reward.itemId);
     this.grantReward(reward.itemId, 1);
-    this.emit({ type: "log", text: `Collected the reward for ${getAchievement(id)?.name ?? "the deed"}: ${reward.gold} gold, ${reward.xp} xp and a ${def.name}.`, tone: "good" });
+    this.emit({ type: "log", text: `Collected the reward for ${getAchievement(id)?.name ?? "the deed"}: ${gained} gold, ${reward.xp} xp and a ${def.name}.`, tone: "good" });
     return true;
   }
 
@@ -3593,8 +3619,8 @@ export class GameSession {
     return Math.floor(amount * (1 + this.villageEffects.goldPct / 100) * (1 + moonBonus) * (1 + awakeningRank(this.save.awakening).bountyPct / 100));
   }
 
-  /** True when paying out `amount` would overflow the purse and clip the gain. */
-  private purseWouldClip(amount: number): boolean {
+  /** True when paying out `amount` would overflow the purse and clip the gain. Claim paths check this before consuming themselves, so a finished reward waits instead of being spent for a clipped payment. */
+  purseWouldClip(amount: number): boolean {
     return this.goldPayout(amount) > MAX_GOLD - this.save.gold;
   }
 

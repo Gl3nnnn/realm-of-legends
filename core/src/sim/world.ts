@@ -44,13 +44,19 @@ export function openChest(session: GameSession, id: string): void {
   if (session.save.openedChests.includes(id)) return;
   // Some chests are not chests. A mimic wakes up instead of opening, and the loot is its corpse.
   if (session.trySpringMimic(chest)) return;
-  session.save.openedChests.push(id);
-  session.save.stats.chestsOpened += 1;
+  // A chest opens only once. A purse that would clip its gold keeps it shut
+  // (and unopened) until some gold is spent, instead of losing the difference.
   // A chest found by following a treasure coin pays far more than the one by the road.
   const hunted = id.startsWith("hunt_");
   const gold = hunted
     ? session.rng.int(220, 420)
     : session.save.zone === "dungeon" ? session.rng.int(90, 170) : session.rng.int(45, 90);
+  if (session.purseWouldClip(gold)) {
+    session.emit({ type: "log", text: "Your purse cannot hold that much gold. The chest stays shut - spend some gold first.", tone: "bad" });
+    return;
+  }
+  session.save.openedChests.push(id);
+  session.save.stats.chestsOpened += 1;
   const gained = session.gainGold(gold);
   const items: ItemStack[] = hunted
     ? [{ itemId: "greater_health_potion", qty: 1 }, { itemId: "gemstone", qty: session.rng.int(1, 3) }]

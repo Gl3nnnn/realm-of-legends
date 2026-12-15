@@ -21,6 +21,17 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.124.0",
+    date: "January 1, 2027",
+    title: "A nearly full purse no longer clips a reward you claim once",
+    summary: "Selling was guarded against a purse that would clip the payment, but claiming a reward was not: with one coin of room left, claiming a finished bounty, the daily reward, an achievement prize, a Journey stop, a quest turn-in or a reward pick still spent the one-time claim and paid whatever small clipped amount fit - and an achievement claim even reported the full gold when less had landed. A chest was the same, opening once for a clipped purse. Every one of these now refuses while the payment would overflow, with a line in the log saying nothing was claimed, and pays in full once some gold is spent.",
+    changes: [
+      { tag: "fixed", text: "Bounties, the daily reward, achievement prizes, Journey stops, quest turn-ins and reward picks now refuse at a near-full purse instead of being spent for a clipped payment. The finished reward simply waits." },
+      { tag: "fixed", text: "A chest at a near-full purse stays shut and unopened, with a line in the log, instead of opening once and losing the overflow." },
+      { tag: "fixed", text: "Achievement claims now report the gold that actually landed, not the amount on the prize list." },
+    ],
+  },
+  {
     version: "1.123.0",
     date: "January 1, 2027",
     title: "A nearly full purse no longer clips your sale price",

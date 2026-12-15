@@ -170,6 +170,13 @@ export function turnInQuest(session: GameSession, questId: string): boolean {
     refreshQuestCompletion(session, state);
     if (!state.completed) return false;
   }
+  // A purse at its limit would clip the gold and still complete the quest,
+  // taking any collect items with it. Refuse before anything is handed over,
+  // so the finished quest waits until some gold is spent.
+  if (session.purseWouldClip(quest.rewards.gold)) {
+    session.emit({ type: "log", text: "Your purse cannot hold that much gold. Nothing was claimed - spend some gold first.", tone: "bad" });
+    return false;
+  }
   const collectObjectives = quest.objectives.filter((objective) => objective.kind === "collect");
   for (const objective of collectObjectives) {
     if (objective.kind !== "collect") continue;
@@ -217,6 +224,12 @@ export function pickQuestReward(session: GameSession, questId: string, index: nu
   if (!state || !state.completed) return false;
   if (state.claimedReward !== undefined) {
     session.emit({ type: "log", text: `${quest.name}: you already claimed your reward.`, tone: "bad" });
+    return false;
+  }
+  // Choosing a reward is one-way. A purse that would clip its gold refuses
+  // before the choice is recorded, so the pick waits until gold is spent.
+  if (session.purseWouldClip(reward.gold)) {
+    session.emit({ type: "log", text: "Your purse cannot hold that much gold. Nothing was claimed - spend some gold first.", tone: "bad" });
     return false;
   }
   state.claimedReward = index;
