@@ -21,6 +21,18 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.114.0",
+    date: "January 1, 2027",
+    title: "A shrugged blow says so",
+    summary: "Creatures resist their own element, but a resisted hit looked exactly like a weak one. The number was small and nothing on screen said why, so the bestiary's warning was the only way to learn it.",
+    changes: [
+      { tag: "improved", text: "A blow a creature shrugs off now reads in grey with how much it cut: -24 cut 40%. A weakness still reads in green with its mark, so the two can never be confused." },
+      { tag: "improved", text: "The number is measured by the fight itself, not guessed by the screen - it is the same fraction the armour and the hide took out of your swing." },
+      { tag: "improved", text: "Monster bodies are now swept off the field within half a second of a kill that does not respawn, and the battle loop builds one index per frame instead of three, clearing tens of thousands of throwaway objects a minute." },
+      { tag: "fixed", text: "A burning or poisoned creature no longer ticks as the wrong element: a burn on a frozen thing used to tick as fire, so it could be resisted by something the spell never was." },
+    ],
+  },
+  {
     version: "1.113.0",
     date: "December 31, 2026",
     title: "What your weapon is made of",

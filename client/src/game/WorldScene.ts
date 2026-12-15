@@ -180,6 +180,15 @@ export class WorldScene extends Phaser.Scene {
   private pendingTimer: Phaser.Time.TimerEvent | null = null;
   /** The shove a monster is still riding out, so a hit moves the body and not only the tint. */
   private flinches = new Map<string, { dx: number; dy: number; power: number; start: number }>();
+  /**
+   * Reused every frame instead of allocating fresh collections. A zone can hold thirty
+   * bodies and the loop runs sixty times a second, so a new Set, a new Map and a new
+   * array per frame were handing the garbage collector tens of thousands of objects a
+   * minute for no reason - these are cleared and refilled instead.
+   */
+  private frameMonsters = new Map<string, MonsterInstance>();
+  private frameActive = new Set<string>();
+  private frameKinds: string[] = [];
   /** Seconds left of the slow crawl after a boss falls. */
   private slowmoLeft = 0;
   /** The beat a swing can still be cancelled in, so a dodge folds the follow-through away. */
@@ -1503,6 +1512,11 @@ export class WorldScene extends Phaser.Scene {
 
   private updateFrame(time: number, delta: number): void {
     if (!this.session) return;
+    // One index of the live bodies, built once and reused for the whole frame: the sync
+    // loop, the corpse sweep and the hit flash all look a monster up by uid, and each
+    // of them used to build its own copy.
+    this.frameMonsters.clear();
+    for (const monster of this.session.monsters) this.frameMonsters.set(monster.uid, monster);
     this.syncWeather();
     this.syncDaylight();
     this.syncGatherSprites();
@@ -1701,9 +1715,13 @@ export class WorldScene extends Phaser.Scene {
             // A hit on an element the creature is soft against is the best thing you can do,
             // so it gets its own colour and a small mark instead of looking like any other hit.
             const weak = event.target === "monster" && event.uid ? this.isWeaknessHit(event.uid, event.damageType) : false;
-            const color = event.target === "player" ? "#ff8f8f" : weak ? "#d8ffb0" : event.crit ? "#ffd76a" : DAMAGE_TEXT_COLORS[event.damageType] ?? "#fff0cc";
+            // The core already worked out how much the creature cut this blow; say it out
+            // loud, or a resisted hit just looks like a weak swing for no reason.
+            const resisted = event.target === "monster" && event.resisted !== undefined;
+            const color = event.target === "player" ? "#ff8f8f" : resisted ? "#93a4bd" : weak ? "#d8ffb0" : event.crit ? "#ffd76a" : DAMAGE_TEXT_COLORS[event.damageType] ?? "#fff0cc";
             const mark = `${event.crit ? "!" : ""}${weak ? " ▾" : ""}`;
-            this.floatText(event.x, event.y - 12, `-${Math.round(event.amount)}${mark}`, color, event.crit ? 11 : weak ? 10 : 9);
+            const resistNote = resisted && event.resisted !== undefined ? ` cut ${Math.round((1 - event.resisted) * 100)}%` : "";
+            this.floatText(event.x, event.y - 12, `-${Math.round(event.amount)}${mark}${resistNote}`, color, event.crit ? 11 : weak ? 10 : 9);
           }
           if (event.target === "player" && preferences.screenShake && !preferences.reducedMotion) {
             this.cameras.main.shake(90, Math.min(0.004, event.amount / 30_000));
@@ -1920,7 +1938,10 @@ export class WorldScene extends Phaser.Scene {
     this.updateBuffGlow(session.buffs.length > 0 && !session.dead);
     this.updateComboHeat();
 
-    const activeMonsters = new Set<string>();
+    const activeMonsters = this.frameActive;
+    const byUid = this.frameMonsters;
+    activeMonsters.clear();
+    const kinds = this.frameKinds;
     for (const monster of session.monsters) {
       let sprite = this.monsterSprites.get(monster.uid);
       if (!sprite) {
@@ -1964,12 +1985,15 @@ export class WorldScene extends Phaser.Scene {
       if (monster.state === "flee" && monster.fleeTimer !== undefined) {
         this.updateFleeMarker(monster.uid, drawX, drawY, monster.fleeTimer);
       } else {
-        this.updateStatusMarkers(monster.uid, monster.x, monster.y, [...monster.statuses.map((status) => status.kind), ...(monster.elite ? ["elite"] : [])]);
+        kinds.length = 0;
+        for (const status of monster.statuses) kinds.push(status.kind);
+        if (monster.elite) kinds.push("elite");
+        this.updateStatusMarkers(monster.uid, monster.x, monster.y, kinds);
       }
       if (def?.boss) this.checkBossPhase(monster.uid, monster.phase ?? 0, monster.x, monster.y, def.name);
     }
     for (const [uid, sprite] of this.monsterSprites) {
-      const monster = session.monsters.find((m) => m.uid === uid);
+      const monster = byUid.get(uid);
       const dead = !activeMonsters.has(uid) && (!monster || monster.state === "dead");
       // A body that fell is already fading on its own tween, so it is left to finish
       // rather than hidden a frame after its death effect began.
@@ -2896,10 +2920,11 @@ export class WorldScene extends Phaser.Scene {
   private flashMonster(x: number, y: number): void {
     let best: Phaser.GameObjects.Sprite | null = null;
     let bestDistance = 22;
-    const byUid = new Map(this.session.monsters.map((monster) => [monster.uid, monster]));
-    for (const [uid, sprite] of this.monsterSprites) {
-      const monster = byUid.get(uid);
-      if (!monster) continue;
+    // Matched straight from the live list rather than the frame cache, because a hit can
+    // resolve outside the update loop. One pass, no map built, and never a stale body.
+    for (const monster of this.session.monsters) {
+      const sprite = this.monsterSprites.get(monster.uid);
+      if (!sprite) continue;
       const distance = Math.hypot(monster.x - x, monster.y - y);
       if (distance < bestDistance) {
         bestDistance = distance;

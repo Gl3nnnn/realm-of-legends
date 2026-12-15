@@ -779,6 +779,12 @@ export type SimEvent =
       y: number;
       damageType: DamageType;
       source?: "hatchling";
+      /**
+       * How much the target cut the blow, as a multiplier below 1. Present only when the
+       * creature shrugged the element off, so the number on screen can say so instead of
+       * looking like an ordinary weak hit.
+       */
+      resisted?: number;
     }
   | { type: "heal"; amount: number; x: number; y: number }
   | { type: "dodge"; x: number; y: number }

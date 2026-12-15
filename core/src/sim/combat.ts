@@ -203,6 +203,10 @@ export function hitMonster(
   if (weaknessDamage > 0) {
     s.emit({ type: "damage", target: "monster", uid: monster.uid, amount: weaknessDamage, crit: false, x: monster.x, y: monster.y, damageType });
   }
+  // The hit itself carries how much was shrugged off, so the screen can say so. Without
+  // it a resisted blow reads as an ordinary small number and the bestiary's warning is
+  // the only place the player ever learns why.
+  const resistNote = element < 1 ? element : undefined;
   // A landed hit builds the momentum chain, which is what a clean fight is made of.
   s.bumpCombo();
   monster.hp -= mitigated;
@@ -262,6 +266,7 @@ export function hitMonster(
     y: monster.y,
     damageType,
     source: s.hatchlingHitting ? "hatchling" : undefined,
+    resisted: resistNote,
   });
   for (const status of statuses) {
     if (status.kind === "stun" || status.kind === "slow" || status.kind === "mark" || status.kind === "poison" || status.kind === "burn") {
