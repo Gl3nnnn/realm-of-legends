@@ -320,7 +320,9 @@ test("journal navigation and modal keyboard focus are accessible", async ({ page
   await settings.click();
   await expect(page.locator(".panel-close")).toBeFocused();
   await page.keyboard.press("Shift+Tab");
-  await expect(page.locator('[data-action="delete-current"]')).toBeFocused();
+  // Shift+Tab from the close button wraps to the last focusable control in the panel.
+  // Keep this pointed at whatever sits last in settingsPanelHtml, not at a fixed button.
+  await expect(page.locator('[data-action="reset-preferences"]')).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(settings).toBeFocused();
   await expect(page.locator("#overlay")).toHaveAttribute("aria-hidden", "true");
