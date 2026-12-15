@@ -223,6 +223,8 @@ export const saveSchema = z.object({
   petSkill: z.string().min(1).max(40).nullable().default(null),
   /** A hero who dies for good and moves to the memorial wall. */
   hardcore: z.boolean().default(false),
+  /** Junk filter, on by default; kept per hero so a reload cannot turn it back on. */
+  junkFilter: z.boolean().default(true),
   /** Fastest time per Ring, Descent or gauntlet depth, keyed like "ring:12". */
   medals: z.record(z.string().min(1).max(24), z.number().finite().min(0).max(86400)).default({}),
   /** Keepsakes already handed over by a villager at three hearts. */
@@ -416,6 +418,7 @@ export function createCharacter(name: string, classId: ClassId, options: { id?: 
     petGear: { collar: null, charm: null },
     petSkill: null,
     hardcore: options.hardcore === true,
+    junkFilter: true,
     medals: {},
     keepsakeClaims: [],
     bloodMoonSeen: 0,

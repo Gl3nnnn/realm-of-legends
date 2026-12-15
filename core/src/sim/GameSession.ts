@@ -279,8 +279,17 @@ export class GameSession {
   private ringClock = 0;
   private descentClock = 0;
   private gauntletClock = 0;
-  /** Junk filter: when on, gear that is not worth keeping turns into ore the moment it is picked up. */
-  autoSalvageJunk = true;
+  /**
+   * Junk filter: when on, gear that is not worth keeping turns into ore the moment it is picked up.
+   * It reads and writes the save directly, so turning it off survives a reload instead of
+   * quietly switching back on and converting drops the player asked to keep.
+   */
+  get autoSalvageJunk(): boolean {
+    return this.save.junkFilter ?? true;
+  }
+  set autoSalvageJunk(value: boolean) {
+    this.save.junkFilter = value;
+  }
   private fleeTimer = 0;
   private treasureTimer = 0;
   /** The one wall in each zone that hides a room, until a hard enough blow finds it. */

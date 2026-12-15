@@ -673,6 +673,8 @@ export interface CharacterSave {
   petSkill: string | null;
   /** A hardcore hero dies for good: the save is moved to the memorial instead of carried on. */
   hardcore: boolean;
+  /** Junk filter: when on, low gear turns into ore the moment it is picked up. Kept on the save so a reload cannot quietly turn it back on. */
+  junkFilter: boolean;
   /** The fastest time per Ring, Descent or gauntlet depth, keyed like "ring:12" (see data/medals.ts). */
   medals: Record<string, number>;
   /** Keepsakes already handed over by a villager at three hearts, so each pays once. */

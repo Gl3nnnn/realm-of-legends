@@ -21,6 +21,16 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.133.0",
+    date: "January 1, 2027",
+    title: "The junk filter now stays off when you turn it off",
+    summary: "The junk filter turns low gear into ore the moment it drops - handy, until you switch it off to keep your commons. That choice lived only in memory: reload the page, or pick the hero again, and it silently switched itself back on, converting the very drops you asked to keep. The toggle is now kept on the hero's save, so off stays off across reloads. Old saves without the setting simply start with it on, as before.",
+    changes: [
+      { tag: "fixed", text: "Turning the junk filter off now survives reloading the game and re-picking the hero." },
+      { tag: "fixed", text: "New heroes and older saves start with the filter on, exactly as they did before." },
+    ],
+  },
+  {
     version: "1.132.0",
     date: "January 1, 2027",
     title: "A bought blessing now lasts the ten minutes you paid for",
