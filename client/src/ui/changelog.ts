@@ -21,6 +21,18 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.113.0",
+    date: "December 31, 2026",
+    title: "What your weapon is made of",
+    summary: "Creatures resist their own element, but only a skill ever carried one. The weapon in your hand swung plain no matter what it was called.",
+    changes: [
+      { tag: "new", text: "A weapon made of something now lends its element to your basic attack: Ember burns, Shadow Fangs bite with shadow, Dawnblade strikes holy, Yew draws nature, Runeblade carries arcane, Bone Staff chills and Blood Axe leaves poison. Twenty-three weapons have an element of their own." },
+      { tag: "improved", text: "A plain weapon keeps your class's own element. Iron, steel and the starting gear are deliberately left untyped, so upgrading your weapon never quietly strips an elemental hero of their damage type." },
+      { tag: "improved", text: "An item card now says Strikes with Fire in the same colour that element's damage numbers use, so you can see at a glance whether a weapon suits the creature you are about to fight." },
+      { tag: "fixed", text: "Proven by a new test: seven magical weapons each carry their own element into the swing, and a plain weapon leaves the class's element untouched." },
+    ],
+  },
+  {
     version: "1.112.0",
     date: "December 31, 2026",
     title: "Loading tips that know the game",

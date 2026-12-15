@@ -81,6 +81,7 @@ import type { BountyDef } from "./bounties";
 import { blessingDay as blessingDayOf, getBlessing } from "../data/blessings";
 import { bossLore } from "../data/boss-lore";
 import { isWeaknessHit, monsterResistance, monsterWeakness, weaknessMultiplier, elementMultiplier } from "../data/weakness";
+import { weaponElementOf } from "../data/weaponElements";
 import { arenaWave, gauntletBoss, gauntletReward, GAUNTLET_BOSSES } from "../data/arena";
 import {
   DESCENT_SEED_MAX,
@@ -3597,11 +3598,29 @@ export class GameSession {
     return after > before ? after : 0;
   }
 
+  /**
+   * The basic attack as it actually lands.
+   *
+   * A weapon made of something lends its element to the swing, so the resistance a
+   * creature carries finally matters for what you are holding. A plain weapon has
+   * no element of its own and leaves the class's element untouched.
+   */
+  get basicAttack(): AbilityDef {
+    const own = this.classDef.basic;
+    const weaponElement = weaponElementOf(this.save.equipment.weapon?.itemId);
+    if (!weaponElement) return own;
+    return {
+      ...own,
+      effects: own.effects.map((effect) => (effect.kind === "damage" ? { ...effect, damageType: weaponElement } : effect)),
+    };
+  }
+
   castAbility(id: string, aim: Vec2): boolean {
     if (this.dead) return false;
     const basic = id === "basic";
-    const ability = basic ? this.classDef.basic : this.classDef.abilities.find((a) => a.id === id);
-    if (!ability) return false;
+    const found = basic ? this.classDef.basic : this.classDef.abilities.find((a) => a.id === id);
+    if (!found) return false;
+    const ability = basic ? this.basicAttack : found;
     if (!basic && !isAbilityUnlocked(this.classDef, this.save.level, id)) return false;
     if ((this.cooldowns[id] ?? 0) > 0) return false;
     const cost = this.abilityCost(id);

@@ -1,6 +1,8 @@
 import {
   AFFIXES,
   CLASSES,
+  DAMAGE_COLORS,
+  ELEMENT_NAMES,
   ITEMS,
   MONSTERS,
   RECIPES,
@@ -16,6 +18,7 @@ import {
   itemDisplayName,
   itemSellValue,
   itemStats,
+  weaponElementOf,
   type ClassDef,
   type ItemDef,
   type ItemStack,
@@ -263,6 +266,10 @@ export function itemDetailHtml(stack: ItemStack | null, compareTo: ItemStack | n
       ? `<div class="item-compare muted small">Same stats as ${esc(itemDisplayName(compareTo!))}</div>`
       : "";
   const set = def.set ? GEAR_SETS[def.set] : null;
+  const weaponElement = weaponElementOf(def.id);
+  const elementLine = weaponElement
+    ? `<div class="item-element" style="color:${DAMAGE_COLORS[weaponElement]}">Strikes with ${esc(ELEMENT_NAMES[weaponElement])}</div>`
+    : "";
   const affixes = (stack.instance?.affixes ?? []).map((id) => `Affix: ${AFFIXES[id]?.name ?? id}`).join(" · ");
   return `<div class="item-detail rarity-${def.rarity}">
     <div style="display:flex;gap:12px;align-items:center">
@@ -273,6 +280,7 @@ export function itemDetailHtml(stack: ItemStack | null, compareTo: ItemStack | n
       </div>
     </div>
     <p class="desc">${esc(def.description)}</p>
+    ${elementLine}
     ${lines.length ? `<div class="item-stat">${lines.map(esc).join("<br>")}</div>` : ""}
     ${affixes ? `<div class="small muted">${esc(affixes)}</div>` : ""}
     ${stack.instance?.gems?.length ? `<div class="small">Gems: ${stack.instance.gems.map((gemId) => esc(getGem(gemId)?.name ?? gemId)).join(" · ")}</div>` : ""}
