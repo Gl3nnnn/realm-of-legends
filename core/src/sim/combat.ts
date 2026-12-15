@@ -95,7 +95,11 @@ export function killMonster(s: GameSession, monster: MonsterInstance): void {
   const healOnKill = s.fightSpecials.healOnKill;
   if (healOnKill > 0) s.healPlayer(s.stats.maxHp * (healOnKill / 100));
   const petStageBefore = s.petStage.stage;
-  s.save.petXp += def.boss ? 60 : 6;
+  // Only a hatched companion earns experience: kills made before the egg hatches
+  // must not arrive pre-grown, and the total stops at the level-20 cap.
+  if (s.save.companion?.hatched) {
+    s.save.petXp = Math.min(19 * 140, s.save.petXp + (def.boss ? 60 : 6));
+  }
   // The companion grows in stages: say so the moment it changes, so the player sees it happen.
   if (s.petStage.stage > petStageBefore) {
     s.emit({ type: "pet-stage", stage: s.petStage.stage, name: s.petStage.name });

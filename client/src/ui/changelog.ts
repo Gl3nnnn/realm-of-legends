@@ -21,6 +21,16 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.138.0",
+    date: "January 1, 2027",
+    title: "Your companion starts small, like it should",
+    summary: "Kills were feeding experience to a companion that did not exist yet. A hero who spent the whole game carrying an unhatched egg and hatched it late would meet a grown, high-stage companion they never raised. Companion experience now only lands after hatching, and stops at the level-20 cap.",
+    changes: [
+      { tag: "fixed", text: "Kills made before your egg hatches no longer grow the companion." },
+      { tag: "fixed", text: "Companion experience stops at the cap instead of counting without end." },
+    ],
+  },
+  {
     version: "1.137.0",
     date: "January 1, 2027",
     title: "The Awakening bar measures the whole climb now",
