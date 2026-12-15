@@ -21,6 +21,16 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.139.0",
+    date: "January 1, 2027",
+    title: "An egg gives you nothing until it hatches",
+    summary: "The companion's strength was added to your stats whether the egg had hatched or not. In a save from before companion experience was checked at hatching, a lifetime of kills could leave an unhatched egg at a high companion level — and its stage bonus, worn gear and species gift quietly worked for a companion that was still just an egg. The egg now lends nothing until it hatches, hatching starts its growth from zero, and the character sheet no longer credits a companion that is not beside you.",
+    changes: [
+      { tag: "fixed", text: "An unhatched egg no longer adds attack, health, defence or speed to its hero." },
+      { tag: "fixed", text: "Hatching starts the companion at level 1, whatever experience was gathered while it was still an egg." },
+    ],
+  },
+  {
     version: "1.138.0",
     date: "January 1, 2027",
     title: "Your companion starts small, like it should",

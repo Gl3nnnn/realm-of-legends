@@ -379,7 +379,7 @@ export class GameSession {
     if (village.attackPct > 0 || village.defenseFlat > 0) out.push({ label: "Rebuilt village", value: `+${Math.round(village.attackPct)}% attack, +${Math.round(village.defenseFlat)} defence`, tone: "uncommon" });
     const pet = petStageFor(this.petLevel).bonus;
     const petLoadout = this.petLoadout;
-    if (pet.attack + petLoadout.attack > 0) out.push({ label: `${this.save.companion?.name ?? "Companion"} beside you`, value: `+${Math.round(pet.attack + petLoadout.attack)} attack, +${Math.round(pet.maxHp + petLoadout.maxHp)} health`, tone: "uncommon" });
+    if (this.hasCompanion && pet.attack + petLoadout.attack > 0) out.push({ label: `${this.save.companion?.name ?? "Companion"} beside you`, value: `+${Math.round(pet.attack + petLoadout.attack)} attack, +${Math.round(pet.maxHp + petLoadout.maxHp)} health`, tone: "uncommon" });
     const boons = this.descentBonuses;
     if (boons.attack > 0 || boons.maxHp > 0) out.push({ label: "Descent boons this run", value: `+${Math.round(boons.attack)}% attack, +${Math.round(boons.maxHp)}% health`, tone: "rare" });
     if (this.buffs.length > 0) {
@@ -450,7 +450,7 @@ export class GameSession {
     bump("Relics kept forever", "epic", this.relicStats.attack);
     bump(`Awakening ${this.save.awakening}`, "legendary", awakeningRank(this.save.awakening).powerPct);
     bump("Rebuilt village", "uncommon", this.villageEffects.attackPct);
-    const petFlat = petStageFor(this.petLevel).bonus.attack + this.petLoadout.attack;
+    const petFlat = this.hasCompanion ? petStageFor(this.petLevel).bonus.attack + this.petLoadout.attack : 0;
     if (petFlat > 0) {
       const before = running;
       running += petFlat;
@@ -496,11 +496,15 @@ export class GameSession {
 
   /** Level of the hatched companion, earned from the experience it shares with the hero. */
   get petLevel(): number {
+    // An unhatched egg has no level: experience an older save gathered while it
+    // was still an egg sits on the save, but the egg is still just an egg.
+    if (!this.hasCompanion) return 1;
     return Math.min(20, 1 + Math.floor(this.save.petXp / 140));
   }
 
   /** Experience still needed for the companion's next level, or 0 at the cap. */
   get petXpToNext(): number {
+    if (!this.hasCompanion) return 140;
     if (this.petLevel >= 20) return 0;
     return 140 - (this.save.petXp % 140);
   }
@@ -935,14 +939,17 @@ export class GameSession {
     maxHp *= 1 + village.maxHpPct / 100;
     moveSpeed *= 1 + village.moveSpeedPct / 100;
     // A grown companion lends part of its strength to the hero it followed, and
-    // its collar, charm and taught skill add a little more on top.
-    const pet = petStageFor(this.petLevel).bonus;
-    const petLoadout = this.petLoadout;
-    const petGift = this.petTrait.hero;
-    attack += pet.attack + petLoadout.attack + Math.round((pet.attack + petLoadout.attack) * ((petGift.attack ?? 0) / 100));
-    maxHp += pet.maxHp + petLoadout.maxHp + Math.round((pet.maxHp + petLoadout.maxHp) * ((petGift.maxHp ?? 0) / 100));
-    moveSpeed += pet.moveSpeed + petLoadout.moveSpeed + Math.round((pet.moveSpeed + petLoadout.moveSpeed) * ((petGift.moveSpeed ?? 0) / 100));
-    defense += petLoadout.defense + Math.round(petLoadout.defense * ((petGift.defense ?? 0) / 100));
+    // its collar, charm and taught skill add a little more on top. An egg gives
+    // its hero nothing at all until it hatches.
+    if (this.hasCompanion) {
+      const pet = petStageFor(this.petLevel).bonus;
+      const petLoadout = this.petLoadout;
+      const petGift = this.petTrait.hero;
+      attack += pet.attack + petLoadout.attack + Math.round((pet.attack + petLoadout.attack) * ((petGift.attack ?? 0) / 100));
+      maxHp += pet.maxHp + petLoadout.maxHp + Math.round((pet.maxHp + petLoadout.maxHp) * ((petGift.maxHp ?? 0) / 100));
+      moveSpeed += pet.moveSpeed + petLoadout.moveSpeed + Math.round((pet.moveSpeed + petLoadout.moveSpeed) * ((petGift.moveSpeed ?? 0) / 100));
+      defense += petLoadout.defense + Math.round(petLoadout.defense * ((petGift.defense ?? 0) / 100));
+    }
     return {
       maxHp: Math.floor(maxHp),
       maxResource: base.maxResource,
@@ -5617,6 +5624,9 @@ export class GameSession {
     const companion = this.save.companion;
     if (!companion || companion.hatched) return false;
     companion.hatched = true;
+    // Growth starts at hatching: experience gathered while it was still an egg
+    // (possible in saves from before that check existed) does not carry over.
+    this.save.petXp = 0;
     this.emit({ type: "log", text: "Your egg hatched! A small hatchling now follows you.", tone: "good" });
     this.emit({ type: "log", text: "It fights beside you and grows stronger with every monster you defeat.", tone: "info" });
     return true;
