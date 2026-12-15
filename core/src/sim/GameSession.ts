@@ -4050,12 +4050,13 @@ export class GameSession {
   addItem(itemId: string, qty: number, instance?: ItemStack["instance"]): number {
     const def = ITEMS[itemId];
     if (!def || qty <= 0) return qty;
-    // Everything picked up is counted for the journal before it lands in the bag.
-    this.save.stats.itemsFound += qty;
     if (instance) {
       const free = this.save.inventory.findIndex((stack) => stack === null);
       if (free === -1) return qty;
       this.save.inventory[free] = { itemId, qty: 1, instance };
+      // Only what actually lands in the bag counts as found. Counting the full ask up front
+      // let standing on loot with a full bag inflate the record (and its deed) every frame.
+      this.save.stats.itemsFound += 1;
       this.refreshCollectQuests();
       return Math.max(0, qty - 1);
     }
@@ -4073,7 +4074,11 @@ export class GameSession {
       this.save.inventory[i] = { itemId, qty: add };
       remaining -= add;
     }
-    if (remaining !== qty) this.refreshCollectQuests();
+    const added = qty - remaining;
+    if (added > 0) {
+      this.save.stats.itemsFound += added;
+      this.refreshCollectQuests();
+    }
     return remaining;
   }
 
@@ -4982,10 +4987,10 @@ export class GameSession {
       this.emit({ type: "log", text: "Gideon shrugs: nothing in his crates fits that kind today.", tone: "bad" });
       return false;
     }
-    this.save.gold -= GAMBLE_PRICE;
-    this.save.stats.gambledGold += GAMBLE_PRICE;
     const def = ITEMS[itemId];
     if (!def) return false;
+    this.save.gold -= GAMBLE_PRICE;
+    this.save.stats.gambledGold += GAMBLE_PRICE;
     const instance = isEquippable(def) ? createItemInstance(itemId, this.rng) : undefined;
     const leftover = this.addItem(itemId, 1, instance);
     if (leftover > 0) {

@@ -21,6 +21,16 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.121.0",
+    date: "January 1, 2027",
+    title: "Items found counts what you actually picked up",
+    summary: "The Items found record was counted before anyone checked whether the item fit - so standing on loot with a full bag, or a prize that had to wait on the floor, inflated the record and its deed every single frame.",
+    changes: [
+      { tag: "fixed", text: "Only items that actually land in your bag are counted now. A full bag means the number stays put, and a half-fit counts just the half that arrived." },
+      { tag: "fixed", text: "The gamble table now checks its prize exists before taking your gold, instead of after." },
+    ],
+  },
+  {
     version: "1.120.0",
     date: "January 1, 2027",
     title: "A full bag no longer eats a one-time prize",
