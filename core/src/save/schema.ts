@@ -477,11 +477,12 @@ export function validateSave(input: unknown): SaveParseResult {
     return { ok: false, error: "Unknown fast-travel point." };
   }
   for (const loadout of save.loadouts) {
-    for (const stack of Object.values(loadout.equipment) as (ItemStack | undefined)[]) {
+    for (const [slot, stack] of Object.entries(loadout.equipment) as [keyof CharacterSave["equipment"], ItemStack | undefined][]) {
       if (!stack) continue;
       const def = ITEMS[stack.itemId];
       if (!def || !isEquippable(def)) return { ok: false, error: `Unknown saved gear: ${stack.itemId}` };
       if (stack.qty !== 1) return { ok: false, error: "Saved gear must be single pieces." };
+      if (slot !== def.type) return { ok: false, error: `${def.name} is saved in the wrong loadout slot.` };
     }
     for (const itemId of loadout.quickSlots) {
       if (itemId && ITEMS[itemId]?.type !== "consumable") return { ok: false, error: "Saved quick slots must hold consumables." };

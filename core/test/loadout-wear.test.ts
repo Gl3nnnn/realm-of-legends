@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GameSession, createCharacter } from "../src/index";
+import { GameSession, createCharacter, validateSave } from "../src/index";
 
 function warriorSession(): GameSession {
   const save = createCharacter("Tester", "warrior");
@@ -72,5 +72,39 @@ describe("wearing a saved loadout", () => {
     expect(session.wearLoadout(0)).toBe(true);
     expect(session.save.equipment.weapon?.instance?.uid).toBe("saved-1");
     expect(session.save.quickSlots[0]).toBe("health_potion");
+  });
+
+  it("refuses a piece saved in the wrong slot and changes nothing", () => {
+    const session = warriorSession();
+    session.save.equipment.weapon = piece("worn-1");
+    const bagIndex = session.save.inventory.findIndex((stack) => stack === null);
+    session.save.inventory[bagIndex] = {
+      itemId: "traveler_boots",
+      qty: 1,
+      instance: { uid: "boots-1", affixes: [] as never[], upgrade: 0 },
+    };
+    session.save.quickSlots = [null, null];
+    session.save.loadouts = [{
+      name: "Wrong slot",
+      equipment: { weapon: { itemId: "traveler_boots", qty: 1, instance: { uid: "boots-1", affixes: [], upgrade: 0 } } },
+      quickSlots: ["health_potion", null],
+    }];
+
+    expect(session.wearLoadout(0)).toBe(false);
+    expect(session.save.equipment.weapon?.instance?.uid).toBe("worn-1");
+    expect(session.save.equipment.boots).toBeUndefined();
+    expect(session.save.inventory[bagIndex]?.instance?.uid).toBe("boots-1");
+    expect(session.save.quickSlots[0]).toBe(null);
+  });
+
+  it("rejects a save whose saved set puts a piece in the wrong slot", () => {
+    const save = createCharacter("Tester", "warrior");
+    save.loadouts = [{
+      name: "Wrong slot",
+      equipment: { weapon: { itemId: "traveler_boots", qty: 1 } },
+      quickSlots: [null, null],
+    }];
+
+    expect(validateSave(save).ok).toBe(false);
   });
 });

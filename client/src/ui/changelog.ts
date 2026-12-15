@@ -21,6 +21,16 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.130.0",
+    date: "January 1, 2027",
+    title: "A saved set cannot hide a piece in the wrong slot",
+    summary: "Save checking confirmed that your worn gear sits in the right slots, but it never asked the same of a saved gear set. A set with boots tucked into the weapon place could pass checking, and wearing it could announce the set while the boots went on as boots and your weapon stayed put. Saved sets now have to name the right slot for every piece, and wearing one checks that too before anything changes.",
+    changes: [
+      { tag: "fixed", text: "A save whose saved set puts a piece in the wrong slot is now refused when it loads, instead of passing quietly." },
+      { tag: "fixed", text: "Wearing a saved set with a piece in the wrong slot now refuses as a whole and tells you which slot it belongs in - nothing changes." },
+    ],
+  },
+  {
     version: "1.129.0",
     date: "January 1, 2027",
     title: "A saved set wears the piece that was saved",

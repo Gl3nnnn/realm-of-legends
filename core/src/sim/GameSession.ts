@@ -3358,6 +3358,10 @@ export class GameSession {
         this.emit({ type: "log", text: `You cannot wear ${def?.name ?? "that piece"} any more.`, tone: "bad" });
         return false;
       }
+      if (slot !== def.type) {
+        this.emit({ type: "log", text: `${def.name} is saved as ${slot} gear, but it belongs on your ${def.type}.`, tone: "bad" });
+        return false;
+      }
       if (def.requiresLevel && this.save.level < def.requiresLevel) {
         this.emit({ type: "log", text: `${def.name} needs level ${def.requiresLevel}.`, tone: "bad" });
         return false;
