@@ -3683,7 +3683,7 @@ export function pausePanelHtml(session: GameSession, confirmExit = false): strin
   const className = classDef.name;
   const stats = deriveStats(classDef, save.level, save.equipment);
   const awakening = session.awakeningInfo;
-  const needed = awakening.atCap ? awakening.xpToNext : xpToNext(save.level);
+  const needed = awakening.atCap ? awakening.xpCost : xpToNext(save.level);
   const progress = needed <= 0
     ? (awakening.atCap
         ? `${esc(awakening.name)} ${awakening.rank}/${awakening.max} - Awakening complete`

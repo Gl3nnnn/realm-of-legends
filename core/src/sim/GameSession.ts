@@ -44,7 +44,7 @@ import { forgedRunewords, runewordRows } from "../data/runewords";
 import { petStageFor, nextPetStage, petTrait } from "../data/pets";
 import { achievementReward, getAchievement } from "../data/achievements";
 import { TORMENT_TIERS, tormentTier, unlockedTorment } from "../data/torment";
-import { AWAKENING_MAX, awakeningRank, awakeningXpToNext } from "../data/awakening";
+import { AWAKENING_COSTS, AWAKENING_MAX, awakeningRank, awakeningXpToNext } from "../data/awakening";
 import { COSMETIC_AURAS, auraColor, getAura } from "../data/cosmetics";
 import { MEDAL_LABELS, MEDAL_MODES, medalClock, medalCounts, medalFor, medalKey, medalRank, medalRows, medalTargets, type MedalMode, type MedalRow, type MedalTier } from "../data/medals";
 import { FRIEND_GIFTS, FRIEND_KEEPSAKES, KEEPSAKE_HEARTS, KEEPSAKE_WORDS, friendRows, heartLevel, type FriendRow } from "../data/friends";
@@ -3025,6 +3025,10 @@ export class GameSession {
       bountyPct: awakeningRank(this.save.awakening).bountyPct,
       xp: this.save.xp,
       xpToNext: atCap ? awakeningXpToNext(this.save.awakening, this.save.xp) : 0,
+      // The full cost of the next rank, so a bar can divide progress by the
+      // whole climb instead of by what is still missing (which shrinks as
+      // overflow grows and would read 100% at the halfway mark).
+      xpCost: atCap && this.save.awakening < AWAKENING_MAX ? (AWAKENING_COSTS[this.save.awakening] ?? 0) : 0,
     };
   }
 

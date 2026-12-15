@@ -21,6 +21,16 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.137.0",
+    date: "January 1, 2027",
+    title: "The Awakening bar measures the whole climb now",
+    summary: "At level 50 the XP bar divided your overflow by what was still missing instead of by the full cost of the next Awakening rank. Halfway to rank 1 it already read 100% and '10,000 / 10,000 XP', and the closer you got, the smaller the target number shrank. The bar now divides by the rank's full cost in both the HUD and the pause screen, so halfway reads halfway and the finish line stays put.",
+    changes: [
+      { tag: "fixed", text: "Halfway to an Awakening rank now shows about 50%, not a full bar." },
+      { tag: "fixed", text: "The XP text at the cap shows your overflow against the rank's full cost, and that number no longer shrinks as you earn." },
+    ],
+  },
+  {
     version: "1.136.0",
     date: "January 1, 2027",
     title: "The XP bar flashes when you gain XP",

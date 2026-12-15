@@ -2715,7 +2715,7 @@ export class UIManager {
     this.updateMusicTension();
     const resPct = Math.max(0, Math.min(100, (save.resource / stats.maxResource) * 100));
     const awakening = session.awakeningInfo;
-    const next = awakening.atCap ? awakening.xpToNext : xpToNext(save.level);
+    const next = awakening.atCap ? awakening.xpCost : xpToNext(save.level);
     const xpPct = next <= 0 ? 100 : Math.max(0, Math.min(100, (save.xp / next) * 100));
     this.dom.hpFill.style.width = `${hpPct}%`;
     this.dom.hpText.textContent = `${Math.ceil(save.hp)} / ${stats.maxHp}`;
