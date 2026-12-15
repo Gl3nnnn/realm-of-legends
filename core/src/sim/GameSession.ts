@@ -1323,7 +1323,12 @@ export class GameSession {
       if (monster.state === "dead") continue;
       const damage = monster.statuses
         .filter((s) => s.kind === "burn" || s.kind === "poison")
-        .reduce((sum, s) => sum + s.value * Math.min(dt, Math.max(0, s.remaining)), 0);
+        .reduce((sum, s) => {
+          // A burn ticks as the element that lit it and a poison ticks as poison, so the
+          // same weakness and resistance that shape a swing also shape what is still burning.
+          const element = this.elementFactor(monster.defId, s.element ?? (s.kind === "burn" ? "fire" : "poison"));
+          return sum + s.value * Math.min(dt, Math.max(0, s.remaining)) * element;
+        }, 0);
       for (const status of monster.statuses) status.remaining -= dt;
       monster.statuses = monster.statuses.filter((s) => s.remaining > 0);
       if (damage > 0) {
@@ -3653,8 +3658,10 @@ export class GameSession {
       else if (effect.kind === "stun") statuses.push({ kind: "stun", remaining: effect.duration ?? 0.5, value: 0 });
       else if (effect.kind === "mark") statuses.push({ kind: "mark", remaining: effect.duration ?? 5, value: effect.percent ?? 20 });
       else if (effect.kind === "dot") {
+        // Poison and nature rot, and everything else burns, so the marker and the tick
+        // stay one code path while the element is remembered for weakness and resistance.
         const kind = damageType === "poison" || damageType === "nature" ? "poison" : "burn";
-        statuses.push({ kind, remaining: effect.duration ?? 3, value: (effect.amount ?? 0) * 0.5 });
+        statuses.push({ kind, remaining: effect.duration ?? 3, value: (effect.amount ?? 0) * 0.5, element: damageType });
       }
     }
     return statuses;

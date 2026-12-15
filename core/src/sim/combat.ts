@@ -269,6 +269,9 @@ export function hitMonster(
       if (existing) existing.remaining = Math.max(existing.remaining, status.remaining);
       if (existing) {
         if (status.kind !== "stun") existing.value = Math.max(existing.value, status.value);
+        // A stronger burn takes the marker over, element and all, so the tick always
+        // reads the element of the hit that is actually doing the damage.
+        if (status.element && status.value >= existing.value) existing.element = status.element;
       } else {
         monster.statuses.push({ ...status });
       }

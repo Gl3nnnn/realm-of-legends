@@ -258,6 +258,12 @@ export interface StatusInstance {
   kind: "poison" | "burn" | "slow" | "stun" | "mark";
   remaining: number;
   value: number;
+  /**
+   * The element that lit this damage over time. A fire burn and an arcane burn
+   * share one kind so every marker and tick uses the same code, but they must
+   * not share one weakness: this is what the tick reads.
+   */
+  element?: DamageType;
 }
 
 export interface MonsterInstance {
