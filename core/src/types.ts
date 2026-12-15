@@ -593,6 +593,8 @@ export interface CharacterSave {
   awakeningXp: number;
   /** How many Awakening ranks this hero has opened past the cap. */
   awakening: number;
+  /** Drops still lying on the floor in each zone, so gear that never fades is still there after a reload. */
+  lootByZone?: Partial<Record<ZoneId, GroundLoot[]>>;
   /** The cosmetic floor glow bought with gold, or null for the plain one. */
   aura: string | null;
   /** Auras already paid for, so each one is bought once. */

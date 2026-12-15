@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { INVENTORY_SIZE, LEVEL_CAP, MAX_GOLD, PLAYER_RADIUS, SAVE_VERSION, STASH_CAPACITIES, STASH_SIZE, TORMENT_MAX } from "../constants";
+import { INVENTORY_SIZE, LEVEL_CAP, MAX_GOLD, MAX_LOOT_DROPS, PLAYER_RADIUS, SAVE_VERSION, STASH_CAPACITIES, STASH_SIZE, TORMENT_MAX } from "../constants";
 import { AWAKENING_MAX } from "../data/awakening";
 import { getClass, CLASSES } from "../data/classes";
 import { AFFIX_IDS, GEM_ITEM_IDS, ITEMS, MAX_UPGRADE, canClassUse, isEquippable } from "../data/items";
@@ -36,6 +36,18 @@ const itemStackSchema = z.object({
   qty: z.number().int().min(1).max(9999),
   instance: itemInstanceSchema.optional(),
   locked: z.boolean().optional(),
+});
+
+/** One drop still lying on the floor, kept so a reload cannot quietly eat it. */
+const groundLootSchema = z.object({
+  uid: z.string().min(1).max(80),
+  itemId: z.string().min(1),
+  qty: z.number().int().min(1).max(9999),
+  x: z.number().finite(),
+  y: z.number().finite(),
+  ttl: z.number().finite().min(0),
+  instance: itemInstanceSchema.optional(),
+  warned: z.boolean().optional(),
 });
 
 const equipmentSchema = z.object({
@@ -233,6 +245,8 @@ export const saveSchema = z.object({
     boons: z.array(z.string().min(1).max(40)).max(32),
     endedOn: z.number().int().min(0).max(1_000_000_000_000),
   }).nullable().default(null),
+  /** Drops still on the floor in each zone, so a reload keeps what never fades. */
+  lootByZone: z.record(z.enum(ZONE_IDS), z.array(groundLootSchema).max(MAX_LOOT_DROPS)).default({}),
 });
 
 export const MAX_NAME_LENGTH = 16;

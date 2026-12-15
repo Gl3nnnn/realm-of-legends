@@ -311,6 +311,8 @@ export class GameSession {
   /** The Blood Moon phase the log last spoke about, so each change prints once. */
   private bloodMoonPhase: "calm" | "warning" | "rising" = "calm";
   private zoneStates = new Map<string, { monsters: MonsterInstance[]; loot: GroundLoot[] }>();
+  /** Floors restored from the save, handed back to their zone the first time it loads. */
+  private savedLoot = new Map<string, GroundLoot[]>();
   private zoneLoaded = false;
   /**
    * Every kill leaves a body behind, and a body that never comes back never stops
@@ -326,6 +328,13 @@ export class GameSession {
     this.sittingStart = { ...save.stats };
     this.sittingStartedAt = Date.now();
     this.rng = new Rng(save.rngState);
+    // The floor each zone held when the hero last saved. Entries naming items that no
+    // longer exist are dropped here, so a stale or tampered save cannot put a ghost
+    // drop on the ground for the renderer to trip over.
+    for (const [zoneId, drops] of Object.entries(save.lootByZone ?? {})) {
+      const kept = (drops ?? []).filter((drop) => ITEMS[drop.itemId]);
+      if (kept.length > 0) this.savedLoot.set(zoneId, kept);
+    }
     this.zone = getZone(save.zone);
     this.loadZone();
     const stats = this.stats;
@@ -977,7 +986,12 @@ export class GameSession {
     }));
     this.projectiles = [];
     this.pets = [];
-    this.loot = savedState?.loot ?? [];
+    if (savedState) {
+      this.loot = savedState.loot;
+    } else {
+      this.loot = this.savedLoot.get(zone.id) ?? [];
+      this.savedLoot.delete(zone.id);
+    }
     // A save written before the floor had a ceiling could hold more than it should, so the
     // excess is shed on the way in - commons before rares - rather than trusting what is on disk.
     while (this.loot.length > MAX_LOOT_DROPS) this.retireOneDrop();
@@ -5676,6 +5690,18 @@ export class GameSession {
     this.clampSave();
     this.save.updatedAt = Date.now();
     this.save.zone = this.zone.id;
+    // Remember every zone's floor, not only this one's: gear left in the forest is
+    // still there after a trip to the village and a reload. Zones the hero has not
+    // revisited this sitting keep their saved floor, so nothing is silently cleared.
+    const floors: Record<string, GroundLoot[]> = {};
+    for (const [key, value] of Object.entries(this.save.lootByZone ?? {})) floors[key] = value;
+    for (const [zoneId, state] of this.zoneStates) {
+      if (state.loot.length > 0) floors[zoneId] = state.loot;
+      else delete floors[zoneId];
+    }
+    if (this.loot.length > 0) floors[this.zone.id] = this.loot;
+    else delete floors[this.zone.id];
+    this.save.lootByZone = JSON.parse(JSON.stringify(floors)) as CharacterSave["lootByZone"];
     return cloneSave(this.save);
   }
 }

@@ -21,6 +21,16 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.131.0",
+    date: "January 1, 2027",
+    title: "Gear on the floor survives closing the game",
+    summary: "Rare gear stopped fading so it would wait for you - but only while the game stayed open. The floor itself was never written into your save, so closing the tab or reloading quietly emptied every zone, legendary included. Drops now save with your hero in every zone, come back exactly where you left them, and keepsakes from older saves still load as an empty floor. A saved drop naming an item that no longer exists is dropped on the way in rather than haunting the ground.",
+    changes: [
+      { tag: "fixed", text: "Everything lying on the ground now saves with your hero, zone by zone, and is waiting when you come back - including after a trip to the village." },
+      { tag: "fixed", text: "A saved drop naming an item that does not exist is ignored on load instead of appearing as a ghost drop." },
+    ],
+  },
+  {
     version: "1.130.0",
     date: "January 1, 2027",
     title: "A saved set cannot hide a piece in the wrong slot",
