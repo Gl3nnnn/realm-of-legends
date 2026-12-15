@@ -269,6 +269,16 @@ export function hitMonster(
     resisted: resistNote,
   });
   for (const status of statuses) {
+    if (status.kind === "poison" || status.kind === "burn") {
+      // A resisted tick counts like a resisted blow. The hit that lit it can carry a
+      // different element than the tick itself (a stronger burn taking the marker over,
+      // for one), and then the count above never fired for this application: a kill
+      // earned entirely by resisted ticks would leave the Records counter at zero and
+      // its one teaching line unspoken. Only count here when the blow itself was not
+      // already counted, so one application is never tallied twice.
+      const tickElement = status.element ?? (status.kind === "burn" ? "fire" : "poison");
+      if (element >= 1 && s.elementFactor(def.id, tickElement) < 1) s.recordResistedHit(def.id);
+    }
     if (status.kind === "stun" || status.kind === "slow" || status.kind === "mark" || status.kind === "poison" || status.kind === "burn") {
       const existing = monster.statuses.find((st) => st.kind === status.kind);
       if (existing) existing.remaining = Math.max(existing.remaining, status.remaining);

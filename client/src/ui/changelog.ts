@@ -21,6 +21,16 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.134.0",
+    date: "January 1, 2027",
+    title: "Resisted poison now counts, even when only the tick is cut",
+    summary: "A creature that shrugs off poison takes sixty percent of every poison tick - but the tick was never counted as a shrugged-off blow. The Records counter for wasted hits and its one teaching line only fired for the swing itself, so a kill earned entirely by resisted poison left both at zero. Applying a resisted burn or poison now counts it the same way, once per application and never twice for the same hit.",
+    changes: [
+      { tag: "fixed", text: "A burn or poison a creature shrugs off now counts on the Records page, and the first one still teaches the rule." },
+      { tag: "fixed", text: "One application is tallied once, even when both the blow and its tick are shrugged off." },
+    ],
+  },
+  {
     version: "1.133.0",
     date: "January 1, 2027",
     title: "The junk filter now stays off when you turn it off",
