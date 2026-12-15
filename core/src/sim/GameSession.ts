@@ -740,8 +740,8 @@ export class GameSession {
     // A big burst pays a small bonus on top, so chaining bodies is worth doing on purpose.
     const bonus = BURST_GOLD[count] ?? 0;
     if (bonus > 0) {
-      this.gainGold(bonus);
-      this.emit({ type: "log", text: `${BURST_LABELS[count]} ${bonus} gold in one breath.`, tone: "good" });
+      const gained = this.gainGold(bonus);
+      if (gained > 0) this.emit({ type: "log", text: `${BURST_LABELS[count]} ${gained} gold in one breath.`, tone: "good" });
     }
   }
 
@@ -1588,6 +1588,12 @@ export class GameSession {
     const py = wall.ty * this.zone.tileHeight + this.zone.tileHeight / 2;
     if (length(hitX - px, hitY - py) > 48) return false;
     if (!crit && damage < 40) return false;
+    // The cache inside pays up to 120 gold once. A purse that would clip it
+    // leaves the wall shut, so the find waits instead of being spent cheap.
+    if (this.purseWouldClip(120)) {
+      this.emit({ type: "log", text: "Something shifts behind the loose stones, but your purse cannot hold its gold. Spend some first - the wall will keep.", tone: "info" });
+      return false;
+    }
     this.zone.blocked[wall.ty * this.zone.width + wall.tx] = false;
     this.save.secretWalls.push(wall.id);
     this.secretWall = null;
@@ -5523,9 +5529,15 @@ export class GameSession {
     if (choice === "kind") {
       relationships[npcId] = Math.min(10, current + 1);
       if (!this.save.npcKindRewards.includes(npcId)) {
-        this.save.npcKindRewards.push(npcId);
-        const gained = this.gainGold(5);
-        this.emit({ type: "log", text: gained > 0 ? "They appreciate your kindness. +5 gold." : "They appreciate your kindness.", tone: "good" });
+        if (this.purseWouldClip(5)) {
+          // A full purse would burn this one-time thanks for no gold at all.
+          // Keep it: the next kind word, purse lighter, collects it.
+          this.emit({ type: "log", text: "They appreciate your kindness.", tone: "good" });
+        } else {
+          this.save.npcKindRewards.push(npcId);
+          const gained = this.gainGold(5);
+          this.emit({ type: "log", text: gained > 0 ? "They appreciate your kindness. +5 gold." : "They appreciate your kindness.", tone: "good" });
+        }
       } else {
         this.emit({ type: "log", text: "They appreciate your kind words.", tone: "good" });
       }

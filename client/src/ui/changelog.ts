@@ -21,6 +21,17 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.125.0",
+    date: "January 1, 2027",
+    title: "The last one-time purses close themselves too",
+    summary: "Two more one-time gold payouts were still spent cheap at a near-full purse. Breaking open a secret wall paid its cache of up to 120 gold once, clipped to whatever room was left, while the wall itself was gone for good - now the wall stays shut, with a line in the log, until some gold is spent. And a kind word to a villager paid its five gold once per person: at a full purse the thanks was marked spent and paid nothing, so the next kind word earned nothing either. The trust still rises, but the five gold now waits for a later kind word. The multi-kill bonus line also now reports gold actually gained instead of promising the full amount at a full purse.",
+    changes: [
+      { tag: "fixed", text: "A secret wall at a near-full purse stays shut instead of breaking open once and clipping its gold cache. Spend some gold, then crack it again." },
+      { tag: "fixed", text: "A kind word at a full purse keeps its five-gold thanks for the next one, instead of marking it spent for nothing." },
+      { tag: "fixed", text: "The multi-kill bonus line now says how much gold actually landed, and says nothing when the purse is full." },
+    ],
+  },
+  {
     version: "1.124.0",
     date: "January 1, 2027",
     title: "A nearly full purse no longer clips a reward you claim once",
