@@ -21,6 +21,16 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.136.0",
+    date: "January 1, 2027",
+    title: "The XP bar flashes when you gain XP",
+    summary: "Every kill paid its XP into an announcement the screen never read: gold landing got its coin ting, but XP just crept the bar up in silence, so a gain was easy to miss entirely. The XP bar now brightens briefly whenever XP lands - throttled like the coin sound, so a pack going down does not flicker it non-stop - and the flash respects reduced-motion settings.",
+    changes: [
+      { tag: "improved", text: "Gaining XP now flashes the XP bar, so you can feel every kill's reward land." },
+      { tag: "improved", text: "Rapid gains flash at most about seven times a second, and never at all when reduced motion is on." },
+    ],
+  },
+  {
     version: "1.135.0",
     date: "January 1, 2027",
     title: "Deed and arena gold now pays through the purse, honestly",

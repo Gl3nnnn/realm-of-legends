@@ -226,6 +226,7 @@ export class UIManager {
   private lastMinimap = 0;
   private lastHitSound = 0;
   private lastCoinSound = 0;
+  private lastXpPulse = 0;
   private lastPickupSound = 0;
   private persistTimer: number | null = null;
   private panelOpener: HTMLElement | null = null;
@@ -3780,6 +3781,20 @@ export class UIManager {
           if (now - this.lastCoinSound > 120) {
             this.lastCoinSound = now;
             this.sfx.coin();
+          }
+          break;
+        }
+        case "xp": {
+          // Gold tings and the XP bar used to creep in silence: every kill paid XP into
+          // an event nobody read. Restart the bar's glow so a gain is felt, throttled
+          // like the coin so a pack going down does not flicker it non-stop.
+          const now = performance.now();
+          if (now - this.lastXpPulse > 150) {
+            this.lastXpPulse = now;
+            const fill = this.dom.xpFill;
+            fill.classList.remove("xp-pulse");
+            void fill.offsetWidth;
+            fill.classList.add("xp-pulse");
           }
           break;
         }

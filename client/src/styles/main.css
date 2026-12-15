@@ -1057,6 +1057,22 @@ input[type="text"]:focus {
   font-size: 6px;
 }
 
+/* A kill's XP lands with a brief brightening of the bar, so the gain reads at a glance. */
+.bar.xp .bar-fill.xp-pulse {
+  animation: xpPulse 0.6s ease-out;
+}
+
+@keyframes xpPulse {
+  0% { filter: brightness(2); }
+  100% { filter: brightness(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bar.xp .bar-fill.xp-pulse {
+    animation: none;
+  }
+}
+
 .bar.boss {
   height: 13px;
 }
