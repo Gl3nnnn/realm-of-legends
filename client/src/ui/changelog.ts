@@ -21,6 +21,16 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.142.0",
+    date: "January 1, 2027",
+    title: "You cannot soften a boss from the Settings page either",
+    summary: "Difficulty and Torment re-scale every monster at once - a boss's health drops on the spot and its next blow lands softer. Opening Settings beside a boss paused the fight, so the boss could be dropped to Story, fought at a sliver of health, then raised again for the full reward. Both switches now hold while a boss is near or a Ring run is live, the same hold recall and fast travel already had.",
+    changes: [
+      { tag: "fixed", text: "Difficulty can no longer be lowered beside a live boss to soften its health and damage." },
+      { tag: "fixed", text: "Torment changes hold during a boss fight and inside a Ring run; both work again once clear." },
+    ],
+  },
+  {
     version: "1.141.0",
     date: "January 1, 2027",
     title: "Torment now follows you into every zone",

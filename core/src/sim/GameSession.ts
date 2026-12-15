@@ -829,9 +829,29 @@ export class GameSession {
     };
   }
 
+  /**
+   * Whether the scaling rules are locked for now. Difficulty and Torment rescale every
+   * monster at once - health immediately, attack on the next blow - so changing them
+   * beside a live boss would soften the fight, and raising them again before the killing
+   * blow would pay the full reward for a weakened fight. The same holds inside a Ring
+   * run, whose monsters are the prize being chased. True (and logged) when locked.
+   */
+  private scalingLocked(): boolean {
+    if (this.bossNearby) {
+      this.emit({ type: "log", text: "Something will not let you change that mid-fight. Finish it first.", tone: "bad" });
+      return true;
+    }
+    if (this.runActive) {
+      this.emit({ type: "log", text: "Finish or leave the run first.", tone: "bad" });
+      return true;
+    }
+    return false;
+  }
+
   setDifficulty(difficulty: CharacterSave["difficulty"]): boolean {
     if (this.dead) return false;
     if (!["story", "normal", "nightmare"].includes(difficulty)) return false;
+    if (this.scalingLocked()) return false;
     this.save.difficulty = difficulty;
     this.rescaleAllMonsters();
     this.emit({ type: "log", text: `Difficulty set to ${difficulty}.`, tone: "info" });
@@ -2899,6 +2919,7 @@ export class GameSession {
    */
   setTorment(tier: number): boolean {
     if (this.dead) return false;
+    if (this.scalingLocked()) return false;
     const wanted = Math.max(0, Math.min(TORMENT_TIERS.length - 1, Math.floor(tier)));
     const open = this.tormentUnlocked;
     if (wanted > open) {
