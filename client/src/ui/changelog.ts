@@ -21,6 +21,15 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.126.0",
+    date: "January 1, 2027",
+    title: "Fast travel can no longer skip a boss fight",
+    summary: "Recall has always refused during a boss fight - something will not let you leave - but fast travel never got the same hold. Opening the map beside a boss and picking a visited zone walked straight out of the arena, skipping the fight for free. Fast travel now shares recall's boss hold: near a live boss it refuses with the same line, and works again the moment you are clear of it.",
+    changes: [
+      { tag: "fixed", text: "Fast travel from the map or a gold door now refuses while a boss is close, just like recall. Deal with the boss first, then travel." },
+    ],
+  },
+  {
     version: "1.125.0",
     date: "January 1, 2027",
     title: "The last one-time purses close themselves too",

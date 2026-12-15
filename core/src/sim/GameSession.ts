@@ -679,6 +679,11 @@ export class GameSession {
     return Math.max(0, this.recallBlockedUntil - this.elapsed);
   }
 
+  /** Whether a live boss is close enough to hold the hero here. Shared by recall and fast travel. */
+  private get bossNearby(): boolean {
+    return this.monsters.some((monster) => monster.state !== "dead" && getMonster(monster.defId).boss && length(this.save.x - monster.x, this.save.y - monster.y) < 320);
+  }
+
   /**
    * Why a recall would be refused, or "ready". The HUD chip and `recallHome` both read this, so
    * what the button claims and what it does can never drift apart.
@@ -686,8 +691,7 @@ export class GameSession {
   get recallBlock(): "ready" | "dead" | "cooldown" | "boss" | "home" {
     if (this.dead) return "dead";
     if (this.elapsed < this.recallBlockedUntil) return "cooldown";
-    const nearBoss = this.monsters.some((monster) => monster.state !== "dead" && getMonster(monster.defId).boss && length(this.save.x - monster.x, this.save.y - monster.y) < 320);
-    if (nearBoss) return "boss";
+    if (this.bossNearby) return "boss";
     if (this.save.zone === "village") return "home";
     return "ready";
   }
@@ -5370,6 +5374,11 @@ export class GameSession {
     }
     const target = ZONES[zoneId];
     if (!target) return false;
+    // A boss fight cannot be skipped by fast travel either - the same hold recall uses.
+    if (this.bossNearby) {
+      this.emit({ type: "log", text: "Something will not let you leave. Deal with it first.", tone: "bad" });
+      return false;
+    }
     this.save.zone = zoneId;
     this.save.x = target.spawn.x;
     this.save.y = target.spawn.y;
