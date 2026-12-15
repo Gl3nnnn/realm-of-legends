@@ -21,6 +21,16 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.117.0",
+    date: "January 1, 2027",
+    title: "The shield holds against poison too",
+    summary: "A shield soaked every blow in front of you - except the poison or burn already ticking on your skin, which subtracted health straight past it. The shield now stands in front of those ticks too, exactly as the Words page says it should.",
+    changes: [
+      { tag: "fixed", text: "Poison and burn ticks now pay into your shield first and only reach your health once the shield is spent, like any other damage." },
+      { tag: "improved", text: "The status ticking that runs every frame for every creature no longer builds throwaway lists to count and clear itself." },
+    ],
+  },
+  {
     version: "1.116.0",
     date: "January 1, 2027",
     title: "A targeted shot finds its mark",

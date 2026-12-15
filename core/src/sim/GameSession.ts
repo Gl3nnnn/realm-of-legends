@@ -1315,27 +1315,45 @@ export class GameSession {
   }
 
   private tickStatuses(dt: number): void {
-    const playerDot = this.statuses
-      .filter((s) => s.kind === "poison" || s.kind === "burn")
-      .reduce((sum, s) => sum + s.value * Math.min(dt, Math.max(0, s.remaining)), 0);
-    for (const status of this.statuses) status.remaining -= dt;
-    if (playerDot > 0 && !this.dead) {
-      this.save.hp = Math.max(0, this.save.hp - playerDot);
-      if (this.save.hp <= 0) this.killPlayer("Venom");
+    // One pass, no throwaway arrays: this runs for every creature on every frame, so it
+    // counts its ticks and sheds the spent ones in place instead of filtering twice.
+    let playerDot = 0;
+    let kept = 0;
+    for (const status of this.statuses) {
+      if (status.kind === "poison" || status.kind === "burn") {
+        playerDot += status.value * Math.min(dt, Math.max(0, status.remaining));
+      }
+      status.remaining -= dt;
+      if (status.remaining > 0) this.statuses[kept++] = status;
     }
-    this.statuses = this.statuses.filter((s) => s.remaining > 0);
+    this.statuses.length = kept;
+    if (playerDot > 0 && !this.dead) {
+      // The shield soaks a ticking poison or burn exactly like a blow. The glossary promises
+      // the shield is a cushion in front of health, and a tick that walked straight past it
+      // broke that promise while the numbers on screen told a different story.
+      const absorbed = Math.min(this.shield, playerDot);
+      this.shield -= absorbed;
+      const hurt = playerDot - absorbed;
+      if (hurt > 0) {
+        this.save.hp = Math.max(0, this.save.hp - hurt);
+        if (this.save.hp <= 0) this.killPlayer("Venom");
+      }
+    }
     for (const monster of this.monsters) {
       if (monster.state === "dead") continue;
-      const damage = monster.statuses
-        .filter((s) => s.kind === "burn" || s.kind === "poison")
-        .reduce((sum, s) => {
-          // A burn ticks as the element that lit it and a poison ticks as poison, so the
-          // same weakness and resistance that shape a swing also shape what is still burning.
-          const element = this.elementFactor(monster.defId, s.element ?? (s.kind === "burn" ? "fire" : "poison"));
-          return sum + s.value * Math.min(dt, Math.max(0, s.remaining)) * element;
-        }, 0);
-      for (const status of monster.statuses) status.remaining -= dt;
-      monster.statuses = monster.statuses.filter((s) => s.remaining > 0);
+      let damage = 0;
+      kept = 0;
+      for (const status of monster.statuses) {
+        // A burn ticks as the element that lit it and a poison ticks as poison, so the
+        // same weakness and resistance that shape a swing also shape what is still burning.
+        if (status.kind === "burn" || status.kind === "poison") {
+          const element = this.elementFactor(monster.defId, status.element ?? (status.kind === "burn" ? "fire" : "poison"));
+          damage += status.value * Math.min(dt, Math.max(0, status.remaining)) * element;
+        }
+        status.remaining -= dt;
+        if (status.remaining > 0) monster.statuses[kept++] = status;
+      }
+      monster.statuses.length = kept;
       if (damage > 0) {
         monster.hp -= damage;
         if (monster.hp <= 0) this.killMonster(monster);
