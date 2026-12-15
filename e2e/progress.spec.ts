@@ -36,7 +36,12 @@ async function createHero(page: import("@playwright/test").Page, name: string) {
   }
   await expect(intro).toHaveCount(0);
   await expect(page.locator("#hud")).toBeVisible();
-  await page.locator("#tutorial-close").click();
+  // The first-steps box appears a moment after the HUD, once the intro has fully cleared, so a
+  // click that arrives too early waits for nothing and only fails later with a vaguer error.
+  // Waiting for it first, then dismissing it, keeps every test on one clear path.
+  const closeTutorial = page.locator("#tutorial-close");
+  await closeTutorial.waitFor({ state: "visible" });
+  await closeTutorial.click();
 }
 
 test("a new hero starts with the first quest in the quest panel", async ({ page }) => {

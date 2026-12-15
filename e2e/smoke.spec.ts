@@ -73,7 +73,9 @@ test("loads, creates a hero, and opens the core panels", async ({ page }) => {
   await expect(page.locator("#hud-zone")).toHaveText("Eldoria Village");
   await expect(page.locator("#hud-cycle")).toHaveText("Normal");
   await expect(page.locator("#tutorial")).toBeVisible();
-  await page.locator("#tutorial-close").click();
+  const closeTutorial = page.locator("#tutorial-close");
+  await closeTutorial.waitFor({ state: "visible" });
+  await closeTutorial.click();
   await expect(page.locator("#tutorial")).toBeHidden();
 
   await page.locator("#hud-update-board").click();
@@ -137,7 +139,9 @@ test("rebinds and restores keys from settings", async ({ page }) => {
   await page.locator("#char-name").fill("Bind Hero");
   await page.locator('[data-action="create-character"]').click();
   await skipIntro(page);
-  await page.locator("#tutorial-close").click();
+  const closeTutorial = page.locator("#tutorial-close");
+  await closeTutorial.waitFor({ state: "visible" });
+  await closeTutorial.click();
   await page.locator('[data-panel="settings"]').click();
 
   const quick1 = page.locator('[data-action="rebind-key"][data-key="quick1"]');
@@ -190,7 +194,9 @@ test("enables touch controls for touch-capable players", async ({ page }) => {
   await page.locator("#char-name").fill("Touch Hero");
   await page.locator('[data-action="create-character"]').click();
   await skipIntro(page);
-  await page.locator("#tutorial-close").click();
+  const closeTutorial = page.locator("#tutorial-close");
+  await closeTutorial.waitFor({ state: "visible" });
+  await closeTutorial.click();
 
   await page.locator('[data-panel="settings"]').click();
   await page.locator("#touch-toggle").check();
@@ -241,7 +247,9 @@ test.describe("phone HUD", () => {
     await page.locator("#char-name").fill("Phone Hero");
     await page.locator('[data-action="create-character"]').click();
     await skipIntro(page);
-    await page.locator("#tutorial-close").click();
+    const closeTutorial = page.locator("#tutorial-close");
+  await closeTutorial.waitFor({ state: "visible" });
+  await closeTutorial.click();
 
     const viewport = page.viewportSize();
     expect(viewport).not.toBeNull();
@@ -289,7 +297,9 @@ test("minimap toggle updates its visibility and accessible state", async ({ page
   await page.locator("#char-name").fill("Map Hero");
   await page.locator('[data-action="create-character"]').click();
   await skipIntro(page);
-  await page.locator("#tutorial-close").click();
+  const closeTutorial = page.locator("#tutorial-close");
+  await closeTutorial.waitFor({ state: "visible" });
+  await closeTutorial.click();
 
   const toggle = page.locator("#minimap-toggle");
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
@@ -308,7 +318,9 @@ test("journal navigation and modal keyboard focus are accessible", async ({ page
   await page.locator("#char-name").fill("Focus Hero");
   await page.locator('[data-action="create-character"]').click();
   await skipIntro(page);
-  await page.locator("#tutorial-close").click();
+  const closeTutorial = page.locator("#tutorial-close");
+  await closeTutorial.waitFor({ state: "visible" });
+  await closeTutorial.click();
 
   await page.locator('[data-panel="quests"]').click();
   await expect(page.getByRole("navigation", { name: "Journal sections" })).toBeVisible();
@@ -335,7 +347,9 @@ test("the new journal pages open and their search boxes answer", async ({ page }
   await page.locator("#char-name").fill("Codex Hero");
   await page.locator('[data-action="create-character"]').click();
   await skipIntro(page);
-  await page.locator("#tutorial-close").click();
+  const closeTutorial = page.locator("#tutorial-close");
+  await closeTutorial.waitFor({ state: "visible" });
+  await closeTutorial.click();
 
   await page.locator('[data-panel="quests"]').click();
   const nav = page.getByRole("navigation", { name: "Journal sections" });

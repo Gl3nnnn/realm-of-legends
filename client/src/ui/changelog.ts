@@ -33,6 +33,20 @@ export const GAME_UPDATES: GameUpdate[] = [
     ],
   },
   {
+    version: "1.113.1",
+    date: "December 31, 2026",
+    title: "The floor keeps the good stuff",
+    summary: "A ceiling on the floor was added so a long session could not pile up drops for ever - but it took them in the order they landed, so a common herb could push a legendary off the ground.",
+    changes: [
+      { tag: "fixed", text: "A drop that would have faded on its own now goes first when the floor is full. Rare, epic and legendary gear, and anything on your wish list, is never retired to make room for something ordinary." },
+      { tag: "fixed", text: "Only when the whole floor is gear that never fades does the oldest of those go instead, because the ceiling still has to hold. That is the one case where a rare can still go, and it takes forty permanent drops at once." },
+      { tag: "fixed", text: "A save written before the ceiling existed is trimmed the same way on load - commons first - instead of losing whatever happened to be oldest in the file." },
+      { tag: "fixed", text: "Two update entries shared the same version number, and the version is what marks an update as read. The second would never have shown to anyone who had already read the first." },
+      { tag: "fixed", text: "The browser tests clicked the first-steps box without waiting for it, which fails outright on a run where the box has not appeared yet. Every one of the eight places now waits first, which is what made the combat test flaky." },
+      { tag: "improved", text: "Proven by two new tests: the floor holds at its limit and keeps the newest drops, and a legendary survives being surrounded by forty commons." },
+    ],
+  },
+  {
     version: "1.112.0",
     date: "December 31, 2026",
     title: "Loading tips that know the game",
@@ -43,7 +57,7 @@ export const GAME_UPDATES: GameUpdate[] = [
     ],
   },
   {
-    version: "1.112.0",
+    version: "1.111.5",
     date: "December 31, 2026",
     title: "A ceiling on the floor",
     summary: "Gear worth chasing no longer fades - which meant a long session kept piling drops on the floor, in memory and in the save file.",

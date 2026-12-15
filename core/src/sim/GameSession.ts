@@ -941,8 +941,8 @@ export class GameSession {
     this.pets = [];
     this.loot = savedState?.loot ?? [];
     // A save written before the floor had a ceiling could hold more than it should, so the
-    // oldest drops are shed on the way in rather than trusting what is on disk.
-    if (this.loot.length > MAX_LOOT_DROPS) this.loot = this.loot.slice(-MAX_LOOT_DROPS);
+    // excess is shed on the way in - commons before rares - rather than trusting what is on disk.
+    while (this.loot.length > MAX_LOOT_DROPS) this.retireOneDrop();
     this.telegraphs = [];
     this.statuses = [];
     this.buffs = [];
@@ -3404,13 +3404,24 @@ export class GameSession {
   }
 
   /**
-   * Puts a drop on the floor, retiring the oldest once the zone holds too many. Rare gear
+   * Puts a drop on the floor, retiring one older drop once the zone holds too many. Rare gear
    * never fades, so a floor with no ceiling would keep every rare of a long session alive -
    * in memory, in the per-frame scan, and in the save file.
    */
   pushLoot(drop: GroundLoot): void {
-    if (this.loot.length >= MAX_LOOT_DROPS) this.loot.shift();
+    if (this.loot.length >= MAX_LOOT_DROPS) this.retireOneDrop();
     this.loot.push(drop);
+  }
+
+  /**
+   * Makes room for one more drop. The drops that would have faded on their own go first, oldest
+   * first, so a herb drawing its last breath can never push a legendary off the floor. Only when
+   * the whole floor is gear that never fades does the oldest of those go instead, because the
+   * ceiling still has to hold.
+   */
+  private retireOneDrop(): void {
+    const ordinary = this.loot.findIndex((drop) => !this.lootKeepsForever(drop));
+    this.loot.splice(ordinary >= 0 ? ordinary : 0, 1);
   }
 
   private updateLoot(dt: number): void {
