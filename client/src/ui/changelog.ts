@@ -21,6 +21,18 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.116.0",
+    date: "January 1, 2027",
+    title: "A targeted shot finds its mark",
+    summary: "Ricochet Shot and Eagle's Volley chose a creature for you, then flew to where it had been standing a moment ago. If it stepped aside mid-flight the shot whiffed, and the game told you it had missed.",
+    changes: [
+      { tag: "fixed", text: "A shot that picked a target now bends toward where that creature is, arcing after a strafing foe instead of sailing past the empty spot it left." },
+      { tag: "improved", text: "The bend is capped and the shot still only flies as far as its range, so a target that keeps running or ducks behind a wall can still outlast it." },
+      { tag: "improved", text: "Each hop of Ricochet Shot now chases the next creature it picked, instead of aiming at where that creature stood when the previous one died." },
+      { tag: "fixed", text: "Shots you aim yourself - basic attacks, Fireball, Multi-Shot - are untouched. Leading a moving target is still your skill, and they still fly exactly where you pointed." },
+    ],
+  },
+  {
     version: "1.115.0",
     date: "January 1, 2027",
     title: "Repeats fold into a count",

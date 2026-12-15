@@ -118,6 +118,9 @@ export function castPoint(s: GameSession, ability: AbilityDef, point: Vec2): voi
         armorPiercing: effect.armorPiercing,
         ricochetsRemaining: effect.ricochets,
         hitTargets: [],
+        // This shot chose a creature, so it follows that creature rather than the
+        // ground it stood on when the key was pressed.
+        targetUid: target?.uid,
       });
     });
   }

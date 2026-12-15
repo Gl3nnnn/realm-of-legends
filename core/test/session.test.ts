@@ -214,6 +214,73 @@ describe("combat", () => {
     expect(projectile.hit).toBe(true);
   });
 
+  it("bends a targeted shot after a strafing target instead of flying to its old spot", () => {
+    const session = forestSession("gunslinger");
+    session.zone.blocked.fill(false);
+    for (const monster of session.monsters) monster.state = "dead";
+    session.save.x = 100;
+    session.save.y = 360;
+    const target = session.monsters.find((monster) => monster.defId === "slime")!;
+    target.x = 240;
+    target.y = 360;
+    target.spawnX = target.x;
+    target.spawnY = target.y;
+    target.state = "idle";
+    target.wanderTimer = 100;
+    target.wanderX = target.x;
+    target.wanderY = target.y;
+    const projectile: ProjectileInstance = {
+      uid: "test-tracking-projectile",
+      abilityId: "test",
+      x: 120,
+      y: 360,
+      dirX: 1,
+      dirY: 0,
+      speed: 500,
+      ttl: 1,
+      radius: 6,
+      damage: 1000,
+      crit: 0,
+      damageType: "physical",
+      color: "#ffffff",
+      statuses: [],
+      owner: "player",
+      targetUid: target.uid,
+    };
+    session.projectiles.push(projectile);
+
+    // The slime sidesteps hard between frames; a straight shot down the old line passes wide.
+    for (let i = 0; i < 30 && session.projectiles.length > 0; i += 1) {
+      target.y += 9;
+      session.step(0.05, IDLE);
+    }
+
+    expect(projectile.hit).toBe(true);
+    expect(target.hp).toBeLessThan(target.maxHp!);
+  });
+
+  it("point-targeted shots remember their target, direction shots do not", () => {
+    const save = saveIn("forest", "gunslinger");
+    save.level = 5;
+    save.x = 100;
+    save.y = 360;
+    const session = new GameSession(save);
+    session.zone.blocked.fill(false);
+    for (const monster of session.monsters) monster.state = "dead";
+    const target = session.monsters.find((monster) => monster.defId === "slime")!;
+    target.x = 240;
+    target.y = 360;
+    target.state = "idle";
+
+    expect(session.castAbility("ricochet_shot", { x: target.x, y: target.y })).toBe(true);
+    expect(session.projectiles[0]?.targetUid).toBe(target.uid);
+
+    const archer = forestSession("archer");
+    archer.zone.blocked.fill(false);
+    expect(archer.castAbility("basic", { x: archer.save.x + 200, y: archer.save.y })).toBe(true);
+    expect(archer.projectiles[0]?.targetUid).toBeUndefined();
+  });
+
   it("damages a monster only once when a projectile overlaps it across steps", () => {
     const session = forestSession("archer");
     session.zone.blocked.fill(false);

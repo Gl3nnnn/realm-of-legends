@@ -3316,6 +3316,25 @@ export class GameSession {
       const startX = projectile.x;
       const startY = projectile.y;
       const travelTime = Math.min(dt, Math.max(0, projectile.ttl));
+      // A shot that picked a target bends toward where that creature is now. The turn
+      // is capped, so it arcs after a strafing creature instead of snapping onto it,
+      // and its remaining flight time still limits how far it can chase.
+      if (projectile.targetUid && travelTime > 0) {
+        const prey = this.monsters.find((monster) => monster.uid === projectile.targetUid && monster.state !== "dead");
+        if (prey) {
+          const dx = prey.x - projectile.x;
+          const dy = prey.y - projectile.y;
+          if (length(dx, dy) > 0.001) {
+            const current = Math.atan2(projectile.dirY, projectile.dirX);
+            const wanted = Math.atan2(dy, dx);
+            const delta = Math.atan2(Math.sin(wanted - current), Math.cos(wanted - current));
+            const maxTurn = 12 * travelTime;
+            const angle = current + Math.max(-maxTurn, Math.min(maxTurn, delta));
+            projectile.dirX = Math.cos(angle);
+            projectile.dirY = Math.sin(angle);
+          }
+        }
+      }
       projectile.ttl = Math.max(0, projectile.ttl - dt);
       const endX = startX + projectile.dirX * projectile.speed * travelTime;
       const endY = startY + projectile.dirY * projectile.speed * travelTime;
@@ -3364,6 +3383,7 @@ export class GameSession {
                   missLogged: false,
                   ricochetsRemaining: projectile.ricochetsRemaining - 1,
                   hitTargets,
+                  targetUid: next.uid,
                 });
               }
             }

@@ -339,6 +339,13 @@ export interface ProjectileInstance {
   armorPiercing?: boolean;
   ricochetsRemaining?: number;
   hitTargets?: string[];
+  /**
+   * The creature this shot was aimed at when it was fired (point-targeted skills and
+   * ricochet hops). The shot bends toward where that creature now is, with a capped
+   * turn, instead of flying to the empty spot it occupied at cast time. Direction-aimed
+   * shots leave this unset: leading a moving target is the player's skill there.
+   */
+  targetUid?: string;
 }
 
 export interface GroundLoot {
