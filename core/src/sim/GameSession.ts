@@ -302,6 +302,11 @@ export class GameSession {
   private bloodMoonPhase: "calm" | "warning" | "rising" = "calm";
   private zoneStates = new Map<string, { monsters: MonsterInstance[]; loot: GroundLoot[] }>();
   private zoneLoaded = false;
+  /**
+   * Every kill leaves a body behind, and a body that never comes back never stops
+   * being walked past. Counted down here so the sweep can go round after the fights.
+   */
+  private cullTimer = 0;
 
   constructor(save: CharacterSave) {
     this.save = save;
@@ -1276,8 +1281,28 @@ export class GameSession {
     this.updateTelegraphs(clamped);
     this.perfectDodgeTimer = Math.max(0, this.perfectDodgeTimer - clamped);
     this.updateLoot(clamped);
+    this.cullBodies(clamped);
     this.clampSave();
     return this.drainEvents();
+  }
+
+  /**
+   * Takes the dead off the field. A body is kept while it still has a respawn timer
+   * running; everything else is gone. That matters twice over — a killed monster
+   * otherwise stayed in the list for the rest of the run, and every dead entry was
+   * searched again on every frame by the target picking.
+   */
+  private cullBodies(dt: number): void {
+    this.cullTimer += dt;
+    if (this.cullTimer < 0.5) return;
+    this.cullTimer = 0;
+    const keep: MonsterInstance[] = [];
+    for (const monster of this.monsters) {
+      const finished = monster.state === "dead" && !(monster.respawnTimer > 0);
+      if (!finished) keep.push(monster);
+    }
+    // Only pay the copy when something actually left, so an empty field stays still.
+    if (keep.length !== this.monsters.length) this.monsters = keep;
   }
 
   private emitTime(_dt: number): void {
@@ -1676,7 +1701,8 @@ export class GameSession {
 
       const playerDist = length(player.x - monster.x, player.y - monster.y);
       const leashDist = length(monster.spawnX - monster.x, monster.spawnY - monster.y);
-      if (leashDist > def.leashRadius) {
+      // A fleeing imp is already leaving; dragging it back to its post would cancel the chase.
+      if (monster.state !== "flee" && leashDist > def.leashRadius) {
         monster.state = "return";
       } else if (monster.state === "idle" && playerDist <= def.aggroRadius && !this.dead) {
         monster.state = "chase";
