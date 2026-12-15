@@ -225,6 +225,14 @@ export class GameSession {
   /** Everything that has hurt the hero since the last recovery, newest last. */
   private hitLedger: { source: string; damage: number; type: DamageType }[] = [];
   /**
+   * Ticking damage held back until it adds up to a whole point, so the ledger records
+   * one honest line for a poison instead of forty empty ones. The source and element
+   * follow whichever tick hurt most recently, and a death flushes whatever is held.
+   */
+  private dotLedgerHeld = 0;
+  private dotLedgerSource = "";
+  private dotLedgerType: DamageType = "poison";
+  /**
    * The lifetime counters as they stood when this sitting began, so the Journal
    * can show what the last few hours actually added instead of only totals.
    */
@@ -1318,10 +1326,16 @@ export class GameSession {
     // One pass, no throwaway arrays: this runs for every creature on every frame, so it
     // counts its ticks and sheds the spent ones in place instead of filtering twice.
     let playerDot = 0;
+    let poisonDot = 0;
+    let burnDot = 0;
+    let burnElement: DamageType = "fire";
     let kept = 0;
     for (const status of this.statuses) {
       if (status.kind === "poison" || status.kind === "burn") {
-        playerDot += status.value * Math.min(dt, Math.max(0, status.remaining));
+        const tick = status.value * Math.min(dt, Math.max(0, status.remaining));
+        playerDot += tick;
+        if (status.kind === "poison") poisonDot += tick;
+        else { burnDot += tick; burnElement = status.element ?? "fire"; }
       }
       status.remaining -= dt;
       if (status.remaining > 0) this.statuses[kept++] = status;
@@ -1336,7 +1350,28 @@ export class GameSession {
       const hurt = playerDot - absorbed;
       if (hurt > 0) {
         this.save.hp = Math.max(0, this.save.hp - hurt);
-        if (this.save.hp <= 0) this.killPlayer("Venom");
+        // A tick that reaches health breaks the chain and the clean streak exactly like
+        // a blow does, and lands in the death ledger under its own name. Without this a
+        // poisoned hero kept a "flawless" streak, and a burn death was credited to Venom.
+        const burning = burnDot >= poisonDot;
+        const source = burning ? "Burn" : "Poison";
+        this.lastCombat = this.elapsed;
+        this.breakCombo();
+        this.resetKillStreak();
+        this.dotLedgerHeld += hurt;
+        this.dotLedgerSource = source;
+        this.dotLedgerType = burning ? burnElement : "poison";
+        if (this.dotLedgerHeld >= 1) {
+          this.rememberHit(this.dotLedgerSource, this.dotLedgerHeld, this.dotLedgerType);
+          this.dotLedgerHeld = 0;
+        }
+        if (this.save.hp <= 0) {
+          if (this.dotLedgerHeld > 0) {
+            this.rememberHit(this.dotLedgerSource, Math.max(1, this.dotLedgerHeld), this.dotLedgerType);
+            this.dotLedgerHeld = 0;
+          }
+          this.killPlayer(source);
+        }
       }
     }
     for (const monster of this.monsters) {

@@ -21,6 +21,17 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.118.0",
+    date: "January 1, 2027",
+    title: "Poison breaks your streak now",
+    summary: "A ticking poison or burn quietly ate your health while your combo chain and your clean kill streak carried on as if nothing had touched you - and if the burn finished you, the death card blamed Venom.",
+    changes: [
+      { tag: "fixed", text: "A poison or burn tick that reaches your health now breaks the combo and ends the clean streak, exactly like a blow does. Ticks your shield soaks up still count as a clean fight." },
+      { tag: "fixed", text: "Ticking damage is written into the death ledger under its own name - Poison or Burn - so the death card teaches the right lesson." },
+      { tag: "improved", text: "Fractional ticks are held until they add up to a whole point, so the ledger gets one honest line for a poison instead of a row of zeroes." },
+    ],
+  },
+  {
     version: "1.117.0",
     date: "January 1, 2027",
     title: "The shield holds against poison too",
