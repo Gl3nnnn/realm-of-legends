@@ -5264,6 +5264,12 @@ export class GameSession {
     const gift = FRIEND_GIFTS[npcId];
     const npc = NPCS[npcId];
     if (!gift || !npc) return false;
+    // At full standing a gift buys nothing, so it is refused rather than eaten:
+    // the panel's button only knows whether the gift is held, not whether it helps.
+    if ((this.save.relationships[npcId] ?? 0) >= 10) {
+      this.emit({ type: "log", text: `${npc.name} already trusts you completely. A gift would go to waste.`, tone: "info" });
+      return false;
+    }
     if (this.countItem(gift.itemId) < gift.qty) {
       const name = ITEMS[gift.itemId]?.name ?? gift.itemId;
       this.emit({ type: "log", text: `${npc.name} wants ${gift.qty}x ${name}, and you have ${this.countItem(gift.itemId)}.`, tone: "bad" });

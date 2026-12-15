@@ -21,6 +21,15 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.144.0",
+    date: "January 1, 2027",
+    title: "A villager at full trust refuses your gift",
+    summary: "Handing a gift to a villager who already trusts you completely ate the gift anyway: their standing stayed at the maximum, the thanks still played, and the item was gone. A gift at full standing is now refused politely, and your gemstone (or herb, or iron ore) stays in the bag.",
+    changes: [
+      { tag: "fixed", text: "Gifts are refused at the maximum relationship instead of being consumed for no gain." },
+    ],
+  },
+  {
     version: "1.143.0",
     date: "January 1, 2027",
     title: "The ring cannot be restarted from inside itself",
