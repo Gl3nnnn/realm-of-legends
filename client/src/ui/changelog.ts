@@ -21,6 +21,17 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.120.0",
+    date: "January 1, 2027",
+    title: "A full bag no longer eats a one-time prize",
+    summary: "An achievement prize, a daily reward, the collar your companion swapped off, and auto-salvaged ore could all be destroyed by a full bag while the game recorded the claim as paid - the Journey fix covered one door, and four more stood open behind it.",
+    changes: [
+      { tag: "fixed", text: "A daily or achievement prize that does not fit now drops at your feet with a line in the log, instead of vanishing while the claim is marked collected." },
+      { tag: "fixed", text: "Taking a gem out of a worn item now refuses while your bag is full - the gem stays in its socket instead of being destroyed. Free a square and the same tap works." },
+      { tag: "fixed", text: "Junk auto-salvage only converts a drop when the ore actually fits, so a full bag leaves the drop on the floor rather than destroying what it would have become." },
+    ],
+  },
+  {
     version: "1.119.0",
     date: "January 1, 2027",
     title: "A full bag no longer eats your Journey reward",

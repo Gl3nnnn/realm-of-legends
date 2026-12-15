@@ -2390,7 +2390,7 @@ export class GameSession {
     const reward = status.reward;
     const gold = this.gainGold(reward.gold);
     if (reward.xp > 0) this.gainXp(reward.xp);
-    if (reward.itemId) this.addItem(reward.itemId, 1);
+    if (reward.itemId) this.grantReward(reward.itemId, 1);
     this.save.dailyClaimedOn = status.key;
     this.save.dailyStreak = status.nextStreak;
     const itemNote = reward.itemId ? ` and ${getItem(reward.itemId).name}` : "";
@@ -2829,8 +2829,15 @@ export class GameSession {
     const stack = this.save.equipment[slot];
     const instance = stack?.instance;
     if (!stack || !instance?.gems || gemIndex < 0 || gemIndex >= instance.gems.length) return false;
-    const [gemId] = instance.gems.splice(gemIndex, 1);
+    const gemId = instance.gems[gemIndex];
     if (!gemId) return false;
+    // The gem only leaves the socket once the bag can take it - spliced out first, a full bag
+    // destroyed it outright, the same trap removePetGear already guards against.
+    if (!this.canAdd(gemId, 1)) {
+      this.emit({ type: "log", text: "Your bag is too full to take that gem out right now.", tone: "bad" });
+      return false;
+    }
+    instance.gems.splice(gemIndex, 1);
     instance.gems = instance.gems.length ? instance.gems : undefined;
     this.addItem(gemId, 1);
     this.emit({ type: "log", text: `Took the ${getGem(gemId)?.name ?? "gem"} out of ${getItem(stack.itemId).name}.`, tone: "info" });
@@ -2866,7 +2873,7 @@ export class GameSession {
     this.gainGold(reward.gold);
     if (reward.xp > 0) this.gainXp(reward.xp);
     const def = getItem(reward.itemId);
-    this.addItem(reward.itemId, 1);
+    this.grantReward(reward.itemId, 1);
     this.emit({ type: "log", text: `Collected the reward for ${getAchievement(id)?.name ?? "the deed"}: ${reward.gold} gold, ${reward.xp} xp and a ${def.name}.`, tone: "good" });
     return true;
   }
@@ -3056,7 +3063,7 @@ export class GameSession {
     }
     this.removeItem(itemId, 1);
     const previous = this.save.petGear?.[def.slot] ?? null;
-    if (previous) this.addItem(previous, 1);
+    if (previous) this.grantReward(previous, 1);
     this.save.petGear = { collar: this.save.petGear?.collar ?? null, charm: this.save.petGear?.charm ?? null };
     this.save.petGear[def.slot] = itemId;
     this.emit({ type: "log", text: `Your companion wears the ${def.name}. ${def.description}`, tone: "good" });
@@ -3525,7 +3532,9 @@ export class GameSession {
         // The junk filter pays junk out as ore on the spot, so the bag stops filling with
         // gear that was always going to be sold the moment it was picked up.
         const salvaged = this.autoSalvageJunk ? this.salvageInto(drop.itemId, drop.instance) : null;
-        if (salvaged) {
+        // Only salvage when the ore fits: converting first and asking later destroyed the
+        // salvage product outright whenever the bag was full.
+        if (salvaged && this.canAdd(salvaged.itemId, salvaged.qty)) {
           this.addItem(salvaged.itemId, salvaged.qty);
           this.emit({ type: "pickup", itemId: salvaged.itemId, qty: salvaged.qty });
           drop.ttl = 0;
@@ -4078,6 +4087,20 @@ export class GameSession {
       if (space >= qty) return true;
     }
     return space >= qty;
+  }
+
+  /**
+   * Grants a reward item that is paid exactly once - a daily prize, a deed's prize, a swapped
+   * collar. Whatever does not fit drops at the hero's feet instead of vanishing, the same mercy
+   * monster loot gets: the claim is already recorded by the time most of these run, so a plain
+   * addItem would destroy the reward with no way to earn it again.
+   */
+  private grantReward(itemId: string, qty: number): void {
+    const leftover = this.addItem(itemId, qty);
+    if (leftover > 0) {
+      this.pushLoot({ uid: this.nextUid("l"), itemId, qty: leftover, x: this.save.x, y: this.save.y, ttl: 120 });
+      this.emit({ type: "log", text: `Your bag is full - the ${getItem(itemId).name} drops at your feet.`, tone: "info" });
+    }
   }
 
   removeItem(itemId: string, qty: number): boolean {
