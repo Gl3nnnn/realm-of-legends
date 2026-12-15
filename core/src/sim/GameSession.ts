@@ -2466,10 +2466,17 @@ export class GameSession {
         ? Math.min(7, this.save.dailyStreak + 1)
         : 1
       : Math.max(1, this.save.dailyStreak);
+    // The streak on display is the one still alive: a missed day breaks it, so
+    // claiming today starts back at day 1 instead of extending the old count.
+    const streak = available
+      ? this.save.dailyClaimedOn === previousDayKey(key)
+        ? Math.max(1, this.save.dailyStreak)
+        : 0
+      : Math.max(1, this.save.dailyStreak);
     return {
       key,
       available,
-      streak: Math.max(1, this.save.dailyStreak),
+      streak,
       nextStreak,
       reward: dailyReward(nextStreak),
       lastClaimed: this.save.dailyClaimedOn,

@@ -21,6 +21,16 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.140.0",
+    date: "January 1, 2027",
+    title: "A missed day ends your daily streak on the card too",
+    summary: "The daily card kept showing your old streak count after a day went by unclaimed, right beside a button offering the day-1 reward. The count now shows the streak that is actually alive: claimed yesterday and it carries on, missed a day and it reads 'no streak yet' until you claim again.",
+    changes: [
+      { tag: "fixed", text: "A broken daily streak no longer displays its old count next to a day-1 reward." },
+      { tag: "fixed", text: "A live streak (claimed yesterday, or already collected today) still shows its true length." },
+    ],
+  },
+  {
     version: "1.139.0",
     date: "January 1, 2027",
     title: "An egg gives you nothing until it hatches",

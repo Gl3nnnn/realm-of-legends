@@ -1747,6 +1747,7 @@ export function seasonSection(session: GameSession): string {
   const rewardParts = [`${daily.reward.gold} gold`];
   if (daily.reward.xp > 0) rewardParts.push(`${daily.reward.xp} XP`);
   if (daily.reward.itemId) rewardParts.push(getItem(daily.reward.itemId).name);
+  const streakNote = daily.streak === 0 ? "no streak yet" : `streak ${daily.streak} day${daily.streak === 1 ? "" : "s"}`;
   return `<div class="journal-section" id="journal-season">
     <div class="qtitle">The Turning Week</div>
     <div class="weekly-card">
@@ -1760,7 +1761,7 @@ export function seasonSection(session: GameSession): string {
       </div>
     </div>
     <div class="daily-card ${daily.available ? "ready" : ""}">
-      <div class="daily-head"><strong>Daily reward</strong><span class="small muted">streak ${daily.streak} day${daily.streak === 1 ? "" : "s"}</span></div>
+      <div class="daily-head"><strong>Daily reward</strong><span class="small muted">${esc(streakNote)}</span></div>
       <div class="small muted">${esc(rewardParts.join(" - "))}</div>
       <button class="btn${daily.available ? "" : " ghost"}" data-action="claim-daily" ${daily.available ? "" : "disabled"}>${daily.available ? `Claim day ${daily.nextStreak}` : "Collected today"}</button>
     </div>
