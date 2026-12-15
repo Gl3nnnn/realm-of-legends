@@ -683,8 +683,10 @@ export class GameSession {
     return Math.max(0, this.recallBlockedUntil - this.elapsed);
   }
 
-  /** Whether a live boss is close enough to hold the hero here. Shared by recall and fast travel. */
-  private get bossNearby(): boolean {
+  /** Whether a live boss is close enough to hold the hero here. Shared by recall, fast travel
+   * and portal travel - every way out of the zone, so a boss fight cannot be skipped by any
+   * of them. Public because portal travel lives in world.ts. */
+  get bossNearby(): boolean {
     return this.monsters.some((monster) => monster.state !== "dead" && getMonster(monster.defId).boss && length(this.save.x - monster.x, this.save.y - monster.y) < 320);
   }
 

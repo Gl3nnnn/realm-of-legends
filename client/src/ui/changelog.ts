@@ -21,6 +21,15 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.128.0",
+    date: "January 1, 2027",
+    title: "A portal can no longer skip a boss fight either",
+    summary: "Recall and fast travel both refuse while a boss holds you - something will not let you leave - but walking onto a portal tile beside a boss still took you straight out of the zone, skipping the fight for free. Portal travel now shares the same hold: near a live boss the portal refuses with the same line, and works again once you have lured the boss off and it has returned to its ground.",
+    changes: [
+      { tag: "fixed", text: "Standing on a portal beside a live boss now refuses to travel, just like recall and fast travel. Deal with the boss first, then step through." },
+    ],
+  },
+  {
     version: "1.127.0",
     date: "January 1, 2027",
     title: "A run stays whole until you leave it properly",

@@ -14,6 +14,13 @@ export function travel(session: GameSession, portal: PortalDef): void {
     session.emit({ type: "log", text: "Finish or leave the run first.", tone: "bad" });
     return;
   }
+  // A boss fight cannot be skipped by stepping through a portal either - the same hold
+  // recall and fast travel use. Luring the boss off until it returns to its ground frees
+  // the way, exactly as it does for those.
+  if (session.bossNearby) {
+    session.emit({ type: "log", text: "Something will not let you leave. Deal with it first.", tone: "bad" });
+    return;
+  }
   session.save.zone = portal.targetZone;
   session.save.x = portal.targetX;
   session.save.y = portal.targetY;
