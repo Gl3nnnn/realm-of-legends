@@ -21,6 +21,16 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.129.0",
+    date: "January 1, 2027",
+    title: "A saved set wears the piece that was saved",
+    summary: "Wearing a saved loadout checked only the piece's name, never its level and never which copy it was. A second sword with the same name but weaker rolls would be worn while the game announced your saved set - and a piece you were not high enough level for failed to equip, yet the set still claimed success and swapped your quick slots. A saved set now looks for the exact piece (same rolled copy, same gems and temper) and checks every piece's level before changing anything: if the whole set cannot be worn, nothing is worn and you are told why.",
+    changes: [
+      { tag: "fixed", text: "Loadouts now match the exact saved piece by its roll, not just its name, so a different copy with the same name is never quietly worn." },
+      { tag: "fixed", text: "A set containing a piece above your level now refuses as a whole - nothing changes and your quick slots stay put - instead of half-wearing and announcing success." },
+    ],
+  },
+  {
     version: "1.128.0",
     date: "January 1, 2027",
     title: "A portal can no longer skip a boss fight either",

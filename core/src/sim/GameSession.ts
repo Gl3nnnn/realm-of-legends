@@ -3348,6 +3348,9 @@ export class GameSession {
   wearLoadout(index: number): boolean {
     const loadout = this.save.loadouts[index];
     if (!loadout) return false;
+    // Validate the whole set first, so a set that cannot be worn changes nothing
+    // instead of half-equipping and then claiming success.
+    const plan: number[] = [];
     for (const [slot, stack] of Object.entries(loadout.equipment) as [keyof CharacterSave["equipment"], ItemStack | undefined][]) {
       if (!stack) continue;
       const def = ITEMS[stack.itemId];
@@ -3355,15 +3358,31 @@ export class GameSession {
         this.emit({ type: "log", text: `You cannot wear ${def?.name ?? "that piece"} any more.`, tone: "bad" });
         return false;
       }
-      const worn = this.save.equipment[slot];
-      if (worn && worn.itemId === stack.itemId) continue;
-      // The piece has to exist somewhere: worn in another slot, or in the bag.
-      const bagIndex = this.save.inventory.findIndex((entry) => entry && entry.itemId === stack.itemId);
-      if (bagIndex < 0) {
-        this.emit({ type: "log", text: `${def.name} is no longer in your bag.`, tone: "bad" });
+      if (def.requiresLevel && this.save.level < def.requiresLevel) {
+        this.emit({ type: "log", text: `${def.name} needs level ${def.requiresLevel}.`, tone: "bad" });
         return false;
       }
-      this.equip(bagIndex);
+      // A rolled piece is a specific piece: another copy with the same name but
+      // different affixes, gems or temper is not the saved piece.
+      const uid = stack.instance?.uid;
+      const isSavedPiece = (entry: ItemStack | null | undefined) =>
+        Boolean(entry && entry.itemId === stack.itemId && (!uid || entry.instance?.uid === uid));
+      const worn = this.save.equipment[slot];
+      if (isSavedPiece(worn)) continue;
+      const bagIndex = this.save.inventory.findIndex(isSavedPiece);
+      if (bagIndex < 0) {
+        this.emit({ type: "log", text: `The saved ${def.name} is no longer in your bag.`, tone: "bad" });
+        return false;
+      }
+      plan.push(bagIndex);
+    }
+    for (const bagIndex of plan) {
+      if (!this.equip(bagIndex)) {
+        const stack = this.save.inventory[bagIndex];
+        const name = stack ? ITEMS[stack.itemId]?.name ?? "that piece" : "that piece";
+        this.emit({ type: "log", text: `Could not wear ${name}.`, tone: "bad" });
+        return false;
+      }
     }
     this.save.quickSlots = [loadout.quickSlots[0], loadout.quickSlots[1]];
     this.emit({ type: "log", text: `Wearing "${loadout.name}".`, tone: "good" });
