@@ -2738,8 +2738,17 @@ export class GameSession {
     }
     const shards = this.save.descentShards;
     const gold = this.gainGold(shards * 20);
-    this.save.descentShards = 0;
-    this.emit({ type: "log", text: `Traded ${shards} shards for ${gold} gold.`, tone: "good" });
+    // A purse near its limit pays only part of the trade. Spend only the shards
+    // that gold actually bought, so the rest stay with the hero instead of vanishing.
+    const spent = Math.min(shards, Math.ceil(gold / 20));
+    this.save.descentShards = shards - spent;
+    if (gold <= 0) {
+      this.emit({ type: "log", text: "Your gold is already at its limit, so no shards were traded.", tone: "bad" });
+      return false;
+    }
+    const kept = shards - spent;
+    const keptNote = kept > 0 ? ` The other ${kept} shards stay with you.` : "";
+    this.emit({ type: "log", text: `Traded ${spent} shards for ${gold} gold.${keptNote}`, tone: "good" });
     return true;
   }
 
@@ -4540,6 +4549,10 @@ export class GameSession {
 
   /** Sell every stack that only the shop wants: materials and spare potions, never equipped gear. */
   sellAllMaterials(): number {
+    if (this.save.gold >= MAX_GOLD) {
+      this.emit({ type: "log", text: "Your gold is already at its limit. Nothing was sold.", tone: "bad" });
+      return 0;
+    }
     let gold = 0;
     let sold = 0;
     for (let i = 0; i < this.save.inventory.length; i += 1) {
@@ -4568,6 +4581,10 @@ export class GameSession {
    * rare. A full bag is the real boss of an action RPG, and this is the one-button broom.
    */
   sellAllJunk(): number {
+    if (this.save.gold >= MAX_GOLD) {
+      this.emit({ type: "log", text: "Your gold is already at its limit. Nothing was sold.", tone: "bad" });
+      return 0;
+    }
     let gold = 0;
     let sold = 0;
     let skipped = 0;

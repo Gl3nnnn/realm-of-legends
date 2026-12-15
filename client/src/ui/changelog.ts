@@ -21,6 +21,16 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.122.0",
+    date: "January 1, 2027",
+    title: "A full purse no longer eats your shards or your stock",
+    summary: "Gold stops at 9,999,999, and two trades did not know that: cashing out Descent shards emptied the shard pouch even when the purse paid almost nothing for them, and selling every material or junk piece at a full purse destroyed the lot for zero gold. Selling one item by hand already refused - the bulk buttons and the shard trade just never got the same guard.",
+    changes: [
+      { tag: "fixed", text: "Selling all materials or all junk gear now refuses while your gold is at its limit, with a line in the log saying nothing was sold." },
+      { tag: "fixed", text: "Trading shards for gold now spends only the shards the gold actually bought. Near the limit the rest stay in your pouch, and the log says how many were traded and how many remain." },
+    ],
+  },
+  {
     version: "1.121.0",
     date: "January 1, 2027",
     title: "Items found counts what you actually picked up",
