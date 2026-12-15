@@ -21,6 +21,16 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.119.0",
+    date: "January 1, 2027",
+    title: "A full bag no longer eats your Journey reward",
+    summary: "Claiming a Journey stop with a full bag quietly destroyed its potion reward while still marking the stop claimed and paying the gold - the one reward in the game that did not survive a full pack.",
+    changes: [
+      { tag: "fixed", text: "A Journey reward that does not fit in your bag now drops at your feet, with a line in the log saying so, instead of vanishing with the claim." },
+      { tag: "improved", text: "The claim now reads what the bag actually took, so no future reward can be lost the same silent way." },
+    ],
+  },
+  {
     version: "1.118.0",
     date: "January 1, 2027",
     title: "Poison breaks your streak now",

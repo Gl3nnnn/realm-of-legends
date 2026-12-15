@@ -2157,7 +2157,15 @@ export class GameSession {
       if (this.save.journeyClaimed >= stop.level) continue;
       this.save.journeyClaimed = stop.level;
       this.save.gold = Math.min(MAX_GOLD, this.save.gold + stop.gold);
-      if (stop.itemId) this.addItem(stop.itemId, 1);
+      if (stop.itemId) {
+        const leftover = this.addItem(stop.itemId, 1);
+        // A full bag must not quietly destroy the reward: what did not fit drops at the
+        // hero's feet, the same mercy monster loot gets, instead of vanishing with the claim.
+        if (leftover > 0) {
+          this.pushLoot({ uid: this.nextUid("l"), itemId: stop.itemId, qty: leftover, x: this.save.x, y: this.save.y, ttl: 90 });
+          this.emit({ type: "log", text: "Your bag is full — the Journey reward drops at your feet.", tone: "info" });
+        }
+      }
       claimed += 1;
       this.emit({ type: "log", text: `Journey ${stop.level}: ${stop.label}. +${stop.gold} gold.`, tone: "good" });
     }
