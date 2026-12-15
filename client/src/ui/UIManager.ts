@@ -523,7 +523,7 @@ export class UIManager {
     this.buffSignature = "";
     this.minimapZone = null;
     this.logLines = [];
-    this.dom.log.innerHTML = "";
+    this.dom.log.replaceChildren();
     this.showTutorialIfNeeded();
     this.refreshTouchVisibility();
     const opener = this.panelOpener;
@@ -3875,7 +3875,7 @@ export class UIManager {
     if (shouldPersist) this.schedulePersist();
   }
 
-  private logLines: { text: string; tone: string }[] = [];
+  private logLines: { text: string; tone: string; count: number }[] = [];
 
   /** Rarity ranking, so a drop can be compared without importing the screen table. */
   private static readonly rarityRank: readonly string[] = ["common", "uncommon", "rare", "epic", "legendary"];
@@ -3925,12 +3925,38 @@ export class UIManager {
   }
 
   pushLog(text: string, tone = "info"): void {
-    this.logLines.push({ text, tone });
-    while (this.logLines.length > 30) this.logLines.shift();
-    this.dom.log.innerHTML = this.logLines
-      .map((line) => `<div class="log-line ${esc(line.tone)}">${esc(line.text)}</div>`)
-      .join("");
+    const last = this.logLines[this.logLines.length - 1];
+    // A line repeating the one above becomes a counter instead of filling the log,
+    // and the whole list is never rebuilt, so a selection survives the next hit.
+    if (last && last.text === text) {
+      last.count += 1;
+      this.markLogRepeat(last.count);
+    } else {
+      this.logLines.push({ text, tone, count: 1 });
+      while (this.logLines.length > 30) this.logLines.shift();
+      this.appendLogLine(text, tone);
+      while (this.dom.log.children.length > 30) this.dom.log.firstElementChild?.remove();
+    }
     this.dom.log.scrollTop = this.dom.log.scrollHeight;
+  }
+
+  private appendLogLine(text: string, tone: string): void {
+    const node = document.createElement("div");
+    node.className = `log-line ${esc(tone)}`;
+    node.textContent = text;
+    this.dom.log.appendChild(node);
+  }
+
+  private markLogRepeat(count: number): void {
+    const node = this.dom.log.lastElementChild;
+    if (!node) return;
+    let times = node.querySelector(".log-times");
+    if (!times) {
+      times = document.createElement("span");
+      times.className = "log-times";
+      node.appendChild(times);
+    }
+    times.textContent = ` \u00d7${count}`;
   }
 
   toast(text: string, tone: "info" | "good" | "bad" | "quest" = "info"): void {

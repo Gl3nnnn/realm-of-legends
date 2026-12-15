@@ -21,6 +21,17 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.115.0",
+    date: "January 1, 2027",
+    title: "Repeats fold into a count",
+    summary: "The combat log used to redraw all thirty lines every time one appeared. Now one line is added, and the same line again becomes a counter.",
+    changes: [
+      { tag: "improved", text: "A fight no longer fills the log with ten identical lines: the same message twice in a row folds into one row with a count beside it, like 'You take 12 damage. x5'." },
+      { tag: "improved", text: "The log adds one line instead of rebuilding all of them, so it no longer throws away text you were selecting while reading." },
+      { tag: "fixed", text: "The log keeps its thirty-line limit by removing the oldest row, instead of regenerating the whole panel every time a monster lands a hit." },
+    ],
+  },
+  {
     version: "1.114.0",
     date: "January 1, 2027",
     title: "A shrugged blow says so",

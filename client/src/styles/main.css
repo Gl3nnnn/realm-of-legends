@@ -10458,3 +10458,9 @@ body.reduce-motion .achv-bar > span {
   letter-spacing: 0.02em;
   margin: -2px 0 6px;
 }
+/* A repeated log line becomes one row with a counter, so a long fight stays readable. */
+.log-times {
+  margin-left: 6px;
+  font-weight: 700;
+  opacity: 0.75;
+}
