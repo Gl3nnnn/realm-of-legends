@@ -9,6 +9,11 @@ import type { GameSession } from "./GameSession";
 import type { ItemStack, PortalDef } from "../types";
 
 export function travel(session: GameSession, portal: PortalDef): void {
+  // A live ring run would be orphaned by the zone change, so the portal waits with the run.
+  if (session.runActive) {
+    session.emit({ type: "log", text: "Finish or leave the run first.", tone: "bad" });
+    return;
+  }
   session.save.zone = portal.targetZone;
   session.save.x = portal.targetX;
   session.save.y = portal.targetY;

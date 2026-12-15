@@ -21,6 +21,16 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.127.0",
+    date: "January 1, 2027",
+    title: "A run stays whole until you leave it properly",
+    summary: "The Hollow Ring, the Descent and the gauntlet all play out in the zone you are standing in. Leaving that zone - fast travel, recall, or a portal on foot - swapped the run's monsters out but kept its mode switched on, so the run neither played nor ended: its counters went stale, and only an accidental return brought the torn remains back. Every way out now refuses while a run is live, with the same line on the recall chip: finish or leave the run first. Death already ended runs properly, and now leaving does too.",
+    changes: [
+      { tag: "fixed", text: "Fast travel, recall and portals now refuse during an arena, Descent or gauntlet run instead of orphaning it. Leave the run first, then travel." },
+      { tag: "fixed", text: "New Game+ refuses while a run is live, for the same reason." },
+    ],
+  },
+  {
     version: "1.126.0",
     date: "January 1, 2027",
     title: "Fast travel can no longer skip a boss fight",

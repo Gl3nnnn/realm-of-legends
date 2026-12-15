@@ -2966,14 +2966,16 @@ export class UIManager {
     const chip = this.dom.recallChip;
     const ready = block === "ready";
     chip.classList.toggle("ready", ready);
-    chip.classList.toggle("blocked", block === "boss");
+    chip.classList.toggle("blocked", block === "boss" || block === "run");
     chip.classList.toggle("cooling", block === "cooldown");
     chip.classList.toggle("athand", block === "home");
     chip.title = ready
       ? "H to go home - the village shrine, dropping nothing"
       : block === "boss"
         ? "Something will not let you leave. Deal with it first."
-        : block === "cooldown"
+        : block === "run"
+          ? "Finish or leave the run first."
+          : block === "cooldown"
           ? `You cannot gather yourself yet - ${cooling.toFixed(1)}s`
           : block === "home"
             ? "You are already home"
@@ -2984,7 +2986,9 @@ export class UIManager {
         ? `${cooling.toFixed(1)}s`
         : block === "boss"
           ? "Blocked"
-          : block === "home"
+          : block === "run"
+            ? "In a run"
+            : block === "home"
             ? "Here"
             : "Down";
     chip.innerHTML = `<span class="recall-mark" aria-hidden="true">&#8962;</span>`

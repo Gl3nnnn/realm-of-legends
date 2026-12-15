@@ -652,6 +652,10 @@ export class GameSession {
       this.emit({ type: "log", text: "Something will not let you leave. Deal with it first.", tone: "bad" });
       return false;
     }
+    if (blocked === "run") {
+      this.emit({ type: "log", text: "Finish or leave the run first.", tone: "bad" });
+      return false;
+    }
     if (blocked === "home") {
       this.emit({ type: "log", text: "You are already home.", tone: "info" });
       return false;
@@ -684,13 +688,22 @@ export class GameSession {
     return this.monsters.some((monster) => monster.state !== "dead" && getMonster(monster.defId).boss && length(this.save.x - monster.x, this.save.y - monster.y) < 320);
   }
 
+  /** Whether a Hollow Ring run (arena, Descent or gauntlet) is live. Leaving the zone would
+   * orphan it: loadZone swaps the run's monsters out but keeps its flags and counters, so the
+   * run neither plays nor ends. Every way out of the zone refuses while one is live - the run
+   * must be left properly first, exactly as death already ends it. */
+  get runActive(): boolean {
+    return this.arenaActive || this.descentActive || this.gauntletActive;
+  }
+
   /**
    * Why a recall would be refused, or "ready". The HUD chip and `recallHome` both read this, so
    * what the button claims and what it does can never drift apart.
    */
-  get recallBlock(): "ready" | "dead" | "cooldown" | "boss" | "home" {
+  get recallBlock(): "ready" | "dead" | "cooldown" | "run" | "boss" | "home" {
     if (this.dead) return "dead";
     if (this.elapsed < this.recallBlockedUntil) return "cooldown";
+    if (this.runActive) return "run";
     if (this.bossNearby) return "boss";
     if (this.save.zone === "village") return "home";
     return "ready";
@@ -824,6 +837,10 @@ export class GameSession {
         ? "New Game+ has reached the maximum cycle."
         : "Defeat the Hollow King before beginning a new cycle.";
       this.emit({ type: "log", text: message, tone: "info" });
+      return false;
+    }
+    if (this.runActive) {
+      this.emit({ type: "log", text: "Finish or leave the run first.", tone: "info" });
       return false;
     }
 
@@ -5377,6 +5394,10 @@ export class GameSession {
     // A boss fight cannot be skipped by fast travel either - the same hold recall uses.
     if (this.bossNearby) {
       this.emit({ type: "log", text: "Something will not let you leave. Deal with it first.", tone: "bad" });
+      return false;
+    }
+    if (this.runActive) {
+      this.emit({ type: "log", text: "Finish or leave the run first.", tone: "bad" });
       return false;
     }
     this.save.zone = zoneId;
