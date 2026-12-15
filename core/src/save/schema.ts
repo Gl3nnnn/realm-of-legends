@@ -50,6 +50,15 @@ const groundLootSchema = z.object({
   warned: z.boolean().optional(),
 });
 
+/** One bought blessing still running, kept so travel and a reload cannot quietly eat it. */
+const buffSchema = z.object({
+  name: z.string().min(1).max(40),
+  stat: z.enum(["attack", "defense", "moveSpeed", "maxHp"]),
+  percent: z.number().finite().min(-100).max(200),
+  remaining: z.number().finite().min(0.01).max(3600),
+  longLasting: z.literal(true),
+});
+
 const equipmentSchema = z.object({
   weapon: itemStackSchema.optional(),
   armor: itemStackSchema.optional(),
@@ -247,6 +256,8 @@ export const saveSchema = z.object({
   }).nullable().default(null),
   /** Drops still on the floor in each zone, so a reload keeps what never fades. */
   lootByZone: z.record(z.enum(ZONE_IDS), z.array(groundLootSchema).max(MAX_LOOT_DROPS)).default({}),
+  /** Bought blessings still running; a skill's short buffs are never saved. */
+  activeBuffs: z.array(buffSchema).max(8).default([]),
 });
 
 export const MAX_NAME_LENGTH = 16;
@@ -413,6 +424,7 @@ export function createCharacter(name: string, classId: ClassId, options: { id?: 
     awakening: 0,
     aura: null,
     aurasOwned: [],
+    activeBuffs: [],
   };
 }
 

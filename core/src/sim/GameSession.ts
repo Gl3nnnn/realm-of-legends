@@ -335,6 +335,11 @@ export class GameSession {
       const kept = (drops ?? []).filter((drop) => ITEMS[drop.itemId]);
       if (kept.length > 0) this.savedLoot.set(zoneId, kept);
     }
+    // Bought blessings still running when the hero last saved. Only long ones are
+    // restored, and each is rechecked here so a tampered save cannot invent a buff.
+    this.buffs = (save.activeBuffs ?? [])
+      .filter((buff) => buff.longLasting === true && buff.remaining > 0 && Number.isFinite(buff.remaining) && Number.isFinite(buff.percent) && buff.name.length > 0 && buff.name.length <= 40)
+      .map((buff) => ({ ...buff }));
     this.zone = getZone(save.zone);
     this.loadZone();
     const stats = this.stats;
@@ -635,8 +640,11 @@ export class GameSession {
     this.save.gold -= cost;
     this.save.blessingDay = day;
     const existing = this.buffs.find((buff) => buff.name === blessing.buff.name);
-    if (existing) existing.remaining = Math.max(existing.remaining, blessing.duration);
-    else this.buffs.push({ ...blessing.buff, remaining: blessing.duration });
+    if (existing) {
+      existing.remaining = Math.max(existing.remaining, blessing.duration);
+      existing.longLasting = true;
+    } else this.buffs.push({ ...blessing.buff, remaining: blessing.duration, longLasting: true });
+    this.syncLongBuffsToSave();
     this.emit({ type: "log", text: `${blessing.name} settles over you for ${Math.round(blessing.duration / 60)} minutes.`, tone: "good" });
     return true;
   }
@@ -997,7 +1005,9 @@ export class GameSession {
     while (this.loot.length > MAX_LOOT_DROPS) this.retireOneDrop();
     this.telegraphs = [];
     this.statuses = [];
-    this.buffs = [];
+    // A short skill buff ends with the fight, but a bought blessing lasts minutes
+    // of play and must survive walking out of the village it was bought in.
+    this.buffs = this.buffs.filter((buff) => buff.longLasting === true && buff.remaining > 0);
     this.gathered = new Set(zone.gatherNodes
       .filter((node) => (this.save.gatherCooldowns[`${zone.id}:${node.id}`] ?? 0) > this.save.playtime)
       .map((node) => node.id));
@@ -1443,6 +1453,12 @@ export class GameSession {
   private tickBuffs(dt: number): void {
     for (const buff of this.buffs) buff.remaining -= dt;
     this.buffs = this.buffs.filter((b) => b.remaining > 0);
+    this.syncLongBuffsToSave();
+  }
+
+  /** Writes the still-running bought blessings onto the save, so a reload keeps them. */
+  private syncLongBuffsToSave(): void {
+    this.save.activeBuffs = this.buffs.filter((buff) => buff.longLasting === true).map((buff) => ({ ...buff }));
   }
 
   private clampSave(): void {
@@ -5688,6 +5704,7 @@ export class GameSession {
 
   snapshot(): CharacterSave {
     this.clampSave();
+    this.syncLongBuffsToSave();
     this.save.updatedAt = Date.now();
     this.save.zone = this.zone.id;
     // Remember every zone's floor, not only this one's: gear left in the forest is

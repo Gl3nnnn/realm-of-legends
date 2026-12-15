@@ -21,6 +21,16 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.132.0",
+    date: "January 1, 2027",
+    title: "A bought blessing now lasts the ten minutes you paid for",
+    summary: "Elara's shrine blessings last ten minutes of play - but every buff was wiped the moment you changed zones, and being a buff they were never saved either. So a blessing bought in the village vanished at the village gate, and closing the tab took the rest with it. Bought blessings are now marked as long ones: they travel with you between zones, save with your hero, and expire normally when their time runs out. A skill's few seconds still end with the fight, as they should.",
+    changes: [
+      { tag: "fixed", text: "A shrine blessing now survives leaving the village, travelling between zones and reloading the game, for its full ten minutes." },
+      { tag: "fixed", text: "Short skill buffs still clear when you change zones - only bought blessings are kept." },
+    ],
+  },
+  {
     version: "1.131.0",
     date: "January 1, 2027",
     title: "Gear on the floor survives closing the game",

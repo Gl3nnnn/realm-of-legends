@@ -394,6 +394,8 @@ export interface BuffInstance {
   stat: "attack" | "defense" | "moveSpeed" | "maxHp";
   percent: number;
   remaining: number;
+  /** True only for bought shrine blessings: they survive travel and a reload, unlike a skill's few seconds. */
+  longLasting?: boolean;
 }
 
 export interface TrapInstance {
@@ -595,6 +597,8 @@ export interface CharacterSave {
   awakening: number;
   /** Drops still lying on the floor in each zone, so gear that never fades is still there after a reload. */
   lootByZone?: Partial<Record<ZoneId, GroundLoot[]>>;
+  /** Bought shrine blessings still running, so ten minutes of play is not lost to a zone trip or a reload. */
+  activeBuffs?: BuffInstance[];
   /** The cosmetic floor glow bought with gold, or null for the plain one. */
   aura: string | null;
   /** Auras already paid for, so each one is bought once. */
