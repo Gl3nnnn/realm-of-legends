@@ -141,6 +141,7 @@ export function characterSelectHtml(saves: CharacterSave[], claimedIds: readonly
           ${needsLine}
           <div class="card-actions">
             <button class="btn small" data-action="play" data-id="${esc(save.id)}"${claimedIds.includes(save.id) ? " disabled title=\"Open in another tab\"" : ""}>${t("btnPlay")}</button>
+            ${claimedIds.includes(save.id) ? `<button class="btn ghost small" data-action="take-hero" data-id="${esc(save.id)}" title="Free this hero from an older tab that is no longer being watched">Take it back</button>` : ""}
             <button class="btn ghost small" data-action="export-save" data-id="${esc(save.id)}">${t("btnExport")}</button>
             <button class="btn danger small" data-action="delete-save" data-id="${esc(save.id)}">${t("btnDelete")}</button>
           </div>

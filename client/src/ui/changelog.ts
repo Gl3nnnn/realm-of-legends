@@ -20,6 +20,19 @@ export interface GameUpdate {
 }
 
 export const GAME_UPDATES: GameUpdate[] = [
+  {
+    version: "1.167.0",
+    date: "January 6, 2027",
+    title: "A champion that fights like one, and one hero at a time",
+    summary:
+      "A pack champion wore the name of an elite on an ordinary body, and a tab left in the background could still overwrite the evening another tab had been playing. Both are closed.",
+    changes: [
+      { tag: "fixed", text: "Pack champions now spawn as real elites. The 60% more health and the extra guard their affix promises are on the creature from the moment it appears, instead of being painted on after its body was already sized as an ordinary one." },
+      { tag: "fixed", text: "A tab whose heartbeat went quiet in the background no longer writes over a hero another tab has since taken. It stops saving and says so, rather than losing the other evening without a word." },
+      { tag: "new", text: "Take it back, on the hero list: a hero held by an older tab you are no longer watching can be freed with one press. The older tab notices and stands its saving down instead of fighting over the save." },
+      { tag: "improved", text: "Coming back to a tab that had stood down takes the hero again on its own once the other tab has let it go, so the game picks up saving again without a reload." },
+    ],
+  },
 
   {
     version: "1.165.0",

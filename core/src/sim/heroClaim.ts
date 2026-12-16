@@ -93,6 +93,35 @@ export function renewClaim(claim: HeroClaim, now: number): HeroClaim {
   return { ...claim, at: new Date(now).toISOString() };
 }
 
+/**
+ * What a tab is allowed to do with a hero's claim just before it autosaves.
+ *
+ * A browser throttles a background tab's timers, so a tab left in the background can
+ * go quiet long enough to look abandoned. Another tab then legitimately takes the
+ * hero. When the first tab is brought back it must not write its stale copy over
+ * that evening's work, so every save re-checks the claim it is writing under:
+ *
+ *  - "own": nobody but us holds the hero. Write, and keep the claim warm.
+ *  - "take": the claim is free, forgotten, or faded with no save since. Take it and write.
+ *  - "yield": another tab holds it now. Say so, do not write, and stop renewing.
+ */
+export function claimWriteRule(
+  claim: HeroClaim | null,
+  save: { updatedAt?: string | number; name?: string },
+  now: number,
+  ownToken: string,
+): "own" | "take" | "yield" {
+  if (claim && claim.token === ownToken) return "own";
+  const block = claimBlock(claim, save, now, ownToken);
+  // The claim is free, forgotten, unreadable, or faded with no save since: the other tab
+  // is gone and the hero may be written. A stale claim is exactly that case, so it is
+  // taken over here just as opening the hero would take it over.
+  if (!block) return "take";
+  // Only a live claim - one still being renewed - is worth standing down for.
+  if (block.kind === "live") return "yield";
+  return "take";
+}
+
 /** The token a tab uses to recognise its own claim. */
 export function makeClaimToken(random: () => number = Math.random, now: number = Date.now()): string {
   const noise = Math.floor(Math.abs(random()) * 0xffffffff).toString(36);

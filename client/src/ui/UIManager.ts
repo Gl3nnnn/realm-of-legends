@@ -37,7 +37,7 @@ import {
 } from "@realm/core";
 import type { MusicTheme, Sfx } from "../audio/sfx";
 import { downloadJson, readJsonFile, type BrokenSave, type SaveRepository } from "../persistence/db";
-import { claimHero, claimedHeroIds, heroClaimBlock, releaseAllHeroes, releaseHero } from "../persistence/heroClaim";
+import { claimHero, claimedHeroIds, handOverHero, heroClaimBlock, releaseAllHeroes, releaseHero, saveClaimRule } from "../persistence/heroClaim";
 import { addMemorialEntry, readMemorial } from "../persistence/memorial";
 import { STORAGE_ADVICE, classifyStorageError, storageSummary } from "../persistence/storageMessages";
 import { downloadShareCard } from "./shareCard";
@@ -176,6 +176,8 @@ export class UIManager {
   private hardcoreChoice = false;
   /** The hardcore hero who just died, if it happened this session. */
   private hardcoreEnded: MemorialEntry | null = null;
+  /** True once this tab has found another tab holding its hero and stood its saving down. */
+  private savesYielded = false;
   /** True once the hardcore death card has been filled in. */
   private hardcoreShown = false;
   private classRoleFilter = "all";
@@ -899,7 +901,13 @@ export class UIManager {
 
     window.addEventListener("keydown", (event) => this.onKeyDown(event));
     document.addEventListener("visibilitychange", () => {
-      if (document.hidden) void this.persist();
+      if (document.hidden) {
+        void this.persist();
+        return;
+      }
+      // Back in front: a tab whose saving stood down may take the hero again, and a
+      // hero it lost must be re-claimed before anything is written.
+      this.reclaimOnReturn();
     });
     window.addEventListener("beforeunload", () => {
       if (this.session && !this.session.dead) void this.repo.put(this.session.snapshot()).catch(() => undefined);
@@ -1329,6 +1337,15 @@ export class UIManager {
       this.toast("Downloaded. Keep that file — it is the hero's whole save.", "good");
       return;
     }
+    if (action === "take-hero" && id) {
+      // A tab left in the background keeps renewing its claim, so waiting never frees the
+      // hero. The player's word overrides it; the older tab notices its claim is gone and
+      // stops saving rather than writing over this one's evening.
+      handOverHero(id);
+      this.toast("That hero is free now. Press Play to open it here.", "info");
+      await this.renderSelect();
+      return;
+    }
     if (!id) return;
     const save = this.saves.find((s) => s.id === id) ?? (await this.repo.get(id));
     if (!save) {
@@ -1343,7 +1360,7 @@ export class UIManager {
       if (claimed) {
         this.toast(
           claimed.kind === "live"
-            ? `${claimed.heroName} is open in another tab. Close that one first, or wait a moment and try again.`
+            ? `${claimed.heroName} is open in another tab. Close that one first, or press Take it back if that tab is gone.`
             : `${claimed.heroName} was left open in another tab. Give it a few seconds, then try again.`,
           "bad",
         );
@@ -1353,6 +1370,7 @@ export class UIManager {
       try {
         await this.onPlay(save);
         claimHero(save);
+        this.savesYielded = false;
       } catch {
         this.dom.charSelect.classList.remove("hidden");
         this.toast(t("heroStartFailed"), "bad");
@@ -4074,8 +4092,34 @@ export class UIManager {
     }, 700);
   }
 
+  /**
+   * Brings a tab back into play after it spent time in the background.
+   *
+   * A background tab has its heartbeat throttled, so it can be pushed out of the hero
+   * it was playing. Coming back to the front is the honest moment to find out: if the
+   * hero is free the claim is taken again and saving resumes, and if another tab still
+   * holds it the player is told once rather than discovering it at the next autosave.
+   */
+  private reclaimOnReturn(): void {
+    const session = this.session;
+    if (!session || session.dead) return;
+    if (!this.savesYielded) return;
+    if (saveClaimRule(session.snapshot()) === "yield") return;
+    claimHero(session.save);
+    this.savesYielded = false;
+    this.toast("The other tab let this hero go, so this tab is saving again.", "good");
+    void this.persist();
+  }
+
   async persist(): Promise<void> {
     if (!this.session || this.session.dead) return;
+    // Another tab may have taken this hero while this one was in the background. Writing
+    // now would put a stale copy over the evening that tab has been playing, so the claim
+    // is checked first and the save stands down instead of overwriting.
+    if (saveClaimRule(this.session.snapshot()) === "yield") {
+      this.stopYieldedSaves();
+      return;
+    }
     this.setSaveStatus("Saving...", "info");
     this.setHudSave("Saving…", "saving");
     try {
@@ -4092,6 +4136,21 @@ export class UIManager {
 
   // A quiet line in the zone card, so a player in the middle of a fight still sees progress land.
   private hudSaveTimer: number | null = null;
+
+  /**
+   * Stands the saving down for the rest of this session, once, and says why.
+   *
+   * Repeated autosaves must not stack toasts, so a flag marks the decision as taken.
+   * Playing on is still allowed: the hero on screen stays live, it just cannot be
+   * written down again while another tab holds the save.
+   */
+  private stopYieldedSaves(): void {
+    if (this.savesYielded) return;
+    this.savesYielded = true;
+    this.toast("This hero is open in another tab now, so this tab stopped saving. Your play here is not being written down.", "bad");
+    this.setSaveStatus("Not saved: this hero is open in another tab.", "bad");
+    this.setHudSave("Not saved", "bad");
+  }
 
   private setHudSave(text: string, tone: "saving" | "good" | "bad"): void {
     const node = this.dom.hudSave;

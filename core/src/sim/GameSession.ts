@@ -121,12 +121,14 @@ import type {
   ClassDef,
   DamageType,
   Direction,
+  EliteAffix,
   GatherSpawn,
   GroundLoot,
   InputState,
   InteractResult,
   ItemStack,
   LastRunRecord,
+  MonsterDef,
   MonsterInstance,
   NpcSpawn,
   PetInstance,
@@ -1166,9 +1168,11 @@ export class GameSession {
         continue;
       }
       packRolled = true;
-      const champion = this.makeMonster(spawn);
+      // The promotion is decided before the creature is built, so the champion is spawned as
+      // an elite rather than relabelled after its body was already sized as an ordinary one.
+      const promoted = this.rollElite(spawn.id) ?? this.rng.pick(["swift", "armored", "venomous", "volatile"] as const);
+      const champion = this.makeMonster(spawn, undefined, promoted);
       champion.packLeader = true;
-      champion.elite = champion.elite ?? this.rng.pick(["swift", "armored", "venomous", "volatile"] as const);
       monsters.push(champion);
       for (let index = 0; index < 2; index += 1) {
         const angle = this.rng.between(0, Math.PI * 2);
@@ -1185,14 +1189,32 @@ export class GameSession {
     return monsters;
   }
 
-  private makeMonster(spawn: { id: string; x: number; y: number }, uid?: string): MonsterInstance {
+  private makeMonster(spawn: { id: string; x: number; y: number }, uid?: string, forcedElite?: EliteAffix): MonsterInstance {
     const def = getMonster(spawn.id);
     // The dummy is a tool, never a threat: it takes every hit and returns none.
     const dummy = spawn.id === DUMMY_MONSTER_ID;
+    const elite = forcedElite ?? this.rollElite(def.id);
+    return this.monsterFromDef(spawn, def, dummy, elite, uid);
+  }
+
+  /** Whether this creature spawns as an elite, rolled from its own id. */
+  private rollElite(defId: string): EliteAffix | undefined {
+    const def = getMonster(defId);
+    if (def.boss || defId === DUMMY_MONSTER_ID) return undefined;
     const eliteChance = Math.min(0.5, 0.08 + this.save.ngPlus * 0.02);
-    const elite = !def.boss && !dummy && this.rng.chance(eliteChance)
-      ? this.rng.pick(["swift", "armored", "venomous", "volatile"] as const)
-      : undefined;
+    return this.rng.chance(eliteChance) ? this.rng.pick(["swift", "armored", "venomous", "volatile"] as const) : undefined;
+  }
+
+  /**
+   * The whole instance, built once, with the elite decision already made.
+   */
+  private monsterFromDef(
+    spawn: { id: string; x: number; y: number },
+    def: MonsterDef,
+    dummy: boolean,
+    elite: EliteAffix | undefined,
+    uid?: string,
+  ): MonsterInstance {
     const maxHp = dummy ? def.maxHp : Math.max(1, Math.round(def.maxHp * this.difficultyScale.hp * (elite ? 1.6 : 1) * this.grudgeFor(spawn.id).hp));
     return {
       uid: uid ?? this.nextUid("m"),

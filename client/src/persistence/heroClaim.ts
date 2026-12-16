@@ -1,4 +1,4 @@
-import { CLAIM_HEARTBEAT_MS, claimBlock, makeClaimToken, newClaim, renewClaim } from "@realm/core";
+import { CLAIM_HEARTBEAT_MS, claimBlock, claimWriteRule, makeClaimToken, newClaim, renewClaim } from "@realm/core";
 import type { CharacterSave, HeroClaim } from "@realm/core";
 
 /**
@@ -153,4 +153,32 @@ export function releaseAllHeroes(): void {
 /** The ids of the heroes another tab is holding right now, for the roster's warning badge. */
 export function claimedHeroIds(saves: readonly CharacterSave[]): string[] {
   return saves.filter((save) => heroClaimBlock(save)).map((save) => save.id);
+}
+
+/**
+ * What this tab should do with a hero just before writing it down.
+ *
+ * A background tab has its timers throttled, so it can miss enough heartbeats to look
+ * abandoned; another tab then rightly takes the hero. Rather than let the first tab
+ * write its stale copy over that evening, every save asks this first.
+ */
+export function saveClaimRule(save: CharacterSave): "own" | "take" | "yield" {
+  return claimWriteRule(readRaw(save.id), save, Date.now(), ownToken());
+}
+
+/**
+ * Gives the hero up on the player's word alone.
+ *
+ * The refusal in the hero list will not fade on its own while another tab is still
+ * renewing its claim - a background tab keeps doing that. This is the escape hatch:
+ * the claim becomes free, so the next tab may take it. The other tab notices within a
+ * heartbeat and stops saving instead of overwriting, so nothing is lost silently.
+ */
+export function handOverHero(id: string): void {
+  stopHeartbeat(id);
+  try {
+    window.localStorage.removeItem(key(id));
+  } catch {
+    // Nothing to do: the claim ages out on its own.
+  }
 }
