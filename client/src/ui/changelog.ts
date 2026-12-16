@@ -21,6 +21,27 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.174.0",
+    date: "January 11, 2027",
+    title: "The next level now tells the truth",
+    summary:
+      "The pause screen promised the next level by comparing a bare level-and-gear reading against the stats you actually fight with, so a spent talent could hide the whole line.",
+    changes: [
+      {
+        tag: "fixed",
+        text: "Next level: now quotes what one level really brings - +24 health, +2.2 attack - even after talents, relics, Awakening ranks, the rebuilt village or a companion have lifted your real numbers.",
+      },
+      {
+        tag: "fixed",
+        text: "No more 'Every skill is already yours' on a hero who still has levels to climb: the promise only disappears when there is genuinely nothing left to gain.",
+      },
+      {
+        tag: "improved",
+        text: "The whole stat block and the next-level line now read the hero the same way, so the two can never drift apart again.",
+      },
+    ],
+  },
+  {
     version: "1.173.0",
     date: "January 10, 2027",
     title: "The rival card says what its record is worth",

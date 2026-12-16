@@ -3705,12 +3705,17 @@ export function pausePanelHtml(session: GameSession, confirmExit = false): strin
     : awakening.atCap
       ? `${esc(awakening.name)} ${awakening.rank}/${awakening.max} - ${Math.min(100, Math.round((save.xp / needed) * 100))}% to rank ${awakening.rank + 1}`
       : `Level ${save.level} - ${Math.min(100, Math.round((save.xp / needed) * 100))}% to the next`;
+  // The gain a level brings is the difference between two identical readings, so both
+  // sides come from the same raw derivation. Comparing the raw next level against the
+  // hero's real stats hid the whole line the moment a talent, a relic or an Awakening
+  // rank lifted those stats above the raw figure.
+  const rawNow = deriveStats(classDef, save.level, save.equipment);
   const nextStats = needed > 0 && !awakening.atCap ? deriveStats(classDef, save.level + 1, save.equipment) : null;
   const nextGains = nextStats
     ? [
-        nextStats.maxHp > stats.maxHp ? `+${nextStats.maxHp - stats.maxHp} health` : "",
-        nextStats.attack > stats.attack ? `+${Math.round((nextStats.attack - stats.attack) * 10) / 10} attack` : "",
-        nextStats.maxResource > stats.maxResource ? `+${nextStats.maxResource - stats.maxResource} resource` : "",
+        nextStats.maxHp > rawNow.maxHp ? `+${nextStats.maxHp - rawNow.maxHp} health` : "",
+        nextStats.attack > rawNow.attack ? `+${Math.round((nextStats.attack - rawNow.attack) * 10) / 10} attack` : "",
+        nextStats.maxResource > rawNow.maxResource ? `+${nextStats.maxResource - rawNow.maxResource} resource` : "",
       ].filter(Boolean).join(", ")
     : "";
   const nextSkill = classDef.abilities
