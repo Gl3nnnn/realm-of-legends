@@ -54,7 +54,7 @@ import {
   getPetGear,
   PET_STAGES,
   petSpecies,
-  type DamageType,
+  ELEMENT_NAMES,
   socketCount,
   socketedGems,
   STORY_CHAPTERS,
@@ -267,8 +267,9 @@ export function createPanelHtml(selectedClass: ClassId, roleFilter: string = "al
 export function abilityBarHtml(session: GameSession): string {
   // The bar wears the hero's own colour, so two players' bars never look alike.
   const tint = classTint(session.save.classId, session.classInfo.accent);
-  const basic = session.classInfo.basic;
-  const basicSlot = `<button class="ability-slot basic" data-cast="basic" data-card="basic" data-element="${primaryDamageType(basic)}" style="--el:${damageColor(primaryDamageType(basic))}" title="${esc(basic.name)} — click or Space">
+  const basic = session.basicAttack;
+  const basicElement = primaryDamageType(basic);
+  const basicSlot = `<button class="ability-slot basic" data-cast="basic" data-card="basic" data-element="${basicElement}" style="--el:${damageColor(basicElement)}" title="${esc(basic.name)} — ${esc(ELEMENT_NAMES[basicElement])} — click or Space">
     <span class="ability-key">LMB</span>
     <span class="ability-el" aria-hidden="true"></span>
     <span style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)">${abilityIconHtml(basic.icon, 40)}</span>
@@ -3484,16 +3485,6 @@ export function companionSection(session: GameSession): string {
   const petName = esc(session.save.companion?.name ?? "Your companion");
   const species = petSpecies(session.save.companion?.species);
   const trait = session.petTrait;
-  const ELEMENT_NAMES: Record<DamageType, string> = {
-    physical: "plain steel",
-    fire: "fire",
-    ice: "ice",
-    arcane: "arcane light",
-    holy: "holy light",
-    shadow: "shadow",
-    nature: "nature",
-    poison: "poison",
-  };
   const paceWord = trait.tempo <= 0.88 ? "Quick" : trait.tempo >= 1.1 ? "Slow" : "Steady";
   const biteWord = trait.bite >= 1.2 ? "a heavy bite" : trait.bite <= 0.85 ? "a light bite" : "a fair bite";
   const gearRows = session.petGearRow;

@@ -10480,3 +10480,12 @@ body.reduce-motion .achv-bar > span {
   font-weight: 700;
   opacity: 0.75;
 }
+
+/* What your swing actually hits with: colour alone could not say it. */
+.hud-element {
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  font-weight: 600;
+  margin-top: 1px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+}

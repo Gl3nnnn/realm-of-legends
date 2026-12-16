@@ -17,6 +17,7 @@ import {
   nextStep,
   DEFAULT_TITLE,
   STATUS_DISPLAY,
+  ELEMENT_NAMES,
   portraitFrame,
   xpToNext,
   weatherEffectChips,
@@ -38,6 +39,7 @@ import { composePhoto, deliverPhoto } from "./photo";
 import { addShot, clearShots, deliverShot, loadShots, makeThumb, removeShot, shotWhen } from "./photoGallery";
 import { classColor, classPortrait, charIconHtml, esc, formatNumber, questObjectiveText, bountyLabel } from "./helpers";
 import { LATEST_UPDATE, hasUnreadUpdates, markUpdatesSeen, unreadUpdateCount, updateBoardHtml } from "./changelog";
+import { damageColor, primaryDamageType } from "../game/vfx";
 import { t } from "./text";
 import { medalClock } from "../../../core/src/data/medals";
 import { STORY_CHAPTERS, newHeroIntro, type IntroPage } from "../../../core/src/data/story";
@@ -211,6 +213,7 @@ export class UIManager {
   private buffSignature = "";
   private statusSignature = "";
   private weatherSignature = "";
+  private elementSignature = "";
   private weatherKind: string | null = null;
   private bountySignature = "";
   private talentSignature = "";
@@ -285,6 +288,7 @@ export class UIManager {
     level: must("hud-level"),
     heroTitle: must("hud-title"),
     classLabel: must("hud-class"),
+    elementChip: must("hud-element"),
     hpFill: must("hp-fill"),
     hpText: must("hp-text"),
     resFill: must("res-fill"),
@@ -2746,6 +2750,7 @@ export class UIManager {
       this.toast(`The sky turns: ${weather.label}. ${weatherEffectChips(weather.effects).join(", ") || "Nothing changes."}`, "info");
     }
     this.weatherKind = weather.kind;
+    this.updateElementChip();
     this.updateStreakChip();
     this.updateComboChip();
     this.updateArenaChip();
@@ -3314,6 +3319,31 @@ export class UIManager {
     const chips = weatherEffectChips(weather.effects);
     const effects = chips.length ? ` (${chips.join(", ")})` : "";
     return `${weather.detail}${effects}`;
+  }
+
+  /**
+   * What the basic attack actually hits with, in words as well as colour.
+   *
+   * The skill icons only ever showed an element as a colour, so a hero who swapped
+   * to a flame blade had no way to tell their swing had changed, and no way at all
+   * to read it if they could not tell the colours apart.
+   */
+  private updateElementChip(): void {
+    const session = this.session;
+    if (!session) return;
+    const swing = primaryDamageType(session.basicAttack);
+    const weaponName = session.save.equipment.weapon?.itemId;
+    const fromWeapon = Boolean(session.weaponElement);
+    const source = weaponName ? getItem(weaponName).name : "your weapon";
+    const label = ELEMENT_NAMES[swing];
+    const signature = `${swing}:${fromWeapon ? source : "class"}`;
+    if (signature === this.elementSignature) return;
+    this.elementSignature = signature;
+    this.dom.elementChip.textContent = `${label} · ${fromWeapon ? "weapon" : "class"}`;
+    this.dom.elementChip.style.color = damageColor(swing);
+    this.dom.elementChip.title = fromWeapon
+      ? `${source} lends ${label.toLowerCase()} to every basic attack. Skills still cast with their own element.`
+      : `Your class hits with ${label.toLowerCase()}. A weapon made of something would lend its own element.`;
   }
 
   /** The clean-kill streak, shown only once it is worth mentioning. */

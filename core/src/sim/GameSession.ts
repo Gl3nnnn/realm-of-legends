@@ -3910,6 +3910,11 @@ export class GameSession {
     return after > before ? after : 0;
   }
 
+  /** The element the equipped weapon lends, or null when it is plain iron or steel. */
+  get weaponElement(): DamageType | null {
+    return weaponElementOf(this.save.equipment.weapon?.itemId) ?? null;
+  }
+
   /**
    * The basic attack as it actually lands.
    *
@@ -3919,7 +3924,7 @@ export class GameSession {
    */
   get basicAttack(): AbilityDef {
     const own = this.classDef.basic;
-    const weaponElement = weaponElementOf(this.save.equipment.weapon?.itemId);
+    const weaponElement = this.weaponElement;
     if (!weaponElement) return own;
     return {
       ...own,

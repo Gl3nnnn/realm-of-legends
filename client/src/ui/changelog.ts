@@ -21,6 +21,18 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.146.0",
+    date: "January 1, 2027",
+    title: "The HUD now says what your swing hits with",
+    summary: "Creatures resist the element they are made of, and a weapon made of something lends its element to your basic attack. None of that was visible: an element existed only as a colour on a skill icon, and the swing slot kept showing the class's own element even after you equipped a flame blade. The HUD now names the element your swing carries, says whether it came from the weapon or the class, and the swing slot wears the live element too.",
+    changes: [
+      { tag: "new", text: "A chip under your hero's name names the element your basic attack carries, in that element's colour." },
+      { tag: "fixed", text: "The basic-attack slot showed the class element even when the equipped weapon changed it, so it disagreed with the damage actually dealt." },
+      { tag: "improved", text: "Its tooltip names the weapon or the class behind the element, so it is clear why a swap changed your damage." },
+      { tag: "improved", text: "The element name map now lives in one place instead of being copied into the journal." },
+    ],
+  },
+  {
     version: "1.145.0",
     date: "January 1, 2027",
     title: "A drop you cannot take now says why",
