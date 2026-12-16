@@ -21,6 +21,18 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.157.0",
+    date: "January 4, 2027",
+    title: "A guided shot looks its target up, not the whole field",
+    summary: "Shots that follow a creature now share one lookup instead of sweeping every monster on every frame.",
+    changes: [
+      { tag: "improved", text: "A shot aimed at a creature bends toward wherever that creature now stands, and asked the field where it was on every frame it was in the air. Answering that by scanning every monster made a busy zone pay a full sweep for each shot, each frame." },
+      { tag: "improved", text: "The field is now indexed once per frame, so every guided shot in the air reads one lookup instead of searching the whole list." },
+      { tag: "fixed", text: "A shot whose creature has left the field stops bending toward the empty ground where it fell. It flies on straight and expires quietly." },
+    ],
+  },
+
+  {
     version: "1.156.0",
     date: "January 4, 2027",
     title: "One fire, one frozen creature, one honest number",

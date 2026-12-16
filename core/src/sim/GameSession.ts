@@ -329,6 +329,13 @@ export class GameSession {
    * being walked past. Counted down here so the sweep can go round after the fights.
    */
   private cullTimer = 0;
+  /**
+   * Every creature by uid, rebuilt once per frame. A guided shot asks where its target
+   * is on every frame it is in the air, and answering that by scanning the whole list
+   * made a busy zone cost a full sweep per shot, per frame. Rebuilt only when the
+   * monster list itself changes, so it can never go stale mid-frame.
+   */
+  private monsterByUid = new Map<string, MonsterInstance>();
 
   constructor(save: CharacterSave) {
     this.save = save;
@@ -3588,6 +3595,10 @@ export class GameSession {
   }
 
   private updateProjectiles(dt: number): void {
+    // One pass builds the lookup the guided shots ask for, so a zone full of archers
+    // pays for its creature list once per frame instead of once per shot per frame.
+    this.monsterByUid.clear();
+    for (const monster of this.monsters) this.monsterByUid.set(monster.uid, monster);
     const ricochets: ProjectileInstance[] = [];
     for (const projectile of this.projectiles) {
       const startX = projectile.x;
@@ -3597,8 +3608,8 @@ export class GameSession {
       // is capped, so it arcs after a strafing creature instead of snapping onto it,
       // and its remaining flight time still limits how far it can chase.
       if (projectile.targetUid && travelTime > 0) {
-        const prey = this.monsters.find((monster) => monster.uid === projectile.targetUid && monster.state !== "dead");
-        if (prey) {
+        const prey = this.monsterByUid.get(projectile.targetUid);
+        if (prey && prey.state !== "dead") {
           const dx = prey.x - projectile.x;
           const dy = prey.y - projectile.y;
           if (length(dx, dy) > 0.001) {
