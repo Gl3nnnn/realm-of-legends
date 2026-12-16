@@ -932,6 +932,13 @@ export class GameSession {
     this.zoneLoaded = false;
     this.monsters = [];
     this.loot = [];
+    // The floor belongs to the cycle it was dropped in: gear left lying in the forest
+    // would otherwise be handed to a hero who has just begun the realm again.
+    // Blessings go with it, for the same reason.
+    this.savedLoot.clear();
+    this.save.lootByZone = {};
+    this.buffs = [];
+    this.save.activeBuffs = [];
     this.cooldowns = {};
     const village = ZONES.village;
     this.save.x = village.spawn.x;

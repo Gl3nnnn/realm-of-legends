@@ -21,6 +21,18 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.155.0",
+    date: "January 11, 2027",
+    title: "A new cycle starts with a clean floor",
+    summary: "Beginning New Game+ cleared the bosses, quests and chests but not the gear lying on the ground or the blessings in your blood, so the realm you just restarted was still holding the last cycle's loot.",
+    changes: [
+      { tag: "fixed", text: "Loot left on the floor of any zone was saved with the hero. Starting a new cycle emptied the ground in front of you but left every saved zone's floor untouched, so walking back into the forest handed a freshly restarted hero gear from the run before." },
+      { tag: "fixed", text: "A bought shrine blessing lasts ten minutes and is saved, so one could still be running after the realm was restarted. A new cycle now begins with none." },
+      { tag: "improved", text: "Both clear immediately and stay clear through a reload, so the first step of a new cycle is always an empty floor." },
+    ],
+  },
+
+  {
     version: "1.154.0",
     date: "January 11, 2027",
     title: "The tab playing your hero keeps it",
