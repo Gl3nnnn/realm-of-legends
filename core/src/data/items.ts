@@ -865,13 +865,20 @@ export const AFFIX_IDS = Object.keys(AFFIXES) as AffixId[];
 
 const AFFIX_COUNT: Record<string, number> = { common: 0, uncommon: 1, rare: 2, epic: 3, legendary: 4 };
 
-export function createItemInstance(itemId: string, rng: Rng, bonusAffixes = 0): ItemInstance | undefined {
+export function createItemInstance(itemId: string, rng: Rng, bonusAffixes = 0, wanted?: readonly string[]): ItemInstance | undefined {
   const def = ITEMS[itemId];
   if (!def || !isEquippable(def)) return undefined;
   const count = Math.min(AFFIX_IDS.length, (AFFIX_COUNT[def.rarity] ?? 0) + bonusAffixes);
   const pool = [...AFFIX_IDS];
   const affixes: AffixId[] = [];
-  for (let i = 0; i < count; i += 1) {
+  // One affix per drop is a wish answered: everything else about the roll is
+  // untouched, so a wishlist changes what turns up, never how good it is.
+  const wished = (wanted ?? []).find((id) => (AFFIX_IDS as string[]).includes(id));
+  if (count > 0 && wished) {
+    affixes.push(wished as AffixId);
+    pool.splice(pool.indexOf(wished as AffixId), 1);
+  }
+  for (let i = affixes.length; i < count; i += 1) {
     const index = Math.floor(rng.next() * pool.length);
     const [picked] = pool.splice(index, 1);
     if (picked) affixes.push(picked);

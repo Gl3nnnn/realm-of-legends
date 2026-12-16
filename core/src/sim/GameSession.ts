@@ -1794,7 +1794,7 @@ export class GameSession {
     for (const itemId of [bonus, gear]) {
       const def = ITEMS[itemId];
       if (!def) continue;
-      const instance = isEquippable(def) ? createItemInstance(itemId, this.rng, 1) : undefined;
+      const instance = isEquippable(def) ? createItemInstance(itemId, this.rng, 1, this.save.wishlist) : undefined;
       this.pushLoot({
         uid: this.nextUid("l"),
         itemId,
@@ -5322,7 +5322,7 @@ export class GameSession {
     if (!def) return false;
     this.save.gold -= GAMBLE_PRICE;
     this.save.stats.gambledGold += GAMBLE_PRICE;
-    const instance = isEquippable(def) ? createItemInstance(itemId, this.rng) : undefined;
+    const instance = isEquippable(def) ? createItemInstance(itemId, this.rng, 0, this.save.wishlist) : undefined;
     const leftover = this.addItem(itemId, 1, instance);
     if (leftover > 0) {
       this.save.gold += GAMBLE_PRICE;
@@ -5731,7 +5731,7 @@ export class GameSession {
       return false;
     }
     this.save.gold -= recipe.gold;
-    const instance = createItemInstance(recipe.resultItemId, this.rng, 1);
+    const instance = createItemInstance(recipe.resultItemId, this.rng, 1, this.save.wishlist);
     this.addItem(recipe.resultItemId, 1, instance);
     this.emit({ type: "log", text: `Borin crafts ${recipe.name}${instance ? " with an affix" : ""}.`, tone: "good" });
     return true;

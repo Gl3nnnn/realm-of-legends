@@ -137,7 +137,7 @@ export function killMonster(s: GameSession, monster: MonsterInstance): void {
     if (!s.rng.chance(dropChance)) continue;
     const item = ITEMS[entry.itemId];
     const qty = s.rng.int(entry.min, entry.max);
-    const instance = item && isEquippable(item) ? createItemInstance(entry.itemId, s.rng) : undefined;
+    const instance = item && isEquippable(item) ? createItemInstance(entry.itemId, s.rng, 0, s.wishlistItems) : undefined;
     drops.push({ itemId: entry.itemId, qty: instance ? 1 : qty, instance });
   }
   // A boss leaves one gem behind, so the sockets fill from real fights and not only from the shop.

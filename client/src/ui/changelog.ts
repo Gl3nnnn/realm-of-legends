@@ -21,6 +21,18 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.176.0",
+    date: "January 11, 2027",
+    title: "The wish list reaches the loot roll",
+    summary:
+      "Wishing for an affix was a note to yourself: a drop carrying it glowed gold on the floor, but the roll that made the drop never read the list, so the wish changed nothing about what turned up.",
+    changes: [
+      { tag: "fixed", text: "A wished affix now lands on the gear you roll, whether it drops from a kill, comes from a chest, comes out of Gideon's gamble or is made at Borin's forge.", },
+      { tag: "fixed", text: "The wish never repeats an affix on one piece and never adds an affix to a common, so the piece keeps the size the rarity promises." },
+      { tag: "improved", text: "The wish list line now says what it does: new gear is rolled with one of your wanted affixes and it still glows gold on the floor." },
+    ],
+  },
+  {
     version: "1.175.0",
     date: "January 11, 2027",
     title: "Armor covers poison and burn",

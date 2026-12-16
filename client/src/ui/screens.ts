@@ -634,7 +634,7 @@ export function inventoryPanelHtml(
         return `<button class="btn ${on ? "small" : "ghost small"}" data-action="toggle-wish" data-affix="${esc(id)}">${on ? "Wanted: " : "Wish for "}${esc(AFFIXES[id]?.name ?? id)}</button>`;
       })
       .join("");
-    if (wishRow) actions += `<div class="small muted">Wish list: ${wished.length} of 8 affixes${wished.length > 0 ? " - wanted drops glow gold on the floor" : ""}</div>${wishRow}`;
+    if (wishRow) actions += `<div class="small muted">Wish list: ${wished.length} of 8 affixes${wished.length > 0 ? " - new gear is rolled with one of them, and it glows gold on the floor" : ""}</div>${wishRow}`;
   }
   // Sockets: a gem set into gear keeps working while the item is worn, so this row is
   // the whole gem system in one place, on any selected item that can hold one.
