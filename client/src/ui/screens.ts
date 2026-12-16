@@ -34,6 +34,8 @@ import {
   monsterGuide,
   revealedLore,
   rivalGrudge,
+  RIVAL_GRUDGE_ATTACK_PER_WIN,
+  RIVAL_GRUDGE_HP_PER_WIN,
   starterEquipment,
   talentBonuses,
   talentTierChosen,
@@ -1831,8 +1833,11 @@ export function rivalSection(session: GameSession): string {
   const grudge = rivalGrudge(session.save.rival, rival.species);
   const tougher = Math.round((grudge.hp - 1) * 100);
   const harder = Math.round((grudge.attack - 1) * 100);
+  // The numbers above are what the whole record is worth today, not what one win buys.
+  // Saying "for every win it holds" over a running total told a hero with five wins that
+  // each of them was worth 60%, which the fight never did.
   const worth = tougher > 0 || harder > 0
-    ? `<div class="small rival-grudge">It is <strong>${tougher}% tougher</strong> and hits <strong>${harder}% harder</strong> for every win it holds.</div>`
+    ? `<div class="small rival-grudge">It is <strong>${tougher}% tougher</strong> and hits <strong>${harder}% harder</strong> than it first did \u2014 ${rival.wins} win${rival.wins === 1 ? "" : "s"} over you, ${Math.round(RIVAL_GRUDGE_HP_PER_WIN * 100)}% and ${Math.round(RIVAL_GRUDGE_ATTACK_PER_WIN * 100)}% more for each.</div>`
     : `<div class="small muted">Its grudge has cost it nothing yet \u2014 settle it before it grows.</div>`;
   const status = rival.wins > rival.losses ? `It has the better of you, ${rival.wins} to ${rival.losses}.` : rival.wins === rival.losses ? `Honours are even, ${rival.wins} each.` : `You have the better of it, ${rival.losses} to ${rival.wins}.`;
   return `<div class="journal-section" id="journal-rival">

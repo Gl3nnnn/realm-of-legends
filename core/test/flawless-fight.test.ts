@@ -44,7 +44,15 @@ describe("fights won without a scratch", () => {
 
   it("reaches the Unbroken deed after ten clean fights", () => {
     const session = forestSession();
-    for (let i = 0; i < 10; i += 1) killMonster(session, nextMonster(session));
+    // A volatile elite bursts when it dies and can wound the hero standing next to it, so
+    // one of ten kills would legitimately not be clean - and elite rolls are random, which
+    // made this test pass or fail by luck. With no elite affixes in play the ten fights are
+    // all genuinely clean, so the deed's own target is what gets measured.
+    for (let i = 0; i < 10; i += 1) {
+      const monster = nextMonster(session);
+      monster.elite = undefined;
+      killMonster(session, monster);
+    }
     expect(session.save.stats.flawlessFights).toBe(10);
   });
 });

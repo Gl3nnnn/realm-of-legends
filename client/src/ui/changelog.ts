@@ -21,6 +21,17 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.173.0",
+    date: "January 10, 2027",
+    title: "The rival card says what its record is worth",
+    summary: "The line under the rival named its running total as if that were the price of a single win, so a rival with five wins over you read as five times stronger than it fought.",
+    changes: [
+      { tag: "fixed", text: "A rival holding five wins read \"60% tougher and 40% harder for every win it holds\". Sixty percent is the whole record; each win is worth 12% and 8%." },
+      { tag: "improved", text: "The card now gives both numbers: the total it fights with today, and what one more win adds to it." },
+      { tag: "fixed", text: "The Unbroken deed's test passed or failed by luck: a volatile elite bursts on death and wounds the hero, so one of ten kills was not always clean." },
+    ],
+  },
+  {
     version: "1.172.0",
     date: "January 9, 2027",
     title: "Item cards name the monster that really drops it",
