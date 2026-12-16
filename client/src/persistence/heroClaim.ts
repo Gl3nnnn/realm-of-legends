@@ -12,8 +12,38 @@ import type { CharacterSave, HeroClaim } from "@realm/core";
 
 const KEY_PREFIX = "realm-claim-";
 
-/** This tab's identity. One per page load, so a reload can take its own hero back. */
-const TAB_TOKEN = makeClaimToken();
+/**
+ * This tab's identity.
+ *
+ * Kept in sessionStorage on purpose: that store survives a reload of this tab but is
+ * not shared with other tabs. A token minted fresh on every page load would make a
+ * reload look like a second tab and lock the player out of the hero they were just
+ * playing. A store that never expires would make a new tab inherit an old identity.
+ */
+const TOKEN_KEY = "realm-tab-token";
+
+let memoryToken: string | null = null;
+
+function ownToken(): string {
+  if (memoryToken) return memoryToken;
+  try {
+    const stored = window.sessionStorage.getItem(TOKEN_KEY);
+    if (stored) {
+      memoryToken = stored;
+      return stored;
+    }
+  } catch {
+    // Storage blocked: fall back to a token for this page load only.
+  }
+  const fresh = makeClaimToken();
+  try {
+    window.sessionStorage.setItem(TOKEN_KEY, fresh);
+  } catch {
+    // Nothing to do; the claim works for this page load and goes stale after it.
+  }
+  memoryToken = fresh;
+  return fresh;
+}
 
 function key(id: string): string {
   return `${KEY_PREFIX}${id}`;
@@ -54,12 +84,11 @@ function stopHeartbeat(id: string): void {
   heartbeat.delete(id);
 }
 
-/** Starts renewing a claim this tab already holds. */
-function startHeartbeat(id: string): void {
+function startHeartbeat(id: string, token: string): void {
   stopHeartbeat(id);
   const timer = window.setInterval(() => {
     const current = readRaw(id);
-    if (!current || current.token !== TAB_TOKEN) {
+    if (!current || current.token !== token) {
       // Somebody else took the hero. Stop renewing rather than fight over it.
       stopHeartbeat(id);
       return;
@@ -79,7 +108,7 @@ function startHeartbeat(id: string): void {
  */
 export function heroClaimBlock(save: CharacterSave): { kind: "live" | "stale"; heroName: string } | null {
   const claim = readRaw(save.id);
-  const block = claimBlock(claim, save, Date.now(), TAB_TOKEN);
+  const block = claimBlock(claim, save, Date.now(), ownToken());
   if (!block) return null;
   return { kind: block.kind, heroName: block.heroName };
 }
@@ -87,9 +116,9 @@ export function heroClaimBlock(save: CharacterSave): { kind: "live" | "stale"; h
 /** Takes the hero for this tab, replacing any stale claim. */
 export function claimHero(save: CharacterSave): void {
   const existing = readRaw(save.id);
-  const mine = existing && existing.token === TAB_TOKEN ? renewClaim(existing, Date.now()) : newClaim(TAB_TOKEN, Date.now());
+  const mine = existing && existing.token === ownToken() ? renewClaim(existing, Date.now()) : newClaim(ownToken(), Date.now());
   writeRaw(save.id, mine);
-  startHeartbeat(save.id);
+  startHeartbeat(save.id, mine.token);
 }
 
 /** Hands the hero back, so another tab may open it at once. */
@@ -97,7 +126,7 @@ export function releaseHero(id: string): void {
   stopHeartbeat(id);
   const current = readRaw(id);
   // Only release a claim this tab actually owns; another tab's claim is not ours to drop.
-  if (current && current.token !== TAB_TOKEN) return;
+  if (current && current.token !== ownToken()) return;
   try {
     window.localStorage.removeItem(key(id));
   } catch {
@@ -114,7 +143,7 @@ export function releaseAllHeroes(): void {
       if (!name || !name.startsWith(KEY_PREFIX)) continue;
       const id = name.slice(KEY_PREFIX.length);
       const current = readRaw(id);
-      if (current?.token === TAB_TOKEN) window.localStorage.removeItem(name);
+      if (current?.token === ownToken()) window.localStorage.removeItem(name);
     }
   } catch {
     // Same as above: a leftover claim ages out by itself.

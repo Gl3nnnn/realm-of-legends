@@ -44,7 +44,8 @@ function readTime(value: string | number | undefined): number {
  * The rules, in order:
  *  - an unreadable claim never blocks anyone; a broken record is not evidence;
  *  - a claim renewing within the stale window is live, and blocks;
- *  - a claim older than the save it guards has nothing to protect, and passes;
+ *  - a quiet claim whose save has since been written belongs to a session that
+ *    already handed the hero on, and passes;
  *  - a claim abandoned for longer than the maximum age is forgotten, not obeyed.
  */
 export function claimBlock(
@@ -62,19 +63,22 @@ export function claimBlock(
   const newest = Math.max(renewed, opened);
   if (now - newest > CLAIM_MAX_AGE_MS) return null;
 
-  // A claim taken before the save was last written describes a session that has
-  // already handed the hero on, so it is not a tab anyone is sitting in.
-  const saved = readTime(save.updatedAt);
-  if (Number.isFinite(saved) && Number.isFinite(opened) && opened < saved) return null;
-
   const heroName = save.name ?? "This hero";
 
   if (now - renewed <= CLAIM_STALE_MS) {
     return { kind: "live", heroName, since: claim.at };
   }
 
-  // Quiet heartbeat, but the claim is newer than the save and young enough to
-  // matter: the tab that took it never wrote anything down.
+  // A quiet claim can still be checked against the save, but only here. A playing
+  // tab autosaves, and that stamps the save newer than the claim it took - so
+  // testing the save while the heartbeat is warm would hand a hero that is being
+  // played right now to the next tab. Once the heartbeat is quiet, a save written
+  // after the claim was opened means that session wrote its work down and left.
+  const saved = readTime(save.updatedAt);
+  if (Number.isFinite(saved) && Number.isFinite(opened) && opened < saved) return null;
+
+  // Quiet heartbeat and no save since: a tab took the hero and never wrote
+  // anything down, which is what a browser closed mid-fight leaves behind.
   return { kind: "stale", heroName, since: claim.at };
 }
 

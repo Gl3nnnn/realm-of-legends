@@ -21,6 +21,17 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.154.0",
+    date: "January 11, 2027",
+    title: "The tab playing your hero keeps it",
+    summary: "The guard against two tabs on one hero had two holes of its own: a playing tab lost its hero to the next tab the moment it saved, and reloading could lock you out of the hero you were just playing.",
+    changes: [
+      { tag: "fixed", text: "Playing a hero autosaves, and a save is stamped newer than the claim that guards it. The guard treated that as proof the session had walked away, so a second tab could take a hero that was still being played. Only a quiet heartbeat is checked against the save now." },
+      { tag: "fixed", text: "The tab identity was minted fresh on every page load, so reloading made the browser look like a second tab and refuse the hero you had open a moment ago. It now lives in per-tab storage that survives a reload without being shared with other tabs." },
+      { tag: "improved", text: "A hero abandoned by a closed browser still frees itself: the claim goes quiet, no save follows it, and the next tab takes it after a short wait." },
+    ],
+  },
+  {
     version: "1.153.0",
     date: "January 4, 2027",
     title: "One hero, one tab",

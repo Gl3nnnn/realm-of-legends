@@ -35,6 +35,23 @@ describe("one hero, one tab", () => {
     expect(block?.heroName).toBe("Wren");
   });
 
+  it("keeps the hero of a tab that autosaves while it plays", () => {
+    // The owning tab wrote its work down after the claim was taken. That must not
+    // read as "this session already left": doing so would hand the hero to a
+    // second tab while the first is still mid-run.
+    const claim = newClaim("tab-b", T0);
+    const saved = { name: "Wren", updatedAt: T0 + CLAIM_HEARTBEAT_MS };
+
+    expect(claimBlock(claim, saved, T0 + CLAIM_HEARTBEAT_MS * 2, MINE)?.kind).toBe("live");
+  });
+
+  it("ignores a quiet claim whose save was written after it was opened", () => {
+    const claim = newClaim("tab-b", T0);
+    const saved = { name: "Wren", updatedAt: T0 + CLAIM_STALE_MS * 2 };
+
+    expect(claimBlock(claim, saved, T0 + CLAIM_STALE_MS * 3, MINE)).toBeNull();
+  });
+
   it("calls the claim stale once the heartbeat has been quiet long enough", () => {
     const claim = newClaim("tab-b", T0);
     const block = claimBlock(claim, { name: "Wren" }, T0 + CLAIM_STALE_MS + 1, MINE);
@@ -51,11 +68,13 @@ describe("one hero, one tab", () => {
     expect(claimBlock(renewed, { name: "Wren" }, T0 + 5 * CLAIM_HEARTBEAT_MS, MINE)?.kind).toBe("live");
   });
 
-  it("never obeys a claim older than the save it guards", () => {
+  it("never cancels a live claim just because the owning tab saved", () => {
+    // A playing tab autosaves, and that stamps the save newer than the claim it
+    // took. Obeying the save here would hand the hero to a second tab mid-run.
     const claim = newClaim("tab-b", T0);
     const save = { name: "Wren", updatedAt: at(T0 + 60_000) };
 
-    expect(claimBlock(claim, save, T0 + 70_000, MINE)).toBeNull();
+    expect(claimBlock(claim, save, T0 + 60_000, MINE)?.kind).toBe("live");
   });
 
   it("treats a non-hero save with no updated time as claimable", () => {
