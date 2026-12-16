@@ -23,6 +23,7 @@ import type { UIManager } from "../ui/UIManager";
 import { loadPreferences, type GamePreferences, type KeybindAction } from "../ui/preferences";
 import { damageColor, classTint, primaryDamageType, abilityVoice, projectileStyle, resolveAbilityVfx, type VfxDescriptor } from "./vfx";
 import { isDown, justDown, readGamepad, rumblePad, syncKeybinds, type GamepadState } from "./input";
+import { shouldForgetMonster } from "./monsterGone";
 import {
   renderFloorEffects as renderFloorEffectsFx,
   castMotion as castMotionFx,
@@ -2029,6 +2030,29 @@ export class WorldScene extends Phaser.Scene {
           sprite.setVisible(true);
           sprite.setData("falling", true);
         }
+        this.updateStatusMarkers(uid, 0, 0, []);
+      }
+      // A body the simulation has let go of - and whose fall is over - is freed here. A kill the
+      // death knell could not match, because the body was flinching when the blow landed, would
+      // otherwise keep its sprite and five bookkeeping entries for the rest of the zone visit.
+      if (
+        shouldForgetMonster({
+          present: monster !== undefined,
+          active: sprite.active,
+          falling: sprite.getData("falling") === true,
+          alpha: sprite.alpha,
+        })
+      ) {
+        sprite.destroy();
+        this.monsterSprites.delete(uid);
+        this.monsterOutlines.get(uid)?.destroy();
+        this.monsterShadows.get(uid)?.destroy();
+        this.monsterGlows.get(uid)?.destroy();
+        this.monsterOutlines.delete(uid);
+        this.monsterShadows.delete(uid);
+        this.monsterGlows.delete(uid);
+        this.flinches.delete(uid);
+        this.bossPhaseSeen.delete(uid);
         this.updateStatusMarkers(uid, 0, 0, []);
       }
       this.monsterOutlines.get(uid)?.setVisible(!dead);

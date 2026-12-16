@@ -21,6 +21,18 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.159.0",
+    date: "January 4, 2027",
+    title: "Fallen bodies stop leaving a ghost behind",
+    summary: "A kill the death animation could not match left its sprite and five bookkeeping entries in memory for the rest of the zone visit. Anything the simulation has let go of is now freed once its fall is over.",
+    changes: [
+      { tag: "fixed", text: "The fall animation finds the body it belongs to by comparing positions, so a creature struck while flinching a few pixels off its real spot was never matched. Its picture stayed in the scene, invisible or frozen mid-fall, until you changed zone." },
+      { tag: "fixed", text: "Each body carries five graphics - the sprite, its shadow, its glow, an outline and a status marker - plus a flinch note and a boss-phase note. Those were only ever freed by a full scene restart, so one missed kill kept the whole set alive." },
+      { tag: "improved", text: "A body is freed once the simulation has let go of it and its fall has finished. A creature still waiting to respawn keeps every part it needs, because it comes back to the same identity." },
+      { tag: "new", text: "The rule lives in its own small file with tests that fail if it ever starts freeing something the simulation still holds." },
+    ],
+  },
+  {
     version: "1.158.0",
     date: "January 4, 2027",
     title: "Impacts stop rebuilding the same hiss",
