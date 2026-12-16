@@ -2255,7 +2255,7 @@ export function codexSectionHtml(session: GameSession, search = ""): string {
       </summary>
       <div class="codex-body">
         <p class="codex-desc">${esc(def.description)}</p>
-        <div class="codex-stats">HP ${def.base.maxHp} \u00b7 Attack ${def.base.attack} \u00b7 Defense ${def.base.defense} \u00b7 Crit ${formatNumber(def.base.crit)}% \u00b7 ${esc(def.resource)}</div>
+        <div class="codex-stats">HP ${def.base.maxHp} \u00b7 Attack ${def.base.attack} \u00b7 Defense ${def.base.defense} \u00b7 Crit ${Math.round(def.base.crit * 100)}% \u00b7 ${esc(def.resource)}</div>
         <ul class="codex-skills">${rows}</ul>
       </div>
     </details>`;

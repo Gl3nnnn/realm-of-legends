@@ -21,6 +21,16 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.170.0",
+    date: "January 7, 2027",
+    title: "The class codex tells the truth about crit",
+    summary: "Every class in the codex claimed a 0% critical hit chance. It now shows the real number each class fights with.",
+    changes: [
+      { tag: "fixed", text: "The codex rounded a crit chance of 5% to a whole number and printed 0%. Classes and Skills now reads Duelist 13%, Assassin 20%, Warrior 5%." },
+      { tag: "fixed", text: "The crit figure on every class card is now worked out the same way the character sheet works it out, so the two can never disagree again." },
+    ],
+  },
+  {
     version: "1.169.0",
     date: "January 6, 2027",
     title: "Poison and burn respect your armor",
