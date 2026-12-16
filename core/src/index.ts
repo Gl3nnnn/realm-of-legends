@@ -46,3 +46,4 @@ export * from "./sim/bounties";
 export * from "./sim/diary";
 export * from "./generated/world-data";
 export * from "./generated/art-manifest";
+export * from "./worldLookup";

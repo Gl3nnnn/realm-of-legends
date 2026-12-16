@@ -12,6 +12,10 @@ import {
   getClass,
   getItem,
   getTalentTree,
+  firstPortalToward,
+  gatherNodesForItem,
+  zoneOfMonsterId,
+  zoneOfNpcId,
   talentTierChosen,
   migrateSave,
   nextStep,
@@ -2550,39 +2554,61 @@ export class UIManager {
     this.refreshTouchLabels();
   }
 
+  /** The compass target worked out last frame, and the inputs it was worked out from. */
+  private compassTarget: { x: number; y: number; label: string; zone?: string; stay?: boolean } | null = null;
+  private compassTargetSignature = "";
+
   private updateCompass(): void {
     const session = this.session;
     if (!session || session.dead || this.panel) {
       this.dom.compass.classList.add("hidden");
       this.compassSignature = "";
+      this.compassTargetSignature = "";
       return;
     }
     const save = session.save;
+    // Picking a target walks the quest list and the world, so the answer is remembered
+    // between frames and only worked out again when something it depends on changed:
+    // the zone, any quest's progress, or a gather cooldown coming back up.
+    const questSignature = save.quests
+      .map((state) => `${state.id}:${state.completed ? 1 : 0}:${state.completions}:${state.progress.join(",")}:${state.exploredZones?.join(",") ?? ""}`)
+      .join("|");
+    const targetSignature = `${session.zone.id}::${questSignature}::${Math.floor(save.playtime)}`;
+    const target = targetSignature === this.compassTargetSignature
+      ? this.compassTarget
+      : this.pickCompassTarget(session);
+    this.compassTargetSignature = targetSignature;
+    this.compassTarget = target;
+
+    if (!target) {
+      this.dom.compass.classList.add("hidden");
+      this.compassSignature = "";
+      return;
+    }
+
+    const dx = target.x - save.x;
+    const dy = target.y - save.y;
+    const distance = Math.hypot(dx, dy);
+    const angle = Math.atan2(dy, dx);
+    const dirs = ["E", "SE", "S", "SW", "W", "NW", "N", "NE"];
+    const direction = dirs[(Math.round(angle / (Math.PI / 4)) + 8) % 8];
+    const signature = `${target.label}:${Math.round(distance / 4)}:${direction}:${target.stay ?? false}`;
+    if (signature === this.compassSignature) return;
+    this.compassSignature = signature;
+    this.dom.compass.innerHTML = `<span class="compass-arrow" style="transform:rotate(${angle}rad)">➤</span>
+      <span class="compass-copy"><b>${esc(target.label)}</b><span>${target.stay ? "Objective progress advances while you remain here." : `${direction} · ${Math.max(1, Math.round(distance / 10))}m${target.zone ? ` · ${esc(target.zone)}` : ""}`}</span></span>`;
+    this.dom.compass.classList.remove("hidden");
+  }
+
+  /**
+   * Works out what the compass should point at: the next quest that can be finished,
+   * read in the hero's own quest order. Only called when an input to the answer changed.
+   */
+  private pickCompassTarget(session: GameSession): { x: number; y: number; label: string; zone?: string; stay?: boolean } | null {
+    const save = session.save;
     let target: { x: number; y: number; label: string; zone?: string; stay?: boolean } | null = null;
     const portalToward = (zoneId: string) => {
-      if (zoneId === session.zone.id) return null;
-      const queue: { zoneId: string; firstPortal: (typeof session.zone.portals)[number] | null }[] = [
-        { zoneId: session.zone.id, firstPortal: null },
-      ];
-      const visited = new Set([session.zone.id]);
-      let firstPortal: (typeof session.zone.portals)[number] | null = null;
-      while (queue.length > 0) {
-        const current = queue.shift()!;
-        const zone = Object.values(ZONES).find((candidate) => candidate.id === current.zoneId);
-        if (!zone) continue;
-        for (const candidate of zone.portals) {
-          if (visited.has(candidate.targetZone)) continue;
-          const routePortal = current.firstPortal ?? candidate;
-          if (candidate.targetZone === zoneId) {
-            firstPortal = routePortal;
-            queue.length = 0;
-            break;
-          }
-          visited.add(candidate.targetZone);
-          queue.push({ zoneId: candidate.targetZone, firstPortal: routePortal });
-        }
-      }
-      const portal = firstPortal;
+      const portal = firstPortalToward(session.zone.id, zoneId as ZoneId);
       if (!portal) return null;
       return {
         x: portal.x + portal.w / 2,
@@ -2592,7 +2618,7 @@ export class UIManager {
       };
     };
     const npcTarget = (npcId: string, label: string) => {
-      const zoneEntry = Object.values(ZONES).find((zone) => zone.npcs.some((npc) => npc.id === npcId));
+      const zoneEntry = zoneOfNpcId(npcId);
       const npc = zoneEntry?.npcs.find((entry) => entry.id === npcId);
       if (!zoneEntry || !npc) return null;
       if (zoneEntry.id === session.zone.id) return { x: npc.x, y: npc.y, label };
@@ -2617,8 +2643,7 @@ export class UIManager {
             : 1;
         if ((state.progress[index] ?? 0) >= count) continue;
         if (objective.kind === "kill" || objective.kind === "boss") {
-          const objectiveZone = Object.values(ZONES).find((zone) =>
-            zone.monsterSpawns.some((entry) => entry.id === objective.monsterId));
+          const objectiveZone = zoneOfMonsterId(objective.monsterId);
           if (objectiveZone && objectiveZone.id !== session.zone.id) {
             target = portalToward(objectiveZone.id);
           } else if (objectiveZone) {
@@ -2632,13 +2657,10 @@ export class UIManager {
           }
           if (target) break;
         } else if (objective.kind === "collect") {
-          const availableNodes = Object.values(ZONES)
-            .flatMap((zone) => zone.gatherNodes
-              .filter((node) =>
-                node.itemId === objective.itemId
-                && (zone.id !== session.zone.id || !session.isGathered(node.id))
-                && (save.gatherCooldowns[`${zone.id}:${node.id}`] ?? 0) <= save.playtime)
-              .map((node) => ({ zone, node })))
+          const availableNodes = gatherNodesForItem(objective.itemId)
+            .filter(({ zone, node }) =>
+              (zone.id !== session.zone.id || !session.isGathered(node.id))
+              && (save.gatherCooldowns[`${zone.id}:${node.id}`] ?? 0) <= save.playtime)
             .sort((left, right) => {
               const leftDistance = left.zone.id === session.zone.id ? Math.hypot(left.node.x - save.x, left.node.y - save.y) : Number.POSITIVE_INFINITY;
               const rightDistance = right.zone.id === session.zone.id ? Math.hypot(right.node.x - save.x, right.node.y - save.y) : Number.POSITIVE_INFINITY;
@@ -2675,23 +2697,7 @@ export class UIManager {
       if (target) break;
     }
 
-    if (!target) {
-      this.dom.compass.classList.add("hidden");
-      this.compassSignature = "";
-      return;
-    }
-    const dx = target.x - save.x;
-    const dy = target.y - save.y;
-    const distance = Math.hypot(dx, dy);
-    const angle = Math.atan2(dy, dx);
-    const dirs = ["E", "SE", "S", "SW", "W", "NW", "N", "NE"];
-    const direction = dirs[(Math.round(angle / (Math.PI / 4)) + 8) % 8];
-    const signature = `${target.label}:${Math.round(distance / 4)}:${direction}:${target.stay ?? false}`;
-    if (signature === this.compassSignature) return;
-    this.compassSignature = signature;
-    this.dom.compass.innerHTML = `<span class="compass-arrow" style="transform:rotate(${angle}rad)">➤</span>
-      <span class="compass-copy"><b>${esc(target.label)}</b><span>${target.stay ? "Objective progress advances while you remain here." : `${direction} · ${Math.max(1, Math.round(distance / 10))}m${target.zone ? ` · ${esc(target.zone)}` : ""}`}</span></span>`;
-    this.dom.compass.classList.remove("hidden");
+    return target;
   }
 
   update(dt?: number): void {

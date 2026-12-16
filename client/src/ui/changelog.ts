@@ -20,6 +20,18 @@ export interface GameUpdate {
 }
 
 export const GAME_UPDATES: GameUpdate[] = [
+{
+  version: "1.149.0",
+  date: "January 3, 2027",
+  title: "The compass stops searching the whole world every frame",
+  summary: "Working out where the compass should point meant walking every zone, every NPC placement, every monster spawn and every gather node, and then running a breadth-first search across the map to find the first door on the route. The HUD did that on each update, before it even checked whether the answer had changed. The world lookups are now built once, the route between two zones is remembered, and the chosen target is only worked out again when the zone or a quest progress actually moves.",
+  changes: [
+    { tag: "fixed", text: "The compass re-searched every zone and every gather node on every HUD update, before checking whether it needed to." },
+    { tag: "improved", text: "Zone, NPC, monster and gather-node lookups are built once and reused, so every screen that asks gets the answer instantly." },
+    { tag: "improved", text: "The walk from one zone to another is remembered, so pointing at a distant quest no longer runs a map search each frame." },
+    { tag: "improved", text: "The compass target is only recalculated when the zone, a quest progress or a gather cooldown changes." },
+  ],
+},
   {
     version: "1.148.0",
     date: "January 3, 2027",
