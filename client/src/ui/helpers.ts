@@ -152,7 +152,10 @@ function buildDropSourceIndex(): void {
 
       for (const entry of def.loot) {
         const list = dropSourceIndex.get(entry.itemId) ?? [];
-        const known = list.find((source) => source.zone === zone.name);
+        // Dedupe per monster *and* place, not per place alone: two creatures in the same
+        // zone can drop the same item, and matching on the zone let the first one seen
+        // keep the name while the second one's chance was written over it.
+        const known = list.find((source) => source.zone === zone.name && source.monster === def.name);
         if (known) {
           known.chance = Math.max(known.chance, entry.chance);
         } else {

@@ -21,6 +21,17 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.172.0",
+    date: "January 9, 2027",
+    title: "Item cards name the monster that really drops it",
+    summary: "The Found from list matched on the place alone, so when two creatures in one zone dropped the same item the first name won and the second one's chance was written over it.",
+    changes: [
+      { tag: "fixed", text: "A gemstone card claimed the Mire Wisp dropped it 100% of the time. The wisp rolls 8%; the certain drop belongs to the Miremother standing beside it." },
+      { tag: "fixed", text: "Six cards quoted another creature's chance: frost wraith bone shards, ice revenant gemstones, venom spider potions and more." },
+      { tag: "improved", text: "Every source row is now checked against the monster tables, so a card cannot name a creature that never drops the item." },
+    ],
+  },
+  {
     version: "1.171.0",
     date: "January 8, 2027",
     title: "The pause screen shows the hero you actually built",
