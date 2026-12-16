@@ -10489,3 +10489,61 @@ body.reduce-motion .achv-bar > span {
   margin-top: 1px;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
 }
+/* Every place in the world with the band of creatures it holds, so a door can be
+   read before walking through it instead of after. */
+.place-list {
+  display: grid;
+  gap: 4px;
+  margin-top: 10px;
+}
+.place-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 10px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.03);
+  border-left: 3px solid rgba(255, 255, 255, 0.12);
+  font-size: 12px;
+}
+.place-row .place-name {
+  color: #e8e0cf;
+  font-weight: 600;
+}
+.place-row .place-level {
+  color: #b9a377;
+  font-variant-numeric: tabular-nums;
+}
+.place-row .place-note {
+  grid-column: 1 / -1;
+  color: #9a8f7a;
+  font-size: 11px;
+}
+.place-row.hard {
+  border-left-color: #d99b3a;
+}
+.place-row.hard .place-level {
+  color: #e8b45c;
+}
+.place-row.deadly {
+  border-left-color: #cf5f5f;
+}
+.place-row.deadly .place-level {
+  color: #ff8a8a;
+}
+.place-row.safe {
+  border-left-color: #6fae6f;
+}
+.place-row.here {
+  background: rgba(232, 192, 90, 0.1);
+}
+.place-row.unknown {
+  opacity: 0.55;
+}
+.place-tag {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #e8c05a;
+  font-weight: 400;
+}

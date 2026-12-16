@@ -13,6 +13,7 @@ import {
   getItem,
   getTalentTree,
   firstPortalToward,
+  zoneStrength,
   gatherNodesForItem,
   zoneOfMonsterId,
   zoneOfNpcId,
@@ -1670,12 +1671,26 @@ export class UIManager {
       } else if (this.panel.kind === "map" && this.session) {
         const zone = this.session.zone;
         title = "Map";
+        const heroLevel = this.session.save.level;
         body = mapPanelHtml(
           zone.name,
           {
             rooms: zone.portals.length,
             hostiles: this.session.monsters.filter((m) => m.state !== "dead" && !m.invulnerable).length,
             loot: zone.chests.filter((c) => !this.session!.save.openedChests.includes(c.id) && !c.id.startsWith("hunt_")).length,
+            // Every place in the world with the band of creatures it holds, so a door
+            // can be read before it is walked through rather than after.
+            places: Object.values(ZONES).map((place) => {
+              const danger = zoneStrength(place.id, heroLevel);
+              return {
+                name: place.name,
+                level: danger ? `Lv ${danger.min}-${danger.max}` : "safe haven",
+                verdict: danger?.verdict ?? "safe" as const,
+                note: danger ? danger.note : null,
+                here: place.id === zone.id,
+                known: this.session!.save.waypoints.includes(place.id) || place.id === zone.id,
+              };
+            }),
           },
         );
         narrow = false;

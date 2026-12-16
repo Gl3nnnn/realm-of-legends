@@ -1,4 +1,5 @@
 import { ZONES } from "./generated/world-data";
+import { MONSTERS } from "./data/monsters";
 import type { PortalDef, ZoneData, ZoneId } from "./types";
 
 /**
@@ -9,6 +10,75 @@ import type { PortalDef, ZoneData, ZoneId } from "./types";
  * the same few questions - and the HUD asked on every frame.
  */
 const zoneList: ZoneData[] = Object.values(ZONES);
+
+/**
+ * The level band of the creatures a zone actually places, and how that band compares
+ * with a hero. A door gives no warning of its own, so this is what lets the map say
+ * "this ground is above you" before the first blow lands.
+ */
+export interface ZoneStrength {
+  min: number;
+  max: number;
+  /** How this zone reads for the given hero level. */
+  verdict: "safe" | "fair" | "hard" | "deadly";
+  /** One plain sentence naming the gap, or null when the zone is fair. */
+  note: string | null;
+}
+
+const zoneLevelBand = new Map<ZoneId, { min: number; max: number }>();
+
+for (const zone of zoneList) {
+  // A safe zone holds a training dummy, not danger, so it has no band at all.
+  if (zone.safe) continue;
+  let min = Number.POSITIVE_INFINITY;
+  let max = 0;
+  for (const spawn of zone.monsterSpawns) {
+    const level = MONSTERS[spawn.id]?.level;
+    if (level === undefined) continue;
+    if (level < min) min = level;
+    if (level > max) max = level;
+  }
+  if (max > 0) zoneLevelBand.set(zone.id, { min, max });
+}
+
+/**
+ * How a zone's creatures compare with a hero of this level.
+ *
+ * The bands are read from the world itself rather than hand-written, so adding a
+ * creature to a zone moves its band automatically.
+ */
+export function zoneStrength(zoneId: ZoneId, heroLevel: number): ZoneStrength | null {
+  const band = zoneLevelBand.get(zoneId);
+  if (!band) return null;
+  const gap = band.min - heroLevel;
+
+  if (gap <= 0) {
+    const over = heroLevel - band.max;
+    return {
+      min: band.min,
+      max: band.max,
+      verdict: "safe",
+      note: over >= 5 ? `Well below you now - these creatures are levels ${band.min} to ${band.max}.` : null,
+    };
+  }
+  if (gap <= 2) {
+    return { min: band.min, max: band.max, verdict: "fair", note: null };
+  }
+  if (gap <= 6) {
+    return {
+      min: band.min,
+      max: band.max,
+      verdict: "hard",
+      note: `Even the weakest creature here is level ${band.min}, ${gap} above you.`,
+    };
+  }
+  return {
+    min: band.min,
+    max: band.max,
+    verdict: "deadly",
+    note: `Levels ${band.min} to ${band.max} - come back when you are stronger.`,
+  };
+}
 
 const zoneOfNpc = new Map<string, ZoneData>();
 const zoneOfMonster = new Map<string, ZoneData>();

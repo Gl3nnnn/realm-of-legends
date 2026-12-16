@@ -12,6 +12,7 @@ import {
   getItem,
   itemIcon,
   monsterFrame,
+  zoneStrength,
   type Rarity,
   type Direction,
   type GameSession,
@@ -513,6 +514,23 @@ export class WorldScene extends Phaser.Scene {
       .setOrigin(0.5, 0)
       .setAlpha(0.85);
     banner.add([rule, name, kind]);
+
+    // A door gives no warning of its own, so a zone far above the hero says so on
+    // arrival rather than letting the first blow teach it.
+    const danger = zoneStrength(zone.id, this.session.save.level);
+    const warning = danger && danger.verdict !== "safe" && danger.verdict !== "fair"
+      ? this.add
+        .text(0, 26, danger.verdict === "deadly" ? "ABOVE YOU - TURN BACK" : "ABOVE YOUR LEVEL", {
+          fontFamily: '"Press Start 2P", monospace',
+          fontSize: "7px",
+          color: danger.verdict === "deadly" ? "#ff8a8a" : "#e8b45c",
+          stroke: "#000000",
+          strokeThickness: 4,
+          align: "center",
+        })
+        .setOrigin(0.5, 0)
+      : null;
+    if (warning) banner.add(warning);
     banner.setAlpha(0);
     banner.y = reducedMotion ? cy : cy - 10;
     const showMs = reducedMotion ? 160 : 340;

@@ -20,6 +20,18 @@ export interface GameUpdate {
 }
 
 export const GAME_UPDATES: GameUpdate[] = [
+  {
+    version: "1.151.0",
+    date: "January 4, 2027",
+    title: "The map tells you how strong each place is",
+    summary: "Every place now shows the level of the creatures that live there, and a zone above you says so before you walk in.",
+    changes: [
+      { tag: "new", text: "Every place on the map now shows the level band of the creatures that live there - Lv 10-15 for the marsh, Lv 22-28 for the throne." },
+      { tag: "new", text: "A zone far above you is marked in amber or red with a plain reason, so a door can be read before you walk through it instead of after." },
+      { tag: "improved", text: "Crossing into ground above your level now says so on the arrival banner: ABOVE YOUR LEVEL, or ABOVE YOU - TURN BACK for the deepest zones." },
+      { tag: "improved", text: "The bands are read from the creatures a zone actually places, so adding a monster moves the band with it - nothing is typed by hand." },
+    ],
+  },
 {
   version: "1.150.0",
   date: "January 3, 2027",

@@ -3787,7 +3787,18 @@ export function photosPanelHtml(
 
 /** The whole zone on one canvas: every wall, portal, chest and hostile in one look,
  *  which the corner minimap is too small to show. */
-export function mapPanelHtml(zoneName: string, stats: { rooms: number; hostiles: number; loot: number }): string {
+export function mapPanelHtml(zoneName: string, stats: { rooms: number; hostiles: number; loot: number; places?: { name: string; level: string; verdict: "safe" | "fair" | "hard" | "deadly"; note: string | null; here: boolean; known: boolean }[] }): string {
+  const places = stats.places ?? [];
+  const rows = places
+    .map(
+      (place) => `
+      <div class="place-row ${place.verdict}${place.here ? " here" : ""}${place.known ? "" : " unknown"}">
+        <span class="place-name">${esc(place.name)}${place.here ? ` <span class="place-tag">you are here</span>` : ""}${place.known ? "" : ` <span class="place-tag">not found yet</span>`}</span>
+        <span class="place-level">${esc(place.level)}</span>
+        ${place.note ? `<span class="place-note">${esc(place.note)}</span>` : ""}
+      </div>`,
+    )
+    .join("");
   return `
     <div class="fullmap-head">
       <div class="fullmap-title">${esc(zoneName)}</div>
@@ -3795,6 +3806,7 @@ export function mapPanelHtml(zoneName: string, stats: { rooms: number; hostiles:
     </div>
     <canvas id="fullmap" width="900" height="680" aria-label="Map of ${esc(zoneName)}"></canvas>
     <div class="fullmap-hint" id="fullmap-hint">Tap a gold door to travel there.</div>
+    ${rows ? `<div class="place-list">${rows}</div>` : ""}
     <div class="minimap-key fullmap-key" aria-hidden="true"><span><i class="key-you"></i>You</span><span><i class="key-enemy"></i>Enemy</span><span><i class="key-boss"></i>Boss</span><span><i class="key-npc"></i>NPC</span><span><i class="key-chest"></i>Chest</span><span><i class="key-quest"></i>Quest</span><span><i class="key-goal"></i>Go here</span></div>
   `;
 }
