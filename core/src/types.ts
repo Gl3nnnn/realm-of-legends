@@ -547,6 +547,19 @@ export interface BountyProgress {
   key: string;
   progress: number;
   claimed: boolean;
+  /**
+   * The terms of the job, written down the first time it counts a kill. The board is
+   * rerolled every ten minutes of play, so a finished bounty with no record of what it
+   * asked for could never be shown or paid again once its block had passed.
+   */
+  monsterId?: string;
+  monsterName?: string;
+  need?: number;
+  gold?: number;
+  xp?: number;
+  zone?: string;
+  zoneName?: string;
+  level?: number;
 }
 
 export interface CharacterSave {

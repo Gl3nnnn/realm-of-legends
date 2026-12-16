@@ -80,6 +80,15 @@ const bountySchema = z.object({
   key: z.string().min(1).max(24),
   progress: z.number().int().min(0).max(999),
   claimed: z.boolean().default(false),
+  // The job's own terms, so a finished bounty stays payable after the board rerolls.
+  monsterId: z.string().min(1).max(60).optional(),
+  monsterName: z.string().min(1).max(60).optional(),
+  need: z.number().int().min(1).max(999).optional(),
+  gold: z.number().int().min(0).max(1_000_000).optional(),
+  xp: z.number().int().min(0).max(1_000_000).optional(),
+  zone: z.string().min(1).max(24).optional(),
+  zoneName: z.string().min(1).max(60).optional(),
+  level: z.number().int().min(0).max(999).optional(),
 });
 
 const statsSchema = z.object({

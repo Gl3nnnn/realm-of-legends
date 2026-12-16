@@ -21,6 +21,18 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.147.0",
+    date: "January 2, 2027",
+    title: "A finished bounty waits for you",
+    summary: "Bounties are reposted every ten minutes of play, and the board only ever showed the current block. So a job you finished with the clock running out simply vanished at the rollover: the kills counted, the purse was written on the board, and then both were gone. A bounty now records its own terms the moment it counts a kill, so a finished one stays on the board with its reward and can be collected whenever you next open the journal - even after a reload.",
+    changes: [
+      { tag: "fixed", text: "A finished bounty disappeared at the ten-minute rollover before it could be collected, taking its gold and XP with it." },
+      { tag: "fixed", text: "The tidy-up that keeps the save small pruned finished bounties along with expired ones, so a reload could not recover them either." },
+      { tag: "improved", text: "Each bounty writes down its monster, purse and zone when it starts, so it stays payable after the board moves on." },
+      { tag: "improved", text: "Unfinished jobs and already-paid bounties still clear with their block, so the board does not pile up." },
+    ],
+  },
+  {
     version: "1.146.0",
     date: "January 1, 2027",
     title: "The HUD now says what your swing hits with",

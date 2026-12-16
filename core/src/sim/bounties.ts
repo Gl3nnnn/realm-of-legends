@@ -112,16 +112,58 @@ export function addBountyKill(save: CharacterSave, monsterId: string, open: Boun
     if (bounty.monsterId !== monsterId) continue;
     const existing = save.bounties.find((entry) => entry.key === bounty.key);
     if (existing?.claimed) continue;
-    if (!existing) save.bounties.push({ key: bounty.key, progress: 1, claimed: false });
-    else existing.progress = Math.min(bounty.need, existing.progress + 1);
+    if (!existing) {
+      save.bounties.push({
+        key: bounty.key,
+        progress: 1,
+        claimed: false,
+        // Written down as soon as the job counts, so its purse survives the reroll.
+        monsterId: bounty.monsterId,
+        monsterName: bounty.monsterName,
+        need: bounty.need,
+        gold: bounty.gold,
+        xp: bounty.xp,
+        zone: bounty.zone,
+        zoneName: bounty.zoneName,
+        level: bounty.level,
+      });
+    } else existing.progress = Math.min(bounty.need, existing.progress + 1);
     touched.push(bounty.key);
   }
-  // Old blocks are dropped so the save does not grow forever.
+  // Old blocks are dropped so the save does not grow forever - but never a bounty that
+  // is finished and still waiting to be collected.
   if (save.bounties.length > 12) {
     const keep = new Set(open.map((bounty) => bounty.key));
-    save.bounties = save.bounties.filter((entry) => keep.has(entry.key));
+    save.bounties = save.bounties.filter((entry) => keep.has(entry.key) || (entry.need !== undefined && entry.progress >= entry.need && !entry.claimed));
   }
   return touched;
+}
+
+/**
+ * Bounties whose ten minutes have passed while they sat finished and unclaimed. The board
+ * only ever listed the current block, so the work was done and the purse never payable.
+ * These are rebuilt from the terms written down when they were rolled.
+ */
+export function carriedBounties(save: CharacterSave, open: BountyDef[]): BountyDef[] {
+  const live = new Set(open.map((bounty) => bounty.key));
+  const out: BountyDef[] = [];
+  for (const entry of save.bounties) {
+    if (live.has(entry.key) || entry.claimed) continue;
+    if (entry.need === undefined || entry.progress < entry.need) continue;
+    if (entry.monsterId === undefined || entry.monsterName === undefined) continue;
+    out.push({
+      key: entry.key,
+      monsterId: entry.monsterId,
+      monsterName: entry.monsterName,
+      need: entry.need,
+      gold: entry.gold ?? 0,
+      xp: entry.xp ?? 0,
+      zone: (entry.zone ?? "forest") as ZoneId,
+      zoneName: entry.zoneName ?? "the wilds",
+      level: entry.level ?? save.level,
+    });
+  }
+  return out;
 }
 
 export function markBountyClaimed(save: CharacterSave, key: string, need: number): boolean {

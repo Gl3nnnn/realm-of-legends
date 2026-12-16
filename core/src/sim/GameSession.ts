@@ -574,9 +574,10 @@ export class GameSession {
     return this.weather.effects.moveSpeed;
   }
 
-  /** The three jobs on the bounty board right now. */
+  /** The three jobs on the bounty board right now, plus anything finished after its block passed. */
   get bounties(): BountyDef[] {
-    return bountyBoard.currentBounties(this.save);
+    const open = bountyBoard.currentBounties(this.save);
+    return [...open, ...bountyBoard.carriedBounties(this.save, open)];
   }
 
   /** Bounty progress for one job, already capped at what it needs. */
