@@ -21,6 +21,20 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.168.0",
+    date: "January 6, 2027",
+    title: "Every creature announces its heavy blow",
+    summary:
+      "The marsh and the ruins were added after the attack tells were written, so every ordinary creature there swung with no wind-up at all. Dodging quietly stopped working for the back half of the game. It works everywhere now.",
+    changes: [
+      { tag: "fixed", text: "Bog Lurkers, Venom Spiders, Spirit Wolves and Ice Revenants now wind up a named heavy attack like every other fighting family, instead of hitting silently." },
+      { tag: "fixed", text: "Summoned allies wind up too. A Risen Skeleton or an Arcane Familiar is the fastest thing on the field, so an unannounced heavy hit from one was the hardest blow in the game to answer." },
+      { tag: "improved", text: "Six new tells arrived with it: Drowning Grasp, Venom Lunge, Phase Pounce, Grave Cold Sweep, Rattling Swing and Arcane Dart." },
+      { tag: "balance", text: "Bosses keep their own phase tells and were left alone, so their fights read the way they always have." },
+    ],
+  },
+
+  {
     version: "1.167.0",
     date: "January 6, 2027",
     title: "A champion that fights like one, and one hero at a time",

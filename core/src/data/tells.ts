@@ -113,6 +113,59 @@ export const MONSTER_TELLS: Record<string, MonsterTell> = {
     delay: 0.8,
     chance: 0.34,
   },
+  // The marsh and the ruins came later than this table did, so their creatures
+  // swung and never wound up. A heavy attack that is never announced is the one
+  // thing a tell exists to prevent, so every fighting family gets one.
+  bog_lurker: {
+    name: "Drowning Grasp",
+    shape: "ring",
+    radius: 66,
+    damageMult: 1.9,
+    delay: 1,
+    chance: 0.28,
+  },
+  venom_spider: {
+    name: "Venom Lunge",
+    shape: "line",
+    radius: 104,
+    damageMult: 1.7,
+    delay: 0.8,
+    chance: 0.3,
+  },
+  spirit_wolf: {
+    name: "Phase Pounce",
+    shape: "cone",
+    radius: 74,
+    damageMult: 1.9,
+    delay: 0.8,
+    chance: 0.3,
+  },
+  ice_revenant: {
+    name: "Grave Cold Sweep",
+    shape: "cone",
+    radius: 84,
+    damageMult: 2.1,
+    delay: 0.95,
+    chance: 0.3,
+  },
+  // Summoned allies are the fastest things on the field, so an unannounced
+  // heavy hit from one is the hardest in the game to answer. They wind up too.
+  skeleton_minion: {
+    name: "Rattling Swing",
+    shape: "cone",
+    radius: 62,
+    damageMult: 1.6,
+    delay: 0.7,
+    chance: 0.26,
+  },
+  familiar: {
+    name: "Arcane Dart",
+    shape: "spot",
+    radius: 30,
+    damageMult: 1.5,
+    delay: 0.65,
+    chance: 0.24,
+  },
 };
 
 /** The tell for a creature, or undefined when it only ever swings normally. */
