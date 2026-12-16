@@ -195,6 +195,8 @@ export class WorldScene extends Phaser.Scene {
   private swingLockUntil = 0;
   /** When the last basic swing landed, so a dodge inside that beat can cancel the chain. */
   private lastSwingAt = -1e9;
+  /** The quest state the NPC markers were last drawn from, so a still frame skips the scan. */
+  private questMarkKey = "";
   /** Room already broken open in this zone, so the rubble is not painted twice. */
   private secretRoomKey = "";
   private pointerMoved = false;
@@ -692,6 +694,11 @@ export class WorldScene extends Phaser.Scene {
 
   // Shows the right quest marker above each NPC, and hops an NPC when a quest is ready to turn in.
   private updateNpcQuestMarks(): void {
+    // The markers can only change when the level or a quest record does, and this runs on
+    // every frame. Checking one cheap signature first keeps the quest scan off the hot path.
+    const signature = this.session.questMarkSignature;
+    if (signature === this.questMarkKey) return;
+    this.questMarkKey = signature;
     for (const entry of this.npcSprites) {
       const quests = this.session.getNpcQuestStates(entry.id);
       const canTurnIn = quests.some((q) => q.canTurnIn);

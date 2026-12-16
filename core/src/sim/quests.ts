@@ -107,6 +107,17 @@ export function getNpcQuestStates(session: GameSession, npcId: string): { questI
   });
 }
 
+// A quest marker above an NPC can only change when the hero's level or one of its
+// quest records changes. Every frame asks for this, so it is a cheap string instead of
+// a full scan of every quest the NPC offers.
+export function questMarkSignature(session: GameSession): string {
+  let out = String(session.save.level);
+  for (const state of session.save.quests) {
+    out += `|${state.id}:${state.completions}:${state.completed ? 1 : 0}:${state.progress.join(",")}`;
+  }
+  return out;
+}
+
 // A quest unlocks when the level is high enough and every quest it requires is done.
 export function questUnlocked(session: GameSession, quest: QuestDef): boolean {
   if (session.save.level < (quest.requiresLevel ?? 1)) return false;

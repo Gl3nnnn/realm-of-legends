@@ -21,6 +21,18 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
 {
+  version: "1.150.0",
+  date: "January 3, 2027",
+  title: "Quest markers stop rescanning every quest on every frame",
+  summary:
+    "A marker above a villager can only change when your level or one of its jobs does. The game now checks that cheap fact first, instead of walking every quest an NPC offers, sixty times a second, for every villager in the zone.",
+  changes: [
+    { tag: "improved", text: "The quest scan now runs only when the level or a job's progress actually moves, so a quiet frame costs one short string instead of a full sweep of the quest list." },
+    { tag: "improved", text: "A villager's exclamation mark and question mark still appear and hop exactly as before - the check in front of the scan simply answers \"nothing changed\" when nothing did." },
+    { tag: "fixed", text: "Five new tests pin the rule down: the signal holds still on a quiet frame, and it moves when you level up, take a job on, make progress, or hand one in." },
+  ],
+},
+{
   version: "1.149.0",
   date: "January 3, 2027",
   title: "The compass stops searching the whole world every frame",

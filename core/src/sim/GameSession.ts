@@ -5692,6 +5692,14 @@ export class GameSession {
     return quests.getNpcQuestStates(this, npcId);
   }
 
+  /**
+   * What every NPC's quest marker depends on. The scene reads this every frame to decide
+   * whether the markers are worth rescanning, so it stays a cheap string.
+   */
+  get questMarkSignature(): string {
+    return quests.questMarkSignature(this);
+  }
+
   questUnlocked(quest: QuestDef): boolean {
     return quests.questUnlocked(this, quest);
   }
