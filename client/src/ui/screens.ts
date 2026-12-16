@@ -3686,7 +3686,11 @@ export function pausePanelHtml(session: GameSession, confirmExit = false): strin
   const zone = ZONES[save.zone]?.name ?? save.zone;
   const classDef = getClass(save.classId);
   const className = classDef.name;
-  const stats = deriveStats(classDef, save.level, save.equipment);
+  // The hero's own numbers, not a fresh derivation from level and gear: talents, relics,
+  // Awakening ranks, the rebuilt village, temporary buffs and the companion all lift the
+  // real stats, and this screen used to leave every one of them out. A level 50 Awakened
+  // hero in the pause menu read a smaller attack than the character sheet beside it.
+  const stats = session.stats;
   const awakening = session.awakeningInfo;
   const needed = awakening.atCap ? awakening.xpCost : xpToNext(save.level);
   const progress = needed <= 0

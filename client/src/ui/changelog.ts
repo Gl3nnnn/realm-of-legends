@@ -21,6 +21,17 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.171.0",
+    date: "January 8, 2027",
+    title: "The pause screen shows the hero you actually built",
+    summary: "The numbers on the pause menu were worked out from level and gear alone, so every talent, Awakening rank, relic, rebuilt-village bonus and companion was missing from them.",
+    changes: [
+      { tag: "fixed", text: "Attack, defence and health on the pause screen now read the hero's real stats, the same numbers the character sheet shows." },
+      { tag: "fixed", text: "An Awakened hero at the cap saw a smaller attack on that screen than they fight with - and an Awakening rank did not move any of the three numbers at all." },
+      { tag: "fixed", text: "Relics, the rebuilt village, temporary buffs and a grown companion now count on the pause screen too, so the two screens can no longer disagree." },
+    ],
+  },
+  {
     version: "1.170.0",
     date: "January 7, 2027",
     title: "The class codex tells the truth about crit",
