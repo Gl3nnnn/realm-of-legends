@@ -21,6 +21,18 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.158.0",
+    date: "January 4, 2027",
+    title: "Impacts stop rebuilding the same hiss",
+    summary: "Every hit used to build a new audio buffer of random noise; one buffer per length is now reused, so a busy fight stops allocating and filling the same bytes over and over.",
+    changes: [
+      { tag: "improved", text: "Each impact, critical hit and elemental cast plays a short burst of noise. That burst was rebuilt from scratch on every play - a fresh audio buffer, filled with random samples one at a time - and a fight against a pack fires dozens of them a second." },
+      { tag: "improved", text: "One buffer per length is built the first time it is needed and then reused. Noise sounds the same the second time, so nothing is lost by keeping it." },
+      { tag: "fixed", text: "Lengths are rounded to a hundredth of a second, so 60 and 60.4 milliseconds share a buffer instead of quietly splitting the cache in two." },
+      { tag: "new", text: "Client sources can carry their own tests now, so the small pure helpers the game leans on are checked directly rather than only through the game running." },
+    ],
+  },
+  {
     version: "1.157.0",
     date: "January 4, 2027",
     title: "A guided shot looks its target up, not the whole field",

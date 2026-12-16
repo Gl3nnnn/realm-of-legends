@@ -1,5 +1,6 @@
 type Wave = OscillatorType;
 import type { SkillVoice } from "../game/vfx";
+import { noiseBufferFor } from "./noisePool";
 export type MusicTheme = "village" | "forest" | "dungeon" | "marsh" | "frost" | "throne" | "boss";
 
 interface MusicDef {
@@ -35,6 +36,8 @@ export class Sfx {
   private musicTension = 0;
   private volume = 0.35;
   private muted = false;
+  /** Noise bursts, one buffer per length, so a busy fight stops rebuilding the same hiss. */
+  private noiseCache = new Map<number, AudioBuffer>();
 
   constructor() {
     const stored = typeof localStorage !== "undefined" ? localStorage.getItem("realm.volume") : null;
@@ -170,12 +173,8 @@ export class Sfx {
 
   private musicNoise(duration: number, gain: number, bus: GainNode): void {
     const ctx = this.ensure();
-    const length = Math.max(1, Math.floor(ctx.sampleRate * duration));
-    const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < length; i += 1) data[i] = (Math.random() * 2 - 1) * (1 - i / length);
     const source = ctx.createBufferSource();
-    source.buffer = buffer;
+    source.buffer = noiseBufferFor(ctx, duration, this.noiseCache);
     const env = ctx.createGain();
     env.gain.value = gain;
     source.connect(env);
@@ -235,12 +234,8 @@ export class Sfx {
   private noise(duration: number, gain = 0.2, delay = 0): void {
     if (this.muted) return;
     const ctx = this.ensure();
-    const length = Math.max(1, Math.floor(ctx.sampleRate * duration));
-    const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < length; i += 1) data[i] = (Math.random() * 2 - 1) * (1 - i / length);
     const source = ctx.createBufferSource();
-    source.buffer = buffer;
+    source.buffer = noiseBufferFor(ctx, duration, this.noiseCache);
     const env = ctx.createGain();
     env.gain.value = gain;
     source.connect(env);

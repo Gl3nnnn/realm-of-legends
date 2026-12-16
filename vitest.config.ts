@@ -9,7 +9,7 @@ export default defineConfig({
   },
   test: {
     environment: "node",
-    include: ["core/test/**/*.test.ts"],
+    include: ["core/test/**/*.test.ts", "client/src/**/*.test.ts"],
     reporters: ["default"],
   },
 });
