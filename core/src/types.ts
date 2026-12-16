@@ -358,6 +358,8 @@ export interface GroundLoot {
   instance?: ItemInstance;
   /** Set once the hero has been told this drop is about to fade, so it is said once. */
   warned?: boolean;
+  /** Set once the hero has been told a full bag is why this drop is still here. */
+  bagNote?: boolean;
 }
 
 export interface TelegraphInstance {

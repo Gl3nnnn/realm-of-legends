@@ -3711,7 +3711,12 @@ export class GameSession {
         if (!drop.warned && drop.ttl <= LOOT_WARN_SECONDS && drop.ttl > 0) {
           drop.warned = true;
           const name = ITEMS[drop.itemId]?.name ?? "that drop";
-          this.emit({ type: "log", text: `${name} will fade in a few seconds - walk over it.`, tone: "info" });
+          // Telling a hero standing on the drop to walk over it reads as a bug, so the
+          // message names the real reason it is still on the floor.
+          const text = drop.bagNote
+            ? `${name} fades in a few seconds - free a square in your backpack to take it.`
+            : `${name} will fade in a few seconds - walk over it.`;
+          this.emit({ type: "log", text, tone: "info" });
         }
       }
       const reach = PICKUP_RANGE + AUTOLOOT_RADIUS;
@@ -3733,6 +3738,16 @@ export class GameSession {
           this.emit({ type: "pickup", itemId: drop.itemId, qty: collected });
           if (leftover === 0) drop.ttl = 0;
           else drop.qty = leftover;
+        }
+        // Nothing was taken because the bag has no square free. Saying it once is the
+        // difference between a drop that will not pick up and a hunt that is waiting on
+        // you to make room - the bag-full reward paths already say the same thing.
+        if (collected === 0 && !drop.bagNote) {
+          drop.bagNote = true;
+          const name = ITEMS[drop.itemId]?.name ?? "that drop";
+          this.emit({ type: "log", text: `Your bag is full - the ${name} stays at your feet.`, tone: "info" });
+        } else if (collected > 0 && leftover === 0) {
+          drop.bagNote = false;
         }
       }
     }

@@ -21,6 +21,17 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.145.0",
+    date: "January 1, 2027",
+    title: "A drop you cannot take now says why",
+    summary: "Standing on loot with a full backpack was completely silent: the drop sat at your feet and nothing explained it, which reads exactly like a drop that will not pick up. It now says the bag is full once, and the fade warning stops telling you to walk over a drop you are already standing on.",
+    changes: [
+      { tag: "fixed", text: "A drop under a full bag says the bag is full, once, instead of failing silently." },
+      { tag: "improved", text: "The fade warning for a blocked drop asks you to free a square rather than to walk over it." },
+      { tag: "fixed", text: "The line clears itself as soon as the drop is finally collected, so it is said again only if you fill up afresh." },
+    ],
+  },
+  {
     version: "1.144.0",
     date: "January 1, 2027",
     title: "A villager at full trust refuses your gift",
