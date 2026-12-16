@@ -953,6 +953,7 @@ input[type="text"]:focus {
 }
 
 #hud button,
+#hud #minimap,
 #hud .zone-card,
 #hud .combat-log,
 #hud .ability-bar {

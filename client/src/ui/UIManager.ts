@@ -686,7 +686,13 @@ export class UIManager {
     must("btn-import-save").addEventListener("click", () => this.dom.importFile.click());
     must("minimap-toggle").addEventListener("click", () => this.toggleMinimap());
     // Tapping the small map itself opens the full one: big enough to plan a route on.
+    // It is focusable, so Enter and Space have to do the same as a tap.
     this.dom.minimap.addEventListener("click", () => this.openPanel("map"));
+    this.dom.minimap.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      this.openPanel("map");
+    });
     this.dom.minimap.style.cursor = "pointer";
     this.dom.confirmKeep.addEventListener("click", () => this.closeConfirm());
     this.dom.confirmDelete.addEventListener("click", () => void this.acceptConfirm());

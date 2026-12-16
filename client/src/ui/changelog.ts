@@ -21,6 +21,17 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.152.0",
+    date: "January 4, 2027",
+    title: "Tapping the small map opens the big one again",
+    summary: "The minimap has its click handler back, the map panel is covered by a browser test, and the map's place rows are now proven, not just compiled.",
+    changes: [
+      { tag: "fixed", text: "Tapping the corner minimap did nothing at all: the whole HUD sits behind a layer that ignores the pointer, and only buttons were let through. The minimap is now click-through like the rest of the controls." },
+      { tag: "new", text: "The minimap is a real button for keyboard and screen-reader players too: Tab reaches it, and Enter or Space opens the full map." },
+      { tag: "improved", text: "A browser test now opens the map for real and checks all six places, the band of each, and that the marsh reads Lv 10-15 with a plain reason a level-1 hero can act on." },
+    ],
+  },
+  {
     version: "1.151.0",
     date: "January 4, 2027",
     title: "The map tells you how strong each place is",

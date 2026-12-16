@@ -384,3 +384,45 @@ test("the new journal pages open and their search boxes answer", async ({ page }
   await expect(page).toHaveURL(/#journal-glossary$/);
   await expect(page.locator("#journal-glossary")).toContainText("Mark");
 });
+
+test("the map lists every place with the strength of the ground it holds", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+
+  await page.goto("/");
+  await openHeroSelect(page);
+  await page.locator('[data-action="new-character"]').click();
+  await page.locator("#char-name").fill("Map Hero");
+  await page.locator('[data-action="create-character"]').click();
+  await skipIntro(page);
+  const closeTutorial = page.locator("#tutorial-close");
+  await closeTutorial.waitFor({ state: "visible" });
+  await closeTutorial.click();
+
+  // The minimap is the shortest honest route into the full map panel.
+  await page.locator("#minimap").click();
+  await expect(page.locator("#overlay-title")).toHaveText("Map");
+  await expect(page.locator("#fullmap")).toBeVisible();
+
+  const rows = page.locator(".place-row");
+  await expect(rows).toHaveCount(6);
+
+  // Where you stand is marked, and the village holds nothing that can hurt you.
+  const here = page.locator(".place-row.here");
+  await expect(here).toHaveCount(1);
+  await expect(here).toContainText("Eldoria Village");
+  await expect(here).toContainText("you are here");
+  await expect(here).toContainText("safe haven");
+
+  // A level-1 hero must be told plainly which doors lead somewhere fatal.
+  const marsh = page.locator(".place-row", { hasText: "Ashen Marsh" });
+  await expect(marsh).toHaveAttribute("class", /deadly/);
+  await expect(marsh).toContainText("Lv 10-15");
+  await expect(marsh).toContainText("come back when you are stronger");
+
+  const barrow = page.locator(".place-row", { hasText: "Sunken Barrow" });
+  await expect(barrow).toHaveAttribute("class", /hard/);
+  await expect(barrow).toContainText("above you");
+
+  expect(errors).toEqual([]);
+});
