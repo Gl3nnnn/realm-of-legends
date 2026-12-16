@@ -21,6 +21,16 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.169.0",
+    date: "January 6, 2027",
+    title: "Poison and burn respect your armor",
+    summary: "The talent that promises you take less damage now covers every tick as well as every blow.",
+    changes: [
+      { tag: "fixed", text: "A poison or burn tick now goes through the same damage reduction a blow does, instead of skipping straight past it." },
+      { tag: "fixed", text: "The shield now pays only the reduced tick, so it holds out longer against a burning hero." }
+    ]
+  },
+  {
     version: "1.168.0",
     date: "January 6, 2027",
     title: "Every creature announces its heavy blow",

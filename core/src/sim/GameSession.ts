@@ -1521,12 +1521,16 @@ export class GameSession {
     }
     this.statuses.length = kept;
     if (playerDot > 0 && !this.dead) {
+      // A tick is damage, so the talent that promises "take less damage" has to cover it.
+      // It used to walk straight past that talent and past armor, which meant the back half
+      // of the game — where poison and burn do the real work — quietly ignored a whole tier.
+      const ticking = playerDot * (1 - this.modifiers.damageReduction / 100);
       // The shield soaks a ticking poison or burn exactly like a blow. The glossary promises
       // the shield is a cushion in front of health, and a tick that walked straight past it
       // broke that promise while the numbers on screen told a different story.
-      const absorbed = Math.min(this.shield, playerDot);
+      const absorbed = Math.min(this.shield, ticking);
       this.shield -= absorbed;
-      const hurt = playerDot - absorbed;
+      const hurt = ticking - absorbed;
       if (hurt > 0) {
         this.save.hp = Math.max(0, this.save.hp - hurt);
         // A tick that reaches health breaks the chain and the clean streak exactly like
