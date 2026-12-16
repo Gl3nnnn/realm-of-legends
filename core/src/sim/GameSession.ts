@@ -1525,12 +1525,17 @@ export class GameSession {
       // It used to walk straight past that talent and past armor, which meant the back half
       // of the game — where poison and burn do the real work — quietly ignored a whole tier.
       const ticking = playerDot * (1 - this.modifiers.damageReduction / 100);
+      // Armor covers a tick too. The defensive skills promise "reducing incoming damage" and
+      // raise Defense for it, but Defense only ever shaped a blow: a poisoned or burning hero
+      // took the full tick through mail, a shield skill's Defense buff and Scaled Armor alike.
+      // Same formula as damagePlayer, so one Defense figure means one thing everywhere.
+      const armored = ticking * (100 / (100 + this.stats.defense * 2));
       // The shield soaks a ticking poison or burn exactly like a blow. The glossary promises
       // the shield is a cushion in front of health, and a tick that walked straight past it
       // broke that promise while the numbers on screen told a different story.
-      const absorbed = Math.min(this.shield, ticking);
+      const absorbed = Math.min(this.shield, armored);
       this.shield -= absorbed;
-      const hurt = ticking - absorbed;
+      const hurt = armored - absorbed;
       if (hurt > 0) {
         this.save.hp = Math.max(0, this.save.hp - hurt);
         // A tick that reaches health breaks the chain and the clean streak exactly like

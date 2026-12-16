@@ -21,6 +21,18 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.175.0",
+    date: "January 11, 2027",
+    title: "Armor covers poison and burn",
+    summary:
+      "The defensive skills promise less incoming damage and raise Defense for it, but Defense only ever shaped a blow: a poisoned or burning hero took the full tick through plate, a parry or Scaled Armor alike.",
+    changes: [
+      { tag: "fixed", text: "A poison or burn tick now passes through the same Defense formula a blow does, so one armor figure means one thing everywhere." },
+      { tag: "fixed", text: "The shield is charged the armored tick instead of the raw one, so it lasts as long against venom as the numbers promise." },
+      { tag: "improved", text: "Defensive skills are worth their cooldown in the marsh and the frost ruins, where the ticking damage does its real work." },
+    ],
+  },
+  {
     version: "1.174.0",
     date: "January 11, 2027",
     title: "The next level now tells the truth",

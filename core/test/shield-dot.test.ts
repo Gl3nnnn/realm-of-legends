@@ -12,6 +12,11 @@ function forestSession(): GameSession {
   return new GameSession(save);
 }
 
+/** What a tick of `raw` becomes after the hero's own armor, the way a blow is mitigated. */
+function armoured(session: GameSession, raw: number): number {
+  return raw * (100 / (100 + session.stats.defense * 2));
+}
+
 describe("damage over time against the shield", () => {
   it("soaks a poison tick in the shield first, like any blow", () => {
     const session = forestSession();
@@ -19,8 +24,8 @@ describe("damage over time against the shield", () => {
     session.shield = 50;
     session.statuses.push({ kind: "poison", remaining: 5, value: 10 });
     session.step(0.1, { ...IDLE });
-    // One tick is 10 x 0.1s = 1 damage, and all of it landed on the shield.
-    expect(session.shield).toBeCloseTo(49, 5);
+    // One tick is 10 x 0.1s = 1 raw; armor trims it, and all of what is left lands on the shield.
+    expect(session.shield).toBeCloseTo(50 - armoured(session, 1), 5);
     expect(session.save.hp).toBeGreaterThanOrEqual(hpBefore);
   });
 
@@ -51,8 +56,8 @@ describe("damage over time against the shield", () => {
     session.shield = 50;
     session.statuses.push({ kind: "poison", remaining: 0.05, value: 10 });
     session.step(0.1, { ...IDLE });
-    // Half a tick's worth (0.05s of the 0.1s step), and the spent status is gone.
-    expect(session.shield).toBeCloseTo(49.5, 5);
+    // Half a tick's worth (0.05s of the 0.1s step), after armor, and the spent status is gone.
+    expect(session.shield).toBeCloseTo(50 - armoured(session, 0.5), 5);
     expect(session.statuses).toHaveLength(0);
   });
 

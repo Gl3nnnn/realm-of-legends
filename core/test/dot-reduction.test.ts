@@ -13,6 +13,11 @@ function sessionWithTalents(talents: string[]): GameSession {
   return new GameSession(save);
 }
 
+/** A tick of `raw` after the hero's own armor, the same way a blow is mitigated. */
+function ticked(session: GameSession, raw: number): number {
+  return raw * (100 / (100 + session.stats.defense * 2));
+}
+
 /** The warrior tier that offers "Take N% less damage", found through the real talent table. */
 function reductionChoice(): { id: string; value: number } {
   for (const tier of getTalentTree("warrior").tiers) {
@@ -39,9 +44,10 @@ describe("damage reduction against poison and burn", () => {
 
     const plainLost = 100 - plain.save.hp;
     const toughLost = 100 - tough.save.hp;
-    // A tick of 100 x 0.1s = 10 raw damage; the talent takes its cut off the top.
-    expect(plainLost).toBeCloseTo(10, 5);
-    expect(toughLost).toBeCloseTo(10 * (1 - value / 100), 5);
+    // A tick of 100 x 0.1s = 10 raw. Armor takes its cut first and the talent takes
+    // its own cut off the top of what is left, exactly as both do against a blow.
+    expect(plainLost).toBeCloseTo(ticked(plain, 10), 5);
+    expect(toughLost).toBeCloseTo(ticked(tough, 10) * (1 - value / 100), 5);
   });
 
   it("softens a burn tick the same way", () => {
@@ -54,8 +60,8 @@ describe("damage reduction against poison and burn", () => {
     plain.step(0.1, { ...IDLE });
     tough.step(0.1, { ...IDLE });
 
-    expect(100 - plain.save.hp).toBeCloseTo(10, 5);
-    expect(100 - tough.save.hp).toBeCloseTo(10 * (1 - value / 100), 5);
+    expect(100 - plain.save.hp).toBeCloseTo(ticked(plain, 10), 5);
+    expect(100 - tough.save.hp).toBeCloseTo(ticked(tough, 10) * (1 - value / 100), 5);
   });
 
   it("puts the reduced tick in front of the shield, not the raw one", () => {
@@ -65,8 +71,8 @@ describe("damage reduction against poison and burn", () => {
     tough.statuses.push({ kind: "poison", remaining: 5, value: 100 });
     tough.step(0.1, { ...IDLE });
 
-    // The shield pays only what the talent left over, so it lasts longer against a tick.
-    expect(tough.shield).toBeCloseTo(50 - 10 * (1 - value / 100), 5);
+    // The shield pays only what the talent and armor left over, so it lasts longer against a tick.
+    expect(tough.shield).toBeCloseTo(50 - ticked(tough, 10) * (1 - value / 100), 5);
     expect(tough.save.hp).toBe(100);
   });
 });

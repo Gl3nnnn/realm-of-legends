@@ -88,7 +88,8 @@ describe("combat", () => {
 
     session.step(0.1, IDLE);
 
-    expect(session.save.hp).toBeCloseTo(before - 0.5);
+    // Half a tick (0.05s of the 0.1s step), after the hero's armor has taken its cut.
+    expect(session.save.hp).toBeCloseTo(before - 0.5 * (100 / (100 + session.stats.defense * 2)));
   });
 
   it("limits projectile travel to the ability's configured range", () => {
