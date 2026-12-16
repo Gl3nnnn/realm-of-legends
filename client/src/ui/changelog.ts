@@ -21,6 +21,19 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.156.0",
+    date: "January 4, 2027",
+    title: "One fire, one frozen creature, one honest number",
+    summary: "A second element now takes over a burn that is already ticking.",
+    changes: [
+      { tag: "fixed", text: "A creature carries one burn, not two, so a second flame used to refresh the first without changing what it ticked as. An ice hit followed by a fire hit kept ticking as ice, and the flame never got the weakness it had earned." },
+      { tag: "fixed", text: "The stronger tick now brings its element with it, and a weaker one cannot steal the marker back." },
+      { tag: "fixed", text: "A lingering burn now ticks as the hit that carried it. Passive dots name no element of their own, so they fell back to a plain physical cut: a flame would scald once and then burn as though it were a sword." },
+      { tag: "improved", text: "The rule lives in one place now. It had been written three times, and only one copy knew about elements." },
+    ],
+  },
+
+  {
     version: "1.155.0",
     date: "January 11, 2027",
     title: "A new cycle starts with a clean floor",

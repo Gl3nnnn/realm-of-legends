@@ -2,6 +2,7 @@ import { ITEMS, GEM_ITEM_IDS, createItemInstance, isEquippable } from "../data/i
 import { getMonster, SUMMON_IDS } from "../data/monsters";
 import { STORY_CHAPTERS, NG_PLUS_HOLLOW_ENDING } from "../data/story";
 import { length } from "./geometry";
+import { mergeStatus } from "./statuses";
 import { writeDiary } from "./diary";
 import type { DamageType, ItemStack, MonsterInstance, StatusInstance } from "../types";
 import type { GameSession } from "./GameSession";
@@ -283,20 +284,9 @@ export function hitMonster(
       const tickElement = status.element ?? (status.kind === "burn" ? "fire" : "poison");
       if (element >= 1 && s.elementFactor(def.id, tickElement) < 1) s.recordResistedHit(def.id);
     }
-    if (status.kind === "stun" || status.kind === "slow" || status.kind === "mark" || status.kind === "poison" || status.kind === "burn") {
-      const existing = monster.statuses.find((st) => st.kind === status.kind);
-      if (existing) existing.remaining = Math.max(existing.remaining, status.remaining);
-      if (existing) {
-        if (status.kind !== "stun") existing.value = Math.max(existing.value, status.value);
-        // A stronger burn takes the marker over, element and all, so the tick always
-        // reads the element of the hit that is actually doing the damage.
-        if (status.element && status.value >= existing.value) existing.element = status.element;
-      } else {
-        monster.statuses.push({ ...status });
-      }
-    } else {
-      monster.statuses.push({ ...status });
-    }
+    // The merge rule lives in statuses.ts: the stronger tick wins, and it brings its
+    // element with it so a later flame actually melts what the first hit did not.
+    mergeStatus(monster.statuses, status);
   }
   if (monster.hp <= 0) {
     if (mods.healOnKill > 0) s.healPlayer(s.stats.maxHp * (mods.healOnKill / 100));

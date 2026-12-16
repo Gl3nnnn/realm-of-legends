@@ -4,8 +4,12 @@ const channel = process.env.PLAYWRIGHT_CHANNEL as "chrome" | "msedge" | "chromiu
 
 export default defineConfig({
   testDir: "./e2e",
-  // Some tests take close to a minute, so each one gets two minutes.
-  timeout: 120_000,
+  // Each test drives a real game through real frames, and one of them plays the story far
+  // enough to open every panel. A shared machine ran the heaviest of them to 96 seconds, so
+  // two minutes no longer leaves any room: the run failed once on a click that needed 1.6
+  // minutes of waiting, then passed alone in 53 seconds. A timeout is the ceiling for a hang,
+  // not for a slow but healthy test.
+  timeout: 180_000,
   expect: { timeout: 8_000 },
   fullyParallel: false,
   // Two browsers at once made the slow story tests hit their time limit here, so run them one at a time.

@@ -1,6 +1,7 @@
-import type { AbilityDef, AbilityEffect, MonsterInstance, Vec2 } from "../types";
+import type { AbilityDef, AbilityEffect, DamageType, MonsterInstance, Vec2 } from "../types";
 import { PLAYER_RADIUS } from "../constants";
 import { dist2, length, normalize } from "./geometry";
+import { mergeStatus } from "./statuses";
 import type { GameSession } from "./GameSession";
 import { DAMAGE_COLORS } from "./GameSession";
 
@@ -164,6 +165,19 @@ export function castMelee(s: GameSession, ability: AbilityDef, dir: Vec2): void 
   applyEffects(s, ability, targets, primary ? { x: primary.x, y: primary.y } : { x: s.save.x + dir.x * 30, y: s.save.y + dir.y * 30 });
 }
 
+/**
+ * The element a status from this ability should tick as.
+ *
+ * A dot rarely names its own element: it sits beside the damage effect that carried it.
+ * Reading only the effect left it falling back to physical, so a flame that scalded for a
+ * moment and then burned for three seconds ticked as a plain cut.
+ */
+function abilityElement(ability: AbilityDef, effect: AbilityEffect): DamageType {
+  if (effect.damageType) return effect.damageType;
+  const carrier = ability.effects.find((e) => e.damageType);
+  return carrier?.damageType ?? "physical";
+}
+
 /** Applies each effect of an ability in order. */
 export function applyEffects(s: GameSession, ability: AbilityDef, targets: MonsterInstance[], center: Vec2): void {
   for (const effect of ability.effects) {
@@ -207,15 +221,13 @@ export function applyEffects(s: GameSession, ability: AbilityDef, targets: Monst
       placeTrap(s, effect, center);
     } else if (effect.kind === "dot" || effect.kind === "slow" || effect.kind === "stun" || effect.kind === "mark") {
       if (targets.length === 0) continue;
-      const statuses = s.statusesFromEffects([effect], effect.damageType ?? "physical");
+      // The whole effect list is handed over, not the dot alone: the builder then finds the
+      // element of the damage effect that carried it. Passing the dot alone made it fall
+      // back to "physical" and wash the real element off a tick the damage effect had
+      // already set.
+      const statuses = s.statusesFromEffects(ability.effects, abilityElement(ability, effect));
       for (const target of targets) {
-        for (const status of statuses) {
-          const existing = target.statuses.find((x) => x.kind === status.kind);
-          if (existing) {
-            existing.remaining = Math.max(existing.remaining, status.remaining);
-            existing.value = Math.max(existing.value, status.value);
-          } else target.statuses.push({ ...status });
-        }
+        for (const status of statuses) mergeStatus(target.statuses, status);
       }
     }
   }

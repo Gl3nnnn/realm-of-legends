@@ -74,6 +74,7 @@ import { travel, openChest, gatherNode } from "./world";
 import { killPlayer, respawn, respawnMonster } from "./death";
 import * as combat from "./combat";
 import * as abilities from "./abilities";
+import { mergeStatus } from "./statuses";
 import * as quests from "./quests";
 import { weatherFor, type WeatherState } from "./weather";
 import * as bountyBoard from "./bounties";
@@ -2120,13 +2121,7 @@ export class GameSession {
           const wasInvulnerable = this.invulnerable > 0;
           this.damagePlayer(telegraph.damage, telegraph.source ?? "Bone Warden", telegraph.damageType ?? "physical", telegraph.sourceUid ?? "");
           if (!wasInvulnerable && !this.dead && telegraph.statusEffect) {
-            const existing = this.statuses.find((status) => status.kind === telegraph.statusEffect?.kind);
-            if (existing) {
-              existing.remaining = Math.max(existing.remaining, telegraph.statusEffect.remaining);
-              existing.value = Math.max(existing.value, telegraph.statusEffect.value);
-            } else {
-              this.statuses.push({ ...telegraph.statusEffect });
-            }
+            mergeStatus(this.statuses, telegraph.statusEffect);
           }
         }
       }
@@ -4037,8 +4032,14 @@ export class GameSession {
       else if (effect.kind === "dot") {
         // Poison and nature rot, and everything else burns, so the marker and the tick
         // stay one code path while the element is remembered for weakness and resistance.
-        const kind = damageType === "poison" || damageType === "nature" ? "poison" : "burn";
-        statuses.push({ kind, remaining: effect.duration ?? 3, value: (effect.amount ?? 0) * 0.5, element: damageType });
+        // A dot that names its own element keeps it; otherwise it borrows the element of
+        // the damage effect that carries it, found here rather than taken from the caller's
+        // fallback. That fallback is "physical" on the lone-dot path, which is how a
+        // flame used to scald and then tick as a plain cut.
+        const carrier = effects.find((other) => other.kind === "damage" && other.damageType);
+        const element = effect.damageType ?? carrier?.damageType ?? damageType;
+        const kind = element === "poison" || element === "nature" ? "poison" : "burn";
+        statuses.push({ kind, remaining: effect.duration ?? 3, value: (effect.amount ?? 0) * 0.5, element });
       }
     }
     return statuses;
