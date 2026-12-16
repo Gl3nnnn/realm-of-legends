@@ -59,8 +59,18 @@ function zoneOf(monsterId: string): { id: ZoneId; name: string } {
   return zone ? { id: zone.id as ZoneId, name: zone.name } : { id: "forest", name: getZone("forest").name };
 }
 
-/** The three bounties on the board for this hero right now. */
+/**
+ * The three bounties on the board for this hero right now, plus any job finished after
+ * its block passed. The whole board is rebuilt from the clock and the level, so every
+ * caller gets carried jobs too - the screen, the ready count and the kill hook alike.
+ */
 export function currentBounties(save: CharacterSave): BountyDef[] {
+  const open = postedBounties(save);
+  return [...open, ...carriedBounties(save, open)];
+}
+
+/** The three jobs posted for the block the hero is in, and nothing else. */
+function postedBounties(save: CharacterSave): BountyDef[] {
   const block = Math.max(0, Math.floor(save.playtime / BOUNTY_BLOCK_SECONDS));
   const pool = huntable(save);
   if (pool.length === 0) return [];

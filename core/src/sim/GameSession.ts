@@ -574,10 +574,29 @@ export class GameSession {
     return this.weather.effects.moveSpeed;
   }
 
-  /** The three jobs on the bounty board right now, plus anything finished after its block passed. */
+  /**
+   * The three jobs on the bounty board right now, plus anything finished after its block
+   * passed. The board is rebuilt from the clock, the level and the save, and the HUD asks
+   * for it twenty times a second, so the last answer is kept until one of those changes.
+   */
   get bounties(): BountyDef[] {
-    const open = bountyBoard.currentBounties(this.save);
-    return [...open, ...bountyBoard.carriedBounties(this.save, open)];
+    return this.bountyCacheFor();
+  }
+
+  private bountyCacheKey = "";
+  private bountyCache: BountyDef[] = [];
+
+  private bountyCacheFor(): BountyDef[] {
+    const block = Math.floor(this.save.playtime / bountyBoard.BOUNTY_BLOCK_SECONDS);
+    // Progress on any job changes the answer, so every job's counter is part of the key.
+    let progress = "";
+    for (const entry of this.save.bounties) progress += `${entry.key}:${entry.progress}:${entry.claimed ? 1 : 0},`;
+    const key = `${this.save.id}|${this.save.level}|${block}|${progress}`;
+    if (key !== this.bountyCacheKey) {
+      this.bountyCacheKey = key;
+      this.bountyCache = bountyBoard.currentBounties(this.save);
+    }
+    return this.bountyCache;
   }
 
   /** Bounty progress for one job, already capped at what it needs. */

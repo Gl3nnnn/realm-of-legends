@@ -21,6 +21,17 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.148.0",
+    date: "January 3, 2027",
+    title: "The bounty board stops rebuilding twenty times a second",
+    summary: "Rolling the bounty board walks every monster in the game and every zone to find a hunting ground, and the HUD asked for the board on its own update - about twenty times a second, and twice per update after the late-bounty change. The board is now kept until one of its real inputs changes: the clock reaching the next block, the hero's level, or any job's counter.",
+    changes: [
+      { tag: "fixed", text: "The HUD rebuilt the whole bounty board twice on every update, walking every monster and zone each time." },
+      { tag: "improved", text: "The board is remembered until the block, the level or a job's progress actually changes." },
+      { tag: "improved", text: "Carried bounties now come from the same single place as posted ones, so the screen, the ready count and the kill hook can never disagree." },
+    ],
+  },
+  {
     version: "1.147.0",
     date: "January 2, 2027",
     title: "A finished bounty waits for you",
