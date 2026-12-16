@@ -21,6 +21,25 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.163.0",
+    date: "January 4, 2027",
+    title: "A clean fight finally counts",
+    summary:
+      "The Unbroken deed asked for ten flawless fights, and the game never counted a single one.",
+    changes: [
+      {
+        tag: "fixed",
+        text:
+          "A fight won without a scratch is now counted, so Unbroken can actually be earned. The Records page started reporting it too.",
+      },
+      {
+        tag: "fixed",
+        text:
+          "One wound no longer ruins the rest of the run: the count clears when the next body falls, exactly like the kill streak does.",
+      },
+    ],
+  },
+  {
     version: "1.159.0",
     date: "January 4, 2027",
     title: "Fallen bodies stop leaving a ghost behind",

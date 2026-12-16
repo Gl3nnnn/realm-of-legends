@@ -91,6 +91,8 @@ export function killMonster(s: GameSession, monster: MonsterInstance): void {
   if (def.boss && !modeKill) advanceStoryFromBoss(s);
   // Lifetime counters, and the kill streak that a clean fight builds up.
   s.save.stats.monstersSlain += 1;
+  // A kill with no wound since the last one was a fight won without a scratch.
+  s.creditFlawlessFight();
   if (def.boss && firstBossKill) s.save.stats.bossesSlain += 1;
   // Glutton and the Reaper's Toll relic: a kill gives a little health back.
   const healOnKill = s.fightSpecials.healOnKill;

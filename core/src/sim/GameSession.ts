@@ -205,6 +205,8 @@ export class GameSession {
   lastImmuneEvent = -999;
   /** Monsters killed in a row without being hit; shown as a chip and used by achievements. */
   killStreak = 0;
+  /** Set the moment the hero is hurt, cleared by the next kill: a fight won without a scratch. */
+  scratchedSinceKill = false;
   /** Recent kills, so a fast chain of them can be called out as one burst. */
   recentKills: { at: number; x: number; y: number }[] = [];
   /** Seconds since the hero last took damage, so a streak can be judged fairly. */
@@ -829,6 +831,19 @@ export class GameSession {
     }
     this.killStreak = 0;
     this.hurtRecently = 0;
+    // The hero is scratched, so no fight won from here can be called flawless. Set here
+    // because every wound arrives through this call: a blow, a trap, a burn, a fall.
+    this.scratchedSinceKill = true;
+  }
+
+  /**
+   * A fight ends. If no wound landed since the last kill, it was won without a scratch
+   * and counts toward the Unbroken deed. The flag is cleared either way, so the next
+   * fight starts clean.
+   */
+  creditFlawlessFight(): void {
+    if (!this.scratchedSinceKill) this.save.stats.flawlessFights += 1;
+    this.scratchedSinceKill = false;
   }
 
   get modifiers(): TalentModifiers {
