@@ -21,6 +21,17 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.153.0",
+    date: "January 4, 2027",
+    title: "One hero, one tab",
+    summary: "Two tabs playing the same hero used to overwrite each other with no warning. Now the second tab is told the hero is open, and the roster marks it before you click.",
+    changes: [
+      { tag: "fixed", text: "A save is written whole, so whichever tab autosaved last won and the other tab's evening was gone silently. Opening a hero now takes it for that tab and keeps saying so while it plays." },
+      { tag: "new", text: "The roster marks a hero held in another tab and disables its Play button, so you find out before the click instead of after twenty minutes." },
+      { tag: "improved", text: "Closing a tab hands the hero straight back, and a claim left behind by a browser closed mid-fight goes quiet on its own." },
+    ],
+  },
+  {
     version: "1.152.0",
     date: "January 4, 2027",
     title: "Tapping the small map opens the big one again",

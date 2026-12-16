@@ -10548,3 +10548,19 @@ body.reduce-motion .achv-bar > span {
   color: #e8c05a;
   font-weight: 400;
 }
+
+/* A hero another tab is playing: readable, but plainly not openable here. */
+.save-busy {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #ffdca8;
+  background: rgba(120, 78, 12, 0.55);
+  border: 1px solid #b8862e;
+  vertical-align: middle;
+}

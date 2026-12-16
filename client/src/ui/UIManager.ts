@@ -37,6 +37,7 @@ import {
 } from "@realm/core";
 import type { MusicTheme, Sfx } from "../audio/sfx";
 import { downloadJson, readJsonFile, type BrokenSave, type SaveRepository } from "../persistence/db";
+import { claimHero, claimedHeroIds, heroClaimBlock, releaseAllHeroes, releaseHero } from "../persistence/heroClaim";
 import { addMemorialEntry, readMemorial } from "../persistence/memorial";
 import { STORAGE_ADVICE, classifyStorageError, storageSummary } from "../persistence/storageMessages";
 import { downloadShareCard } from "./shareCard";
@@ -465,11 +466,13 @@ export class UIManager {
       return;
     }
     this.setSaveStatus(t("heroesLoaded"), "good");
-    this.dom.saveList.innerHTML = characterSelectHtml(this.saves) + this.brokenSavesHtml();
+    this.dom.saveList.innerHTML = characterSelectHtml(this.saves, claimedHeroIds(this.saves)) + this.brokenSavesHtml();
     this.dom.saveCount.textContent = `${this.saves.length}/${MAX_CHARACTERS} heroes`;
   }
 
   async showCharacterSelect(): Promise<void> {
+    // Hand the hero back before the run is forgotten, so another tab may open it at once.
+    if (this.session) releaseHero(this.session.save.id);
     this.session = null;
     this.sfx.stopMusic();
     this.clearStoryBox();
@@ -900,6 +903,8 @@ export class UIManager {
     });
     window.addEventListener("beforeunload", () => {
       if (this.session && !this.session.dead) void this.repo.put(this.session.snapshot()).catch(() => undefined);
+      // A closed tab should not make its hero look busy: hand every claim back.
+      releaseAllHeroes();
     });
     window.addEventListener("pointerdown", () => this.sfx.resume(), { once: true });
     window.addEventListener("keydown", () => this.sfx.resume(), { once: true });
@@ -1332,9 +1337,22 @@ export class UIManager {
     }
     if (action === "play") {
       this.sfx.ui();
+      // One hero, one tab: two tabs playing the same hero silently overwrite each
+      // other, so a hero another tab is holding is refused before it is opened.
+      const claimed = heroClaimBlock(save);
+      if (claimed) {
+        this.toast(
+          claimed.kind === "live"
+            ? `${claimed.heroName} is open in another tab. Close that one first, or wait a moment and try again.`
+            : `${claimed.heroName} was left open in another tab. Give it a few seconds, then try again.`,
+          "bad",
+        );
+        return;
+      }
       this.dom.charSelect.classList.add("hidden");
       try {
         await this.onPlay(save);
+        claimHero(save);
       } catch {
         this.dom.charSelect.classList.remove("hidden");
         this.toast(t("heroStartFailed"), "bad");

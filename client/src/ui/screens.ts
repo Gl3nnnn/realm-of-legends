@@ -104,7 +104,7 @@ const CLASS_CATEGORIES: { id: string; label: TextKey; classes: ClassId[] }[] = [
   { id: "mobile", label: "classFilterMobile", classes: ["assassin", "monk", "ranger", "gunslinger", "shadowdancer", "duelist", "beastmaster"] },
 ];
 
-export function characterSelectHtml(saves: CharacterSave[]): string {
+export function characterSelectHtml(saves: CharacterSave[], claimedIds: readonly string[] = []): string {
   // Newest first, so the hero you just played is the one your eye lands on.
   const ordered = [...saves].sort((a, b) => b.updatedAt - a.updatedAt);
   const lastId = ordered[0]?.id ?? "";
@@ -123,10 +123,14 @@ export function characterSelectHtml(saves: CharacterSave[]): string {
       if (freeSlots <= 4) needs.push(freeSlots === 0 ? "backpack full" : `${freeSlots} bag slots left`);
       const needsLine = needs.length ? `<div class="save-needs">${esc(needs.join(" \u00b7 "))}</div>` : "";
       const lastChip = save.id === lastId && ordered.length > 1 ? `<span class="save-last">Last played</span>` : "";
+      // A hero another tab is holding cannot be opened, so say it before the click.
+      const busyChip = claimedIds.includes(save.id)
+        ? `<span class="save-busy" title="Playing in another tab. Close that tab to take this hero back.">Open in another tab</span>`
+        : "";
       return `<article class="save-card${save.id === lastId && ordered.length > 1 ? " last-played" : ""}" data-id="${esc(save.id)}">
         ${classPortrait(save.classId, 64)}
         <div>
-          <h3>${esc(save.name)}${save.hardcore ? ` <span class="hc-badge" title="One death and this hero is gone for good">Hardcore</span>` : ""}${lastChip}</h3>
+          <h3>${esc(save.name)}${save.hardcore ? ` <span class="hc-badge" title="One death and this hero is gone for good">Hardcore</span>` : ""}${busyChip}${lastChip}</h3>
           <div class="muted">${esc(def.name)} · Level ${save.level}${save.awakening > 0 ? ` · ${esc(awakeningRank(save.awakening).name)} ${save.awakening}` : ""}</div>
           <div class="meta">
             <span>${esc(ZONES[save.zone]?.name ?? save.zone)}</span>
@@ -135,7 +139,7 @@ export function characterSelectHtml(saves: CharacterSave[]): string {
           </div>
           ${needsLine}
           <div class="card-actions">
-            <button class="btn small" data-action="play" data-id="${esc(save.id)}">${t("btnPlay")}</button>
+            <button class="btn small" data-action="play" data-id="${esc(save.id)}"${claimedIds.includes(save.id) ? " disabled title=\"Open in another tab\"" : ""}>${t("btnPlay")}</button>
             <button class="btn ghost small" data-action="export-save" data-id="${esc(save.id)}">${t("btnExport")}</button>
             <button class="btn danger small" data-action="delete-save" data-id="${esc(save.id)}">${t("btnDelete")}</button>
           </div>

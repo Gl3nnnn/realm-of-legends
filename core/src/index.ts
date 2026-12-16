@@ -43,6 +43,7 @@ export * from "./data/cosmetics";
 export * from "./data/story";
 export * from "./sim/weather";
 export * from "./sim/bounties";
+export * from "./sim/heroClaim";
 export * from "./sim/diary";
 export * from "./generated/world-data";
 export * from "./generated/art-manifest";
