@@ -83,6 +83,16 @@ export const RARITY_COLORS = {
   legendary: "#ef9c3a",
 } as const;
 
+/**
+ * How much a grudge is worth. The rival is one of these monsters wearing a history, so its
+ * wins over the hero are felt in the fight rather than only written on the journal page:
+ * each win makes it tougher and hits harder, with a ceiling so it stays a fight and not a wall.
+ */
+export const RIVAL_GRUDGE_HP_PER_WIN = 0.12;
+export const RIVAL_GRUDGE_ATTACK_PER_WIN = 0.08;
+export const RIVAL_GRUDGE_HP_MAX = 1.9;
+export const RIVAL_GRUDGE_ATTACK_MAX = 1.5;
+
 /** Plain-words names and colours for the effects that can sit on the hero. */
 export const STATUS_DISPLAY: Record<StatusInstance["kind"], { label: string; icon: string; color: string; hint: string }> = {
   poison: { label: "Poisoned", icon: "☠", color: "#b8f04a", hint: "Losing health over time" },

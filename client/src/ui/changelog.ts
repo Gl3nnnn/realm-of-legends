@@ -20,6 +20,19 @@ export interface GameUpdate {
 }
 
 export const GAME_UPDATES: GameUpdate[] = [
+
+  {
+    version: "1.165.0",
+    date: "January 4, 2027",
+    title: "The grudge has teeth",
+    summary:
+      "The rival was described as growing stronger, but its wins only ever changed the words on its page. Now every win makes it genuinely tougher and hits harder.",
+    changes: [
+      { tag: "fixed", text: "A rival's wins now raise the real monster: 12% more health and 8% more damage per win, capped so it stays a boss-sized fight." },
+      { tag: "improved", text: "The journal's rival page says exactly what the grudge is worth, so you know whether to settle it or leave it." },
+      { tag: "balance", text: "The grudge only touches the one species that holds it, and the training dummy is never scaled." },
+    ],
+  },
   {
     version: "1.164.0",
     date: "January 4, 2027",

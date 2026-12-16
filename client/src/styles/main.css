@@ -10564,3 +10564,6 @@ body.reduce-motion .achv-bar > span {
   border: 1px solid #b8862e;
   vertical-align: middle;
 }
+/* What the grudge is worth in the fight, not just on the page. */
+.rival-grudge { color: #ffb26b; }
+.rival-grudge strong { color: #ffd9a8; }

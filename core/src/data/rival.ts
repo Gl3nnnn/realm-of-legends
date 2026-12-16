@@ -1,4 +1,10 @@
 import type { CharacterSave, RivalState } from "../types";
+import {
+  RIVAL_GRUDGE_ATTACK_MAX,
+  RIVAL_GRUDGE_ATTACK_PER_WIN,
+  RIVAL_GRUDGE_HP_MAX,
+  RIVAL_GRUDGE_HP_PER_WIN,
+} from "../constants";
 
 /**
  * The rival: one monster that grows with the hero and turns up again.
@@ -42,6 +48,20 @@ export interface RivalDef {
 }
 
 export type { RivalState };
+
+/**
+ * What a grudge is actually worth in a fight. The rival is not a separate creature: it is one
+ * of the zone's monsters, so the only place its record can be felt is the numbers it fights
+ * with. Each win over the hero raises both, and the ceilings keep it a boss-sized fight rather
+ * than an impossible one. A species with no grudge scales by nothing at all.
+ */
+export function rivalGrudge(state: RivalState | null | undefined, species: string): { hp: number; attack: number } {
+  if (!state || state.species !== species || state.wins <= 0) return { hp: 1, attack: 1 };
+  return {
+    hp: Math.min(RIVAL_GRUDGE_HP_MAX, 1 + state.wins * RIVAL_GRUDGE_HP_PER_WIN),
+    attack: Math.min(RIVAL_GRUDGE_ATTACK_MAX, 1 + state.wins * RIVAL_GRUDGE_ATTACK_PER_WIN),
+  };
+}
 
 /** Deterministic flavour so the same rival keeps the same face and lines. */
 export function rivalFlavour(state: RivalState, level: number): RivalDef {

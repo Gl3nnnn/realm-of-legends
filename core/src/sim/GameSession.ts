@@ -108,7 +108,7 @@ import {
   type WeeklyModifier,
 } from "../data/season";
 import { DEEDS, getDeed, journeyLevelFor, journeyNextStop, journeyPointsToNext, JOURNEY_STOPS, TOTAL_DEED_POINTS } from "../data/journey";
-import { pickRival, rivalFlavour, type RivalDef } from "../data/rival";
+import { pickRival, rivalFlavour, rivalGrudge, type RivalDef } from "../data/rival";
 import { cloneSave } from "../save/schema";
 import { LEVEL_CAP } from "../constants";
 import type {
@@ -854,6 +854,14 @@ export class GameSession {
     return computeTalentAbilityModifiers(this.save.classId, this.save.talents);
   }
 
+  /**
+   * What the grudge is worth on this species right now: (1, 1) when no rival wears it.
+   * Read at spawn, at rescale and on every blow, so a grudge is felt in the fight itself.
+   */
+  private grudgeFor(species: string): { hp: number; attack: number } {
+    return rivalGrudge(this.save.rival, species);
+  }
+
   get difficultyScale(): { hp: number; attack: number; xp: number; gold: number } {
     const base = this.save.difficulty === "story"
       ? { hp: 0.8, attack: 0.8, reward: 0.9 }
@@ -922,7 +930,7 @@ export class GameSession {
     if (monster.invulnerable) return;
     const def = getMonster(monster.defId);
     const previousMaxHp = monster.maxHp ?? def.maxHp;
-    const nextMaxHp = Math.max(1, Math.round(def.maxHp * this.difficultyScale.hp * (monster.elite ? 1.6 : 1)));
+    const nextMaxHp = Math.max(1, Math.round(def.maxHp * this.difficultyScale.hp * (monster.elite ? 1.6 : 1) * this.grudgeFor(monster.defId).hp));
     monster.hp = monster.state === "dead" ? 0 : Math.max(1, Math.round(monster.hp / previousMaxHp * nextMaxHp));
     monster.maxHp = nextMaxHp;
   }
@@ -1185,7 +1193,7 @@ export class GameSession {
     const elite = !def.boss && !dummy && this.rng.chance(eliteChance)
       ? this.rng.pick(["swift", "armored", "venomous", "volatile"] as const)
       : undefined;
-    const maxHp = dummy ? def.maxHp : Math.max(1, Math.round(def.maxHp * this.difficultyScale.hp * (elite ? 1.6 : 1)));
+    const maxHp = dummy ? def.maxHp : Math.max(1, Math.round(def.maxHp * this.difficultyScale.hp * (elite ? 1.6 : 1) * this.grudgeFor(spawn.id).hp));
     return {
       uid: uid ?? this.nextUid("m"),
       defId: spawn.id,
@@ -1992,7 +2000,7 @@ export class GameSession {
           const modeScale = this.descentActive && monster.uid.startsWith("descent_") ? 1 + this.pact.attack / 100 : 1;
           // Everything hits harder under a red sky, which is what makes the fatter purse fair.
           const moonDanger = 1 + this.bloodMoonEffects.dangerBonus;
-          const raw = def.attack * this.difficultyScale.attack * modeScale * moonDanger * this.rng.between(0.85, 1.15) * (marked ? 1.2 : 1) * (monster.enraged ? 1.2 : 1);
+          const raw = def.attack * this.difficultyScale.attack * modeScale * moonDanger * this.grudgeFor(monster.defId).attack * this.rng.between(0.85, 1.15) * (marked ? 1.2 : 1) * (monster.enraged ? 1.2 : 1);
           if (def.role === "support") {
             const ally = this.monsters
               .filter((candidate) =>

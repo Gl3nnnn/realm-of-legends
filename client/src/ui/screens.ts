@@ -33,6 +33,7 @@ import {
   medalClock,
   monsterGuide,
   revealedLore,
+  rivalGrudge,
   starterEquipment,
   talentBonuses,
   talentTierChosen,
@@ -1826,6 +1827,12 @@ export function rivalSection(session: GameSession): string {
     </div>`;
   }
   const weak = session.weaknessFor(rival.species);
+  const grudge = rivalGrudge(session.save.rival, rival.species);
+  const tougher = Math.round((grudge.hp - 1) * 100);
+  const harder = Math.round((grudge.attack - 1) * 100);
+  const worth = tougher > 0 || harder > 0
+    ? `<div class="small rival-grudge">It is <strong>${tougher}% tougher</strong> and hits <strong>${harder}% harder</strong> for every win it holds.</div>`
+    : `<div class="small muted">Its grudge has cost it nothing yet \u2014 settle it before it grows.</div>`;
   const status = rival.wins > rival.losses ? `It has the better of you, ${rival.wins} to ${rival.losses}.` : rival.wins === rival.losses ? `Honours are even, ${rival.wins} each.` : `You have the better of it, ${rival.losses} to ${rival.wins}.`;
   return `<div class="journal-section" id="journal-rival">
     <div class="qtitle">${esc(rival.name)}</div>
@@ -1833,6 +1840,7 @@ export function rivalSection(session: GameSession): string {
     <div class="rival-card">
       <div class="rival-vs"><span>It is level ${rival.level}</span><span>${esc(status)}</span></div>
       <div class="small">Weak to <strong>${esc(weak.type)}</strong> \u00b7 ${esc(weak.note)}</div>
+      ${worth}
     </div>
   </div>`;
 }
