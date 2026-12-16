@@ -1606,6 +1606,8 @@ export class GameSession {
     this.dummyDamage += amount;
     this.dummyCombo += 1;
     this.dummyBestHit = Math.max(this.dummyBestHit, amount);
+    // The single best blow on the dummy is a record worth keeping between visits too.
+    if (amount > this.save.stats.bestDummyHit) this.save.stats.bestDummyHit = amount;
     // The clock restarts on every hit, so the seconds counted are seconds spent fighting.
     this.dummyTimer = DUMMY_RESET_SECONDS;
     if (this.dummyCombo > this.save.stats.bestDummyCombo) this.save.stats.bestDummyCombo = this.dummyCombo;

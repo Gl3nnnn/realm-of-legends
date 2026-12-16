@@ -21,6 +21,18 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.164.0",
+    date: "January 4, 2027",
+    title: "Two numbers the Records page got wrong",
+    summary:
+      "The dummy's best blow was shown but never remembered, and bounty gold was remembered but never shown. Both read true now.",
+    changes: [
+      { tag: "fixed", text: "The dummy record is kept between visits and across a reload, instead of resetting the moment you walk away." },
+      { tag: "new", text: "Records now has a Bounty gold row, with a line saying where it comes from while it still reads zero." },
+    ],
+  },
+
+  {
     version: "1.163.0",
     date: "January 4, 2027",
     title: "A clean fight finally counts",

@@ -97,6 +97,11 @@ export function journalStats(save: CharacterSave): JournalStat[] {
     { label: "Blood moons", value: stats.bloodMoons.toLocaleString() },
     { label: "Gold gambled", value: stats.gambledGold.toLocaleString(), note: `${stats.gambledItems.toLocaleString()} prizes taken from the table` },
     {
+      label: "Bounty gold",
+      value: stats.bountyGold.toLocaleString(),
+      note: stats.bountyGold === 0 ? "Finish a board job and collect it" : "paid out on the notice board",
+    },
+    {
       label: "Dummy record",
       value: Math.round(stats.bestDummyHit).toLocaleString(),
       note: stats.bestDummyCombo > 0 ? `best chain on the dummy ${stats.bestDummyCombo.toLocaleString()}` : undefined,
