@@ -361,6 +361,12 @@ export class GameSession {
     this.buffs = (save.activeBuffs ?? [])
       .filter((buff) => buff.longLasting === true && buff.remaining > 0 && Number.isFinite(buff.remaining) && Number.isFinite(buff.percent) && buff.name.length > 0 && buff.name.length <= 40)
       .map((buff) => ({ ...buff }));
+    // A save can reach the session without passing the file check - a hand-edited
+    // file, a zone id from a later build, or a caller that built its own object.
+    // Reading a missing zone gave `undefined`, and the copy inside loadZone threw on
+    // its first array, so the whole game refused to start instead of putting the hero
+    // somewhere they could walk out of. The village is always a safe floor to stand on.
+    this.ensureKnownZone();
     this.zone = getZone(save.zone);
     this.loadZone();
     const stats = this.stats;
@@ -1060,8 +1066,23 @@ export class GameSession {
     return out;
   }
 
+  /**
+   * Puts a hero carrying an unknown zone id back in the village, saying so once, so a
+   * bad id costs a walk home rather than the whole game.
+   */
+  private ensureKnownZone(): void {
+    if (getZone(this.save.zone)) return;
+    const from = String(this.save.zone ?? "");
+    this.save.zone = "village";
+    const start = getZone("village");
+    this.save.x = start.spawn.x;
+    this.save.y = start.spawn.y;
+    this.emit({ type: "log", text: `That place is not on any map (${from.slice(0, 24) || "nowhere"}). You wake in Eldoria Village.`, tone: "bad" });
+  }
+
   loadZone(): void {
     if (this.zoneLoaded) this.zoneStates.set(this.zone.id, { monsters: this.monsters, loot: this.loot });
+    this.ensureKnownZone();
     const baseZone = getZone(this.save.zone);
     const zone = {
       ...baseZone,

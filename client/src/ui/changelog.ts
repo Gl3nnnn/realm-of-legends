@@ -21,6 +21,17 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.180.0",
+    date: "2026-10-29",
+    title: "A hero can no longer be stranded by a bad zone name",
+    summary: "A save naming a place that does not exist used to stop the game dead with a raw error. It now puts the hero back in the village and says so.",
+    changes: [
+      { tag: "fixed", text: "A save carrying an unknown zone id no longer throws when the world loads: the hero wakes in Eldoria Village, standing on the village spawn rather than a stale position." },
+      { tag: "fixed", text: "The log names the place that could not be found, so an edited or out-of-date file explains itself instead of looking like a crash." },
+      { tag: "improved", text: "A long-play check now walks every class through every zone and fails the build if health, gold, resource, statuses or cooldowns ever leave their range." },
+    ],
+  },
+  {
     version: "1.179.0",
     date: "2026-10-29",
     title: "Elemental chains finally hit properly",
