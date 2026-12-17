@@ -3761,6 +3761,18 @@ summary:focus-visible {
   white-space: nowrap;
 }
 
+.bounty-boost {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 0 4px;
+  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: #0d1b12;
+  background: var(--gold);
+}
+
 .bounty-bar {
   height: 5px;
   border-radius: 3px;

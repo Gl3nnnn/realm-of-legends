@@ -62,6 +62,7 @@ import {
   socketCount,
   socketedGems,
   STORY_CHAPTERS,
+  bountyPayout,
   type CharacterSave,
   type ClassId,
   type AbilityDef,
@@ -2107,10 +2108,14 @@ function bountySection(session: GameSession): string {
       const complete = done >= bounty.need;
       const claimed = session.save.bounties.find((entry) => entry.key === bounty.key)?.claimed ?? false;
       const pct = Math.min(100, Math.round((done / bounty.need) * 100));
+      // The purse the Collect button actually pays, streak bonus and all.
+      const purse = bountyPayout(bounty, session.save.bountyStreak);
+      const boostPct = Math.round((purse.bonus - 1) * 100);
+      const boosted = boostPct > 0 ? ` <span class="bounty-boost" title="Streak bonus +${boostPct}%">+${boostPct}%</span>` : "";
       return `<div class="bounty-row ${complete && !claimed ? "ready" : ""} ${claimed ? "paid" : ""}">
         <div class="bounty-head">
           <span class="bounty-name">${esc(bounty.monsterName)}</span>
-          <span class="bounty-purse">${formatNumber(bounty.gold)} g · ${formatNumber(bounty.xp)} XP</span>
+          <span class="bounty-purse">${formatNumber(purse.gold)} g · ${formatNumber(purse.xp)} XP${boosted}</span>
         </div>
         <div class="small muted">${esc(bounty.zoneName)} · Level ${bounty.level}</div>
         <div class="bounty-bar"><div class="bounty-bar-fill" style="width:${pct}%"></div></div>

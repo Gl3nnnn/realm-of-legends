@@ -191,3 +191,26 @@ export function markBountyClaimed(save: CharacterSave, key: string, need: number
 export function readyBounties(save: CharacterSave, open: BountyDef[]): number {
   return open.filter((bounty) => bountyProgress(save, bounty.key) >= bounty.need && !bountyClaimed(save, bounty.key)).length;
 }
+
+/** Each bounty turned in without dying adds 10%, up to half again as much. */
+export const BOUNTY_STREAK_STEP = 0.1;
+export const BOUNTY_STREAK_CAP = 0.5;
+
+/** The multiplier a streak of unbroken turn-ins puts on a purse. */
+export function bountyStreakBonus(streak: number): number {
+  const steps = Number.isFinite(streak) ? Math.max(0, Math.floor(streak)) : 0;
+  return 1 + Math.min(BOUNTY_STREAK_CAP, steps * BOUNTY_STREAK_STEP);
+}
+
+/**
+ * What collecting this bounty actually pays. The board row and the claim both read
+ * this, so the purse on the screen is the purse in the hand.
+ */
+export function bountyPayout(bounty: BountyDef, streak: number): { gold: number; xp: number; bonus: number } {
+  const bonus = bountyStreakBonus(streak);
+  return {
+    gold: Math.max(0, Math.round(bounty.gold * bonus)),
+    xp: Math.max(0, Math.round(bounty.xp * bonus)),
+    bonus,
+  };
+}

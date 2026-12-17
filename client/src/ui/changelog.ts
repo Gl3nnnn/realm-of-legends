@@ -21,6 +21,17 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.190.0",
+    date: "2026-10-31",
+    title: "The bounty board now quotes the purse it pays",
+    summary: "Every finished bounty turned in without dying grows the next purse by 10%, up to half again. The board printed the base reward while Collect quietly paid the boosted one, so the number you hunted for was never the number you were handed. The row and the claim now read one shared rule.",
+    changes: [
+      { tag: "fixed", text: "A bounty row now shows the gold and experience Collect actually pays, streak bonus included." },
+      { tag: "new", text: "A running bounty streak shows as a small gold chip beside the purse, so the bonus is visible before you claim." },
+      { tag: "fixed", text: "The streak bonus is capped at half again in one place, so the screen and the purse can never disagree." },
+    ],
+  },
+  {
     version: "1.189.0",
     date: "2026-10-31",
     title: "The shop shelf finally charges the price it prints",

@@ -79,6 +79,7 @@ import { mergeStatus, slowPercent } from "./statuses";
 import * as quests from "./quests";
 import { weatherFor, type WeatherState } from "./weather";
 import * as bountyBoard from "./bounties";
+import { bountyPayout } from "./bounties";
 import type { BountyDef } from "./bounties";
 import { blessingDay as blessingDayOf, getBlessing } from "../data/blessings";
 import { bossLore } from "../data/boss-lore";
@@ -641,8 +642,8 @@ export class GameSession {
       this.emit({ type: "log", text: `That bounty needs ${bounty.need} ${bounty.monsterName} kills.`, tone: "info" });
       return false;
     }
-    const bonus = 1 + Math.min(0.5, this.save.bountyStreak * 0.1);
-    const amount = Math.round(bounty.gold * bonus);
+    const payout = bountyPayout(bounty, this.save.bountyStreak);
+    const amount = payout.gold;
     // A purse at its limit would clip this payment and still spend the bounty.
     // Refuse before claiming, so the finished bounty waits until gold is spent.
     if (this.purseWouldClip(amount)) {
@@ -651,11 +652,11 @@ export class GameSession {
     }
     if (!bountyBoard.markBountyClaimed(this.save, key, bounty.need)) return false;
     const gold = this.gainGold(amount);
-    this.gainXp(Math.round(bounty.xp * bonus));
+    this.gainXp(payout.xp);
     this.save.bountyStreak += 1;
     this.save.stats.bountyGold = (this.save.stats.bountyGold ?? 0) + gold;
-    const streakNote = bonus > 1 ? ` (streak bonus +${Math.round((bonus - 1) * 100)}%)` : "";
-    this.emit({ type: "log", text: `Bounty paid: ${gold} gold and ${Math.round(bounty.xp * bonus)} XP${streakNote}.`, tone: "good" });
+    const streakNote = payout.bonus > 1 ? ` (streak bonus +${Math.round((payout.bonus - 1) * 100)}%)` : "";
+    this.emit({ type: "log", text: `Bounty paid: ${gold} gold and ${payout.xp} XP${streakNote}.`, tone: "good" });
     return true;
   }
 
