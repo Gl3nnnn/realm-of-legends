@@ -21,7 +21,7 @@ import {
   DUMMY_MONSTER_ID,
   DUMMY_RESET_SECONDS,
 } from "../constants";
-import { getClass } from "../data/classes";
+import { ALL_ABILITIES, getClass } from "../data/classes";
 import {
   createItemInstance,
   getItem,
@@ -3987,7 +3987,9 @@ export class GameSession {
   }
 
   abilityCooldownDuration(id: string): number {
-    const ability = id === "basic" ? this.classDef.basic : this.classDef.abilities.find((entry) => entry.id === id);
+    const ability = id === "basic"
+      ? this.classDef.basic
+      : this.classDef.abilities.find((entry) => entry.id === id) ?? ALL_ABILITIES.find((entry) => entry.id === id);
     if (!ability) return 0;
     const abilityCooldown = this.abilityTalentModifiers[id]?.cooldownPercent ?? 0;
     const masteryCut = masteryCooldownCut(rankFor(this.save.abilityUses[id] ?? 0)) / 100;
@@ -4001,7 +4003,11 @@ export class GameSession {
 
   /** The resource an ability costs once mastery is taken off, never below one point. */
   abilityCost(id: string): number {
-    const ability = id === "basic" ? this.classDef.basic : this.classDef.abilities.find((entry) => entry.id === id);
+    // A skill owned by another class still answers with its own figures, so the codex and
+    // the search box never print "0 resource" for a skill the hero has not learned yet.
+    const ability = id === "basic"
+      ? this.classDef.basic
+      : this.classDef.abilities.find((entry) => entry.id === id) ?? ALL_ABILITIES.find((entry) => entry.id === id);
     if (!ability) return 0;
     const cut = masteryCostCut(rankFor(this.save.abilityUses[id] ?? 0)) / 100;
     return Math.max(ability.cost > 0 ? 1 : 0, Math.round(ability.cost * (1 - cut)));

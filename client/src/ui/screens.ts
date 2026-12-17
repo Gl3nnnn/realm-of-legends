@@ -1333,7 +1333,13 @@ function findSection(session: GameSession, search = ""): string {
       if (skillRows.length >= 8) break;
       if (!hit(`${ability.name} ${ability.description} ${def.name}`)) continue;
       skillRows.push(
-        row(abilityIconHtml(ability.icon, 22), ability.name, def.name, `${ability.cost} resource · ${ability.cooldown}s`),
+        // The hero's own numbers, so a mastered skill reads what it really charges.
+        row(
+          abilityIconHtml(ability.icon, 22),
+          ability.name,
+          def.name,
+          `${session.abilityCost(ability.id)} resource · ${session.abilityCooldownDuration(ability.id).toFixed(1)}s`,
+        ),
       );
     }
     if (skillRows.length >= 8) break;
@@ -2216,9 +2222,13 @@ export function codexSectionHtml(session: GameSession, search = ""): string {
 
   const abilityRow = (ability: AbilityDef, band: string): string => {
     const hit = matches(`${ability.name} ${ability.description}`);
+    // Read from the hero, not the book: mastery and talents make a skill cheaper and quicker,
+    // and a card that quotes the printed figures sends the player out wrong.
+    const realCost = session.abilityCost(ability.id);
+    const realCooldown = session.abilityCooldownDuration(ability.id);
     const meta = [
-      `${ability.cost} resource`,
-      ability.cooldown > 0 ? `${ability.cooldown}s cooldown` : "no cooldown",
+      `${realCost} resource`,
+      realCooldown > 0 ? `${realCooldown.toFixed(1)}s cooldown` : "no cooldown",
       `${ability.range} range`,
       targeting[ability.targeting] ?? ability.targeting,
     ].join(" \u00b7 ");

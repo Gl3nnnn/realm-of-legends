@@ -21,6 +21,17 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.181.0",
+    date: "2026-10-29",
+    title: "The skill book now quotes the price you actually pay",
+    summary: "The codex and the search box printed each skill's book cost and cooldown. Mastery and talents make both cheaper, so a practiced skill was being quoted at a price the game never charged.",
+    changes: [
+      { tag: "fixed", text: "Every skill row now reads the hero's real figures, so a skill at mastery rank 5 shows its reduced cost and quicker cooldown instead of the printed ones." },
+      { tag: "fixed", text: "Skills belonging to another class no longer read as free: they quote their own cost and cooldown rather than zero." },
+      { tag: "fixed", text: "Cooldowns are shown to one decimal place, matching the character sheet and the skill cards." },
+    ],
+  },
+  {
     version: "1.180.0",
     date: "2026-10-29",
     title: "A hero can no longer be stranded by a bad zone name",
