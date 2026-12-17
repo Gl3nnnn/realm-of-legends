@@ -21,6 +21,17 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.198.0",
+    date: "2026-11-24",
+    title: "Each deed shows the gold it really pays",
+    summary:
+      "The Deeds board promised Journey points and gold on every row but only ever printed the points, so there was no way to see what a deed was worth before finishing it. Every row now quotes its real payment, with the Workshop and the rest of the village already counted.",
+    changes: [
+      { tag: "fixed", text: "Every deed row now prints the gold it pays beside its Journey points." },
+      { tag: "improved", text: "The figure is the gold the deed will actually hand over, not the plain base value, so a rebuilt Workshop shows up on the board." },
+    ],
+  },
+  {
     version: "1.197.0",
     date: "2026-11-24",
     title: "Buying a sale back costs what the sale paid",

@@ -1497,8 +1497,11 @@ export function deedsSection(session: GameSession): string {
         .filter((deed) => deed.zone === zone)
         .map((deed) => {
           const pct = Math.min(100, Math.round((deed.progress / deed.target) * 100));
+          // The gold is worked out one way everywhere, so the row promises what the deed
+          // really pays once the Workshop and the rest have had their say.
+          const paid = session.payoutGold(deed.gold);
           return `<div class="deed-row ${deed.done ? "done" : ""}">
-            <div class="deed-head"><span class="deed-name">${esc(deed.name)}</span><span class="deed-points">+${deed.points}</span></div>
+            <div class="deed-head"><span class="deed-name">${esc(deed.name)}</span><span class="deed-points">+${deed.points} \u00b7 ${paid}g</span></div>
             <div class="small muted">${esc(deed.task)}</div>
             <div class="deed-bar"><span style="width:${pct}%"></span></div>
             <div class="small muted">${deed.progress} / ${deed.target}${deed.done ? " \u00b7 done" : ""}</div>
@@ -1510,7 +1513,7 @@ export function deedsSection(session: GameSession): string {
     .join("");
   return `<div class="journal-section" id="journal-deeds">
     <div class="qtitle">Deeds</div>
-    <div class="small muted">Small, concrete goals. Each one pays Journey points and gold, and nothing here is time-limited.</div>
+    <div class="small muted">Small, concrete goals. Each one pays Journey points and gold, and nothing here is time-limited. Gold already counts your Workshop.</div>
     ${groups}
   </div>`;
 }

@@ -3913,6 +3913,15 @@ export class GameSession {
   }
 
   /**
+   * What a payout of `amount` really brings in once the Workshop, a Blood Moon and the
+   * hero's own luck have had their say. A screen that prints a reward reads this, so the
+   * number promised and the number paid come from one rule.
+   */
+  payoutGold(amount: number): number {
+    return Number.isFinite(amount) ? this.goldPayout(Math.max(0, amount)) : 0;
+  }
+
+  /**
    * The gold a sale actually pays for `qty` of a stack, purse bonuses and all. Every screen
    * that quotes a sale price and the sale itself read this one rule, so the number on the
    * card cannot disagree with the number the till hands over.
