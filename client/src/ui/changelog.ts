@@ -21,6 +21,19 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.195.0",
+    date: "2026-11-22",
+    title: "The price on the card is the price you are paid",
+    summary:
+      "Selling quoted the plain sale value while the till paid it through the village and Blood Moon bonuses, so a rebuilt Workshop left every card understating the gold. Card, bag total and till now read one rule.",
+    changes: [
+      { tag: "fixed", text: "A sale now pays exactly what its card promised. At a level-5 Workshop a ruby read 72 gold and paid 93; it now reads and pays the same number." },
+      { tag: "fixed", text: "The bag's worth line, the sell-from-the-pack squares and the bulk sale buttons all read the same rule, so no screen can quote a different price." },
+      { tag: "fixed", text: "Gold already worked out by the purge bonuses is credited once, not twice, through one shared way into the purse." },
+    ],
+  },
+
+  {
     version: "1.194.0",
     date: "2026-11-19",
     title: "One quest, counted once",

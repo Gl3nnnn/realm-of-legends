@@ -3912,6 +3912,16 @@ export class GameSession {
     return Math.floor(amount * (1 + this.villageEffects.goldPct / 100) * (1 + moonBonus) * (1 + awakeningRank(this.save.awakening).bountyPct / 100));
   }
 
+  /**
+   * The gold a sale actually pays for `qty` of a stack, purse bonuses and all. Every screen
+   * that quotes a sale price and the sale itself read this one rule, so the number on the
+   * card cannot disagree with the number the till hands over.
+   */
+  saleGold(stack: ItemStack, qty = 1): number {
+    const base = itemSellValue(stack, this.stats.sellBonus) * Math.max(1, qty);
+    return base > 0 ? this.goldPayout(base) : 0;
+  }
+
   /** True when paying out `amount` would overflow the purse and clip the gain. Claim paths check this before consuming themselves, so a finished reward waits instead of being spent for a clipped payment. */
   purseWouldClip(amount: number): boolean {
     return this.goldPayout(amount) > MAX_GOLD - this.save.gold;
@@ -3921,7 +3931,17 @@ export class GameSession {
     if (!Number.isFinite(amount)) return 0;
     // The Workshop and the hero's own luck raise what the world pays out.
     // The Blood Moon pays half again on top of that while it is up.
-    const gained = Math.max(0, Math.min(MAX_GOLD - this.save.gold, this.goldPayout(amount)));
+    return this.creditGold(this.goldPayout(amount));
+  }
+
+  /**
+   * Put gold already worked out into the purse: the one place that clamps to the limit,
+   * counts the record, tallies the run and says so. Every payout comes through here, so a
+   * price that already had the bonuses applied cannot have them applied a second time.
+   */
+  private creditGold(paid: number): number {
+    if (!Number.isFinite(paid)) return 0;
+    const gained = Math.max(0, Math.min(MAX_GOLD - this.save.gold, paid));
     if (gained > 0) {
       this.save.gold += gained;
       this.save.stats.goldEarned += gained;
@@ -4932,7 +4952,7 @@ export class GameSession {
       if (!def || def.type !== "material") continue;
       // Gems and companion gear are not junk: they go into sockets and onto the pet.
       if (isGem(stack.itemId) || getPetGear(stack.itemId)) continue;
-      gold += itemSellValue(stack, this.stats.sellBonus) * stack.qty;
+      gold += this.saleGold(stack, stack.qty);
       sold += stack.qty;
       indexes.push(i);
     }
@@ -4945,7 +4965,9 @@ export class GameSession {
       return 0;
     }
     for (const index of indexes) this.save.inventory[index] = null;
-    const gained = this.gainGold(gold);
+    // A sale pays the price the card quoted, so it goes straight into the purse rather than
+    // through gainGold, which would add the purse bonuses this price already carries.
+    const gained = this.creditGold(gold);
     this.emit({ type: "log", text: `Sold ${sold} materials for ${gained} gold.`, tone: "good" });
     this.refreshCollectQuests();
     return gained;
@@ -4976,7 +4998,7 @@ export class GameSession {
         skipped += stack.qty;
         continue;
       }
-      gold += itemSellValue(stack, this.stats.sellBonus) * stack.qty;
+      gold += this.saleGold(stack, stack.qty);
       sold += stack.qty;
       indexes.push(i);
     }
@@ -4990,7 +5012,7 @@ export class GameSession {
       return 0;
     }
     for (const index of indexes) this.save.inventory[index] = null;
-    const gained = this.gainGold(gold);
+    const gained = this.creditGold(gold);
     const kept = skipped > 0 ? ` ${skipped} locked piece${skipped === 1 ? " was" : "s were"} kept.` : "";
     this.emit({ type: "log", text: `Sold ${sold} pieces of junk gear for ${gained} gold.${kept}`, tone: "good" });
     this.refreshCollectQuests();
@@ -5585,7 +5607,7 @@ export class GameSession {
     }
     const amount = Math.max(1, Math.min(qty, stack.qty));
     const def = getItem(stack.itemId);
-    const gold = itemSellValue(stack, this.stats.sellBonus) * amount;
+    const gold = this.saleGold(stack, amount);
     // A purse near its limit would clip the payment and destroy the item for a
     // fraction of its price, so refuse the sale outright instead.
     if (this.purseWouldClip(gold)) {
@@ -5600,7 +5622,7 @@ export class GameSession {
     };
     stack.qty -= amount;
     if (stack.qty <= 0) this.save.inventory[slotIndex] = null;
-    const gained = this.gainGold(gold);
+    const gained = this.creditGold(gold);
     if (gained > 0) {
       this.trimBuyback();
       this.soldBack.push({ stack: sold, unit: Math.max(1, Math.round(gained / amount)), at: this.elapsed });

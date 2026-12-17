@@ -247,7 +247,7 @@ function itemSourceHtml(itemId: string): string {
   return `<div class="item-source"><span class="item-source-label">Found from</span>${rows.join("")}</div>`;
 }
 
-export function itemDetailHtml(stack: ItemStack | null, compareTo: ItemStack | null = null, brewPct = 0, sellBonus = 0): string {
+export function itemDetailHtml(stack: ItemStack | null, compareTo: ItemStack | null = null, brewPct = 0, sellBonus = 0, saleGold?: number): string {
   // The chapel brews every potion stronger, so a card that quotes the plain number would understate every sip.
   const brew = 1 + Math.max(0, brewPct) / 100;
   const brewNote = brewPct > 0 ? ` <span class="muted small">(${Math.round(brewPct)}% from the chapel)</span>` : "";
@@ -283,6 +283,9 @@ export function itemDetailHtml(stack: ItemStack | null, compareTo: ItemStack | n
   const description = brewPct > 0 && (def.heal || def.restore)
     ? def.description.replace(/\s*Restores \d+ (?:health|resource)\.?/i, "").trim()
     : def.description;
+  // The sale price comes from the rule the till uses, so a rebuilt Workshop or a haggling
+  // keepsake cannot leave the card quoting a smaller number than the sale pays.
+  const sellsFor = saleGold ?? itemSellValue(stack, sellBonus);
   return `<div class="item-detail rarity-${def.rarity}">
     <div style="display:flex;gap:12px;align-items:center">
       <div class="item-icon" style="width:48px;height:48px;display:grid;place-items:center">${itemIconHtml(def.icon, 40)}</div>
@@ -301,7 +304,7 @@ export function itemDetailHtml(stack: ItemStack | null, compareTo: ItemStack | n
     ${itemSourceHtml(def.id)}
     ${def.heal ? `<div class="item-stat">Restores ${Math.floor(def.heal * brew)} health${brewNote}</div>` : ""}
     ${def.restore ? `<div class="item-stat">Restores ${Math.floor(def.restore * brew)} resource${brewNote}</div>` : ""}
-    ${def.buy ? `<div class="muted small">Value: ${def.buy} gold · Sells for ${itemSellValue(stack, sellBonus)}</div>` : `<div class="muted small">Sells for ${itemSellValue(stack, sellBonus)}</div>`}
+    ${def.buy ? `<div class="muted small">Value: ${def.buy} gold · Sells for ${sellsFor}</div>` : `<div class="muted small">Sells for ${sellsFor}</div>`}
   </div>`;
 }
 

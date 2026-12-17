@@ -27,7 +27,6 @@ import {
   getTalentTree,
   isEquippable,
   itemDisplayName,
-  itemSellValue,
   shopPriceFor,
   itemStats,
   loreBySubject,
@@ -615,8 +614,7 @@ export function inventoryPanelHtml(
       else if (!meetsLevel) actions += `<span class="small" style="color:#ff9fa0;align-self:center">Requires level ${def.requiresLevel}</span>`;
     }
     actions += `<button class="btn ghost small" data-action="toggle-lock" data-slot="${selectedSlot}">${stack.locked ? "Unlock" : "Lock"}</button>`;
-    const sellBonus = session.stats.sellBonus;
-    actions += `<button class="btn ghost small" data-action="sell" data-slot="${selectedSlot}" ${stack.locked ? "disabled" : ""}>Sell for ${itemSellValue(stack, sellBonus)}g</button>`;
+    actions += `<button class="btn ghost small" data-action="sell" data-slot="${selectedSlot}" ${stack.locked ? "disabled" : ""}>Sell for ${session.saleGold(stack)}g</button>`;
   }
   const rerollCost = stack ? session.rerollAffixCost(stack) : null;
   const affixes = stack?.instance?.affixes ?? [];
@@ -670,8 +668,8 @@ export function inventoryPanelHtml(
   const bagTone = usedSquares >= 24 ? "full" : usedSquares >= 20 ? "tight" : "";
   // What a clear-out would pay: the whole pack summed, with the locked part named
   // separately so a big number is never mistaken for gold you can actually collect.
-  const bagWorth = save.inventory.reduce((sum, slot) => (slot ? sum + itemSellValue(slot, session.stats.sellBonus) * slot.qty : sum), 0);
-  const lockedWorth = save.inventory.reduce((sum, slot) => (slot?.locked ? sum + itemSellValue(slot, session.stats.sellBonus) * slot.qty : sum), 0);
+  const bagWorth = save.inventory.reduce((sum, slot) => (slot ? sum + session.saleGold(slot, slot.qty) : sum), 0);
+  const lockedWorth = save.inventory.reduce((sum, slot) => (slot?.locked ? sum + session.saleGold(slot, slot.qty) : sum), 0);
   const gemHeld = session.backpackGems.reduce((sum, row) => sum + row.qty, 0);
   // The detail column said nothing about what was in it, so the card head carries the
   // answer now: worn or in the bag, and which rarity you are looking at.
@@ -736,7 +734,7 @@ export function inventoryPanelHtml(
             <strong>Selected piece</strong>
             <span class="inv-card-note">${esc(selectionNote)}</span>
           </div>
-          ${itemDetailHtml(stack, compareTo, session.villageEffects.potionPct, session.stats.sellBonus)}
+          ${itemDetailHtml(stack, compareTo, session.villageEffects.potionPct, session.stats.sellBonus, stack ? session.saleGold(stack) : undefined)}
           ${compareHtml}
           <div class="detail-actions">${actions}</div>
           <div class="small muted">Consumables bind to Z or X. Hover a square to see its numbers against what you wear.</div>
@@ -886,9 +884,8 @@ function shopSellHtml(session: GameSession, sellQty = 1): string {
     .map((stack, i) => {
       if (!stack) return `<div class="inv-slot empty" aria-hidden="true"></div>`;
       const def = getItem(stack.itemId);
-      const unit = itemSellValue(stack, session.stats.sellBonus);
       const amount = Math.max(1, Math.min(sellQty, stack.qty));
-      const worth = unit * amount;
+      const worth = session.saleGold(stack, amount);
       const label = amount > 1 ? `Sell ${amount}x ${esc(itemDisplayName(stack))} for ${worth}g` : `Sell ${esc(itemDisplayName(stack))} for ${worth}g`;
       return `<button class="inv-slot sell-slot" data-action="sell-slot" data-slot="${i}" title="${label}">
         <span style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)">${itemIconHtml(def.icon, 32)}</span>
