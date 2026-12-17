@@ -21,6 +21,17 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.193.0",
+    date: "2026-11-01",
+    title: "The death card tells the truth about what killed you",
+    summary:
+      "Falling used to show a tip that argued with itself and a biggest hit measured from the last blow, not the worst one. Both now say what they mean.",
+    changes: [
+      { tag: "fixed", text: "A poison death now says poison finished you, even when your bag was empty and the last blow was a big one. Those two lines used to overwrite it." },
+      { tag: "fixed", text: "Biggest hit now reports the hardest blow of the life, not whichever landed last. Falling to a 9-point tick no longer hides the 44 that set it up." },
+    ],
+  },
+  {
     version: "1.192.0",
     date: "2026-11-01",
     title: "Blood Vow means no potions, from the bag too",

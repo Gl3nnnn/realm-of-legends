@@ -4376,16 +4376,25 @@ export class GameSession {
    * What killed the hero and what to try next, built when the hero falls. It exists so a
    * death reads as a lesson rather than a four-second wait with nothing to look at.
    */
-  get deathRecap(): { source: string; damage: number; biggestSource: string; tip: string; level: number } {
+  get deathRecap(): { source: string; damage: number; biggestDamage: number; biggestSource: string; tip: string; level: number } {
     const source = this.lastHitSource || "the dark";
     const damage = this.lastHitAmount;
     const stats = this.stats;
-    let tip = "Dodge through the wind-up, not away from it. Rolling into a swing passes it.";
-    if (this.statuses.some((status) => status.kind === "poison")) tip = "Poison finished you. Carry an antidote or kill the venomous ones from range.";
-    if (this.statuses.some((status) => status.kind === "burn")) tip = "You burned down. Step out of the fire before it stacks.";
-    else if (this.inventoryEmptyOfPotions) tip = "Your bag had no potions left. The village shop sells them cheap.";
-    else if (damage >= stats.maxHp * 0.6) tip = "That was one huge blow. Shrine blessings give you a bigger health pool for fights like this.";
-    return { source, damage, biggestSource: this.biggestHitSource || source, tip, level: this.save.level };
+    // One chain, most specific first. The poison line used to stand on its own, so any of the
+    // branches below it overwrote the one thing that told the hero what actually killed them.
+    let tip: string;
+    if (this.statuses.some((status) => status.kind === "poison")) {
+      tip = "Poison finished you. Carry an antidote or kill the venomous ones from range.";
+    } else if (this.statuses.some((status) => status.kind === "burn")) {
+      tip = "You burned down. Step out of the fire before it stacks.";
+    } else if (this.inventoryEmptyOfPotions) {
+      tip = "Your bag had no potions left. The village shop sells them cheap.";
+    } else if (damage >= stats.maxHp * 0.6) {
+      tip = "That was one huge blow. Shrine blessings give you a bigger health pool for fights like this.";
+    } else {
+      tip = "Dodge through the wind-up, not away from it. Rolling into a swing passes it.";
+    }
+    return { source, damage, biggestDamage: this.biggestHitAmount, biggestSource: this.biggestHitSource || source, tip, level: this.save.level };
   }
 
   /** True when there is nothing in the bag that can heal the hero. */

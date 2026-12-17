@@ -3110,12 +3110,12 @@ export class UIManager {
     const recap = session.deathRecap;
     const taken = session.damageTaken;
     const total = session.damageTakenTotal;
-    const signature = `${recap.source}:${recap.damage}:${recap.tip}:${total.total}:${total.hits}`;
+    const signature = `${recap.source}:${recap.damage}:${recap.biggestDamage}:${recap.tip}:${total.total}:${total.hits}`;
     if (signature === this.deathSignature) return;
     this.deathSignature = signature;
     this.dom.deathRecap.innerHTML = `
       <div class="death-stat"><span class="death-label">Killed by</span><span class="death-value">${esc(recap.source)}</span></div>
-      <div class="death-stat"><span class="death-label">Biggest hit</span><span class="death-value">${formatNumber(recap.damage)}${recap.biggestSource && recap.biggestSource !== recap.source ? ` from ${esc(recap.biggestSource)}` : ""}</span></div>
+      <div class="death-stat"><span class="death-label">Biggest hit</span><span class="death-value">${formatNumber(recap.biggestDamage)}${recap.biggestSource && recap.biggestSource !== recap.source ? ` from ${esc(recap.biggestSource)}` : ""}</span></div>
       <p class="death-tip">${esc(recap.tip)}</p>
       ${taken.length ? `<div class="death-ledger"><span class="death-label">What wore you down · ${formatNumber(total.total)} from ${total.hits} blow${total.hits === 1 ? "" : "s"}</span><ul class="death-source-list">${taken.map((entry) => `<li class="death-source" data-element="${entry.type}"><span class="death-source-name">${esc(entry.source)}</span><span class="death-source-hits">${entry.hits} hit${entry.hits === 1 ? "" : "s"}</span><span class="death-source-value">${formatNumber(entry.damage)}</span></li>`).join("")}</ul></div>` : ""}`;
   }
