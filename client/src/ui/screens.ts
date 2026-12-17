@@ -2342,7 +2342,7 @@ export function glossarySection(): string {
     { word: "Wound", kind: "bleed", text: "A lasting cut: extra damage ticked out over a few seconds after the hit. Barbs and rending claws leave these." },
     { word: "Chill", kind: "ice", text: "Frozen ground and cold air. A chilled body moves slower for a while, and a heavy chill can hold you almost still." },
     { word: "Stun", kind: "stun", text: "A brief stop. A stunned creature cannot move, swing or cast, which is the best moment to land your biggest skill." },
-    { word: "Mark", kind: "shadow", text: "A target painted for a harder hit: blows that land while it lasts do a fifth more damage." },
+    { word: "Mark", kind: "shadow", text: "A target painted for a harder hit: while it lasts, every blow that lands does more damage, and a stronger mark is worth more than a weak one." },
     { word: "Shield", kind: "shield", text: "A cushion of extra health in front of your own. It soaks damage first and disappears when spent, then waits out its cooldown." },
     { word: "Heal", kind: "heal", text: "Health given back at once, or over a few seconds as a mend. Bigger with attack, so a strong hero mends faster." },
     { word: "Summon", kind: "summon", text: "A companion, skeleton or wolf that fights beside you for a while. They hit on their own and take some of the attention." },

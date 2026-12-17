@@ -74,7 +74,7 @@ import { travel, openChest, gatherNode } from "./world";
 import { killPlayer, respawn, respawnMonster } from "./death";
 import * as combat from "./combat";
 import * as abilities from "./abilities";
-import { mergeStatus } from "./statuses";
+import { mergeStatus, slowPercent } from "./statuses";
 import * as quests from "./quests";
 import { weatherFor, type WeatherState } from "./weather";
 import * as bountyBoard from "./bounties";
@@ -1416,7 +1416,7 @@ export class GameSession {
     const currentStats = stats;
     const slow = this.statuses.find((s) => s.kind === "slow");
     const stunned = this.statuses.some((s) => s.kind === "stun");
-    const speed = currentStats.moveSpeed * (slow ? 1 - slow.value / 100 : 1) * (1 + this.weatherMoveBonus / 100);
+    const speed = currentStats.moveSpeed * (1 - slowPercent(this.statuses) / 100) * (1 + this.weatherMoveBonus / 100);
     const dodging = this.dodgeTimer > 0 && !stunned;
     let moving = !stunned && (input.moveX !== 0 || input.moveY !== 0);
     if (dodging) {
@@ -1940,8 +1940,6 @@ export class GameSession {
       }
       const def = getMonster(monster.defId);
       const stunned = monster.statuses.some((s) => s.kind === "stun");
-      const slowed = monster.statuses.find((s) => s.kind === "slow");
-      const marked = monster.statuses.some((s) => s.kind === "mark");
       monster.attackTimer = Math.max(0, monster.attackTimer - dt);
       // A guard fills back up once nothing has hit the body for a moment, so a long
       // fight of small blows never leaves a monster permanently broken.
@@ -1976,7 +1974,7 @@ export class GameSession {
       }
 
       if (stunned) continue;
-      const speed = def.speed * (monster.elite === "swift" ? 1.3 : 1) * (slowed ? 1 - slowed.value / 100 : 1) * (1 + this.weather.effects.monsterSpeed / 100) * (monster.enraged ? 1.15 : 1);
+      const speed = def.speed * (monster.elite === "swift" ? 1.3 : 1) * (1 - slowPercent(monster.statuses) / 100) * (1 + this.weather.effects.monsterSpeed / 100) * (monster.enraged ? 1.15 : 1);
 
       // A fleeing purse imp ignores the fight and runs for the zone edge instead.
       if (monster.state === "flee" && monster.fleeX !== undefined && monster.fleeY !== undefined) {
@@ -2031,7 +2029,7 @@ export class GameSession {
           const modeScale = this.descentActive && monster.uid.startsWith("descent_") ? 1 + this.pact.attack / 100 : 1;
           // Everything hits harder under a red sky, which is what makes the fatter purse fair.
           const moonDanger = 1 + this.bloodMoonEffects.dangerBonus;
-          const raw = def.attack * this.difficultyScale.attack * modeScale * moonDanger * this.grudgeFor(monster.defId).attack * this.rng.between(0.85, 1.15) * (marked ? 1.2 : 1) * (monster.enraged ? 1.2 : 1);
+          const raw = def.attack * this.difficultyScale.attack * modeScale * moonDanger * this.grudgeFor(monster.defId).attack * this.rng.between(0.85, 1.15) * (monster.enraged ? 1.2 : 1);
           if (def.role === "support") {
             const ally = this.monsters
               .filter((candidate) =>

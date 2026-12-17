@@ -2,7 +2,7 @@ import { ITEMS, GEM_ITEM_IDS, createItemInstance, isEquippable } from "../data/i
 import { getMonster, SUMMON_IDS } from "../data/monsters";
 import { STORY_CHAPTERS, NG_PLUS_HOLLOW_ENDING } from "../data/story";
 import { length } from "./geometry";
-import { mergeStatus } from "./statuses";
+import { markPercent, mergeStatus } from "./statuses";
 import { writeDiary } from "./diary";
 import type { DamageType, ItemStack, MonsterInstance, StatusInstance } from "../types";
 import type { GameSession } from "./GameSession";
@@ -190,7 +190,7 @@ export function hitMonster(
     s.lastCombat = s.elapsed;
     return;
   }
-  const marked = monster.statuses.some((st) => st.kind === "mark");
+  const marked = markPercent(monster.statuses);
   const maxHp = monster.maxHp ?? def.maxHp;
   // Executioner, Bloodletter and Reaper's Toll all make a low-health foe the better target.
   const execute = (monster.hp / maxHp <= 0.3 ? 1 + mods.execute / 100 : 1) * (monster.hp / maxHp <= 0.3 ? 1 + specials.execute / 100 : 1);
@@ -201,7 +201,7 @@ export function hitMonster(
   // itself, so the same swing simply lands smaller and the boss card already said why.
   const element = s.elementFactor(def.id, damageType);
   const resisted = element < 1 ? element : 1;
-  const mitigated = Math.max(1, Math.round(raw * defenseMultiplier * (marked ? 1.2 : 1) * execute * resisted));
+  const mitigated = Math.max(1, Math.round(raw * defenseMultiplier * (1 + marked / 100) * execute * resisted));
   const weakness = element > 1 ? element : 1;
   const weaknessDamage = weakness > 1 ? Math.max(1, Math.round(mitigated * weakness) - mitigated) : 0;
   if (weakness > 1) s.recordWeaknessHit(def.id);

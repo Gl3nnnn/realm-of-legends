@@ -21,6 +21,20 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.178.0",
+    date: "January 12, 2027",
+    title: "A mark finally hurts the right target",
+    summary:
+      "Marking a creature made it hit you 20% harder while your own blows ignored the mark's strength entirely, and the companion's chilling bite wrote its slow as a fraction the game read as a third of one percent.",
+    changes: [
+      { tag: "fixed", text: "A marked creature no longer hits you harder. The mark now does what it says: every blow you land on it does more damage.", },
+      { tag: "fixed", text: "Hunter's Mark paints for 25% and a companion's mark for 20%, and each now pays what it promises instead of a flat fifth for everyone.", },
+      { tag: "fixed", text: "The companion's Chilling Bite actually slows now. It was written as 0.35 instead of 35, which read as a 0.35% slow and did nothing." , },
+      { tag: "balance", text: "Hunter's Mark is now worth 25% instead of 20%, so the skill's own card matches what a marked target really takes.", },
+      { tag: "improved", text: "The glossary now explains that a stronger mark is worth more than a weak one, instead of claiming every mark is a flat fifth.", },
+    ],
+  },
+  {
     version: "1.177.0",
     date: "January 12, 2027",
     title: "The map reads the danger you actually face",

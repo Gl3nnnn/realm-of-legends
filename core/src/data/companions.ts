@@ -160,7 +160,7 @@ export const PET_SKILLS: PetSkillDef[] = [
     name: "Chilling Bite",
     requiresPetLevel: 11,
     description: "Every bite slows the monster for 3 seconds, so it cannot run you down.",
-    status: { kind: "slow", value: 0.35, seconds: 3 },
+    status: { kind: "slow", value: 35, seconds: 3 },
   },
   {
     id: "ember",
@@ -174,7 +174,7 @@ export const PET_SKILLS: PetSkillDef[] = [
     name: "Hunter's Mark",
     requiresPetLevel: 17,
     description: "Every bite marks the monster: it takes more damage from everything you hit it with.",
-    status: { kind: "mark", value: 0.2, seconds: 5 },
+    status: { kind: "mark", value: 20, seconds: 5 },
   },
   {
     id: "frenzy",
