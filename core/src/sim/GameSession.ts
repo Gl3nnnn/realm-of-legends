@@ -5045,6 +5045,13 @@ export class GameSession {
     if (!stack) return false;
     const def = getItem(stack.itemId);
     if (def.type !== "consumable") return false;
+    // The risk dial refuses potions for the whole run. The quick-drink and the
+    // automatic sip already honour it, so drinking one from the bag must too -
+    // otherwise the handicap that pays double or triple shards costs nothing.
+    if (this.descentActive && this.pact.noPotions) {
+      this.emit({ type: "log", text: `${this.pact.name} forbids potions. Fight it on foot.`, tone: "bad" });
+      return false;
+    }
     if (this.potionCooldown > 0) {
       this.emit({ type: "log", text: `Potion cooldown: ${this.potionCooldown.toFixed(1)}s.`, tone: "info" });
       return false;

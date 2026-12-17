@@ -21,6 +21,17 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.192.0",
+    date: "2026-11-01",
+    title: "Blood Vow means no potions, from the bag too",
+    summary: "The Descent's risk dial pays double or triple shards on the promise that potions are refused for the whole run. Two of the three ways of drinking honoured it, and clicking a potion in the bag did not - so the handicap that pays the most cost nothing. The bag path is closed now, and it says why.",
+    changes: [
+      { tag: "fixed", text: "Drinking a potion straight from the bag is refused under Blood Vow and The Long Dark, the same as the quick-drink and the automatic sip." },
+      { tag: "fixed", text: "A refused sip now says which pact forbids it instead of quietly working anyway." },
+      { tag: "improved", text: "Potions still work normally on an open run and outside the Descent, so only a risk you chose to take is affected." },
+    ],
+  },
+  {
     version: "1.191.0",
     date: "2026-10-31",
     title: "Mira's scale finally pays for itself",
