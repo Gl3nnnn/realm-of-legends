@@ -185,6 +185,8 @@ export class GameSession {
   invulnerable = 0;
   perfectDodgeTimer = 0;
   potionCooldown = 0;
+  /** Set while a stun is holding the hero, so the refusal is said once per stun. */
+  private stunRefusalSaid = false;
   /** Drink a healing potion by itself when health falls under this fraction (0 = off).
    *  Set from the client's preference so the rule lives with the rest of the fight maths. */
   autoPotionBelow = 0;
@@ -1541,6 +1543,7 @@ export class GameSession {
       if (status.remaining > 0) this.statuses[kept++] = status;
     }
     this.statuses.length = kept;
+    if (this.stunRefusalSaid && !this.statuses.some((status) => status.kind === "stun")) this.stunRefusalSaid = false;
     if (playerDot > 0 && !this.dead) {
       // A tick is damage, so the talent that promises "take less damage" has to cover it.
       // It used to walk straight past that talent and past armor, which meant the back half
@@ -4048,6 +4051,16 @@ export class GameSession {
 
   castAbility(id: string, aim: Vec2): boolean {
     if (this.dead) return false;
+    // A stun already stopped the hero walking and dodging. It now stops the skills too:
+    // a knee that holds movement but lets a fireball go is not a stun, it is a pause.
+    // Potions still work, so a stunned hero always has one answer.
+    if (this.stunned) {
+      if (!this.stunRefusalSaid) {
+        this.stunRefusalSaid = true;
+        this.emit({ type: "log", text: "Stunned \u2014 you cannot act for a moment.", tone: "bad" });
+      }
+      return false;
+    }
     const basic = id === "basic";
     const found = basic ? this.classDef.basic : this.classDef.abilities.find((a) => a.id === id);
     if (!found) return false;

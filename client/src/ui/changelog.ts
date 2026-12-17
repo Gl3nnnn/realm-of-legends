@@ -21,6 +21,16 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.183.0",
+    date: "2026-10-29",
+    title: "A stun now stops your skills, not just your feet",
+    summary: "A boss stun held movement and dodge but never blocked casting, so a stunned hero could keep swinging and firing every skill. A stun you can ignore is not a stun.",
+    changes: [
+      { tag: "balance", text: "While stunned the basic attack and every skill are refused. Potions still drink, so a stunned hero always has one answer." },
+      { tag: "improved", text: "The refusal is said once per stun: Stunned - you cannot act for a moment. It used to be silent." },
+    ],
+  },
+  {
     version: "1.182.0",
     date: "2026-10-29",
     title: "A stood-down tab can no longer overwrite your evening on the way out",
