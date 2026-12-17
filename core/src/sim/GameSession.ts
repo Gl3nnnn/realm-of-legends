@@ -2301,7 +2301,9 @@ export class GameSession {
    * the Ring, the Descent and the gauntlet all count their own kills whichever blow landed.
    */
   onModeKill(monster: MonsterInstance): void {
-    this.runKills += 1;
+    // Only a run counts its kills. A wolf killed on the road is not a wave of the Ring,
+    // and counting it would inflate the next recap card with work done outside the run.
+    if (this.arenaActive || this.descentActive || this.gauntletActive) this.runKills += 1;
     if (monster.uid.startsWith("arena_")) this.onArenaKill();
     if (monster.uid.startsWith("descent_")) this.onDescentKill();
     if (monster.uid.startsWith("gauntlet_")) this.onGauntletKill();
@@ -2968,8 +2970,17 @@ export class GameSession {
       this.gauntletAlive = 0;
       const trophy = this.gainGold(3000);
       this.save.descentShards = Math.min(1_000_000, this.save.descentShards + 50);
+      this.runShards += 50;
       this.emit({ type: "log", text: `The gauntlet is finished. Every name is settled: +${trophy} gold and 50 shards.`, tone: "good" });
       writeDiary(this.save, "boss", "Cleared the Hollow Ring's gauntlet in one run.");
+      // Winning the whole gauntlet is a finished run like any other, so it earns the same
+      // medal and recap card that leaving early already did. Without this, the one clear
+      // that deserves a card most was the only one that never got one.
+      this.recordMedal("gauntlet", this.gauntletIndex, this.gauntletClock);
+      this.finishRun("gauntlet", this.gauntletIndex, this.gauntletClock);
+      this.gauntletIndex = 0;
+      this.gauntletAlive = 0;
+      this.gauntletClock = 0;
       return;
     }
     this.startGauntletRound();

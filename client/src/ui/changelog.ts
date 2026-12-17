@@ -21,6 +21,17 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.186.0",
+    date: "2026-10-30",
+    title: "Winning the whole gauntlet finally counts as a run",
+    summary: "Leaving the gauntlet early wrote a recap card and a medal, but clearing every name did not. The best result in the mode left no record at all, and the kill counter added up kills from outside the run too.",
+    changes: [
+      { tag: "fixed", text: "Clearing every round of the gauntlet now writes its recap card and its medal, and says so in the log." },
+      { tag: "fixed", text: "Only kills made inside a run count towards that run's recap, so a wolf killed on the road no longer inflates it." },
+      { tag: "fixed", text: "The trophy's 50 shards are now reported on the card beside the gold, instead of going unmentioned." },
+    ],
+  },
+  {
     version: "1.185.0",
     date: "2026-10-29",
     title: "The shrine now tells you how long your blessing lasts",
