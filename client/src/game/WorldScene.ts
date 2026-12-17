@@ -518,7 +518,7 @@ export class WorldScene extends Phaser.Scene {
 
     // A door gives no warning of its own, so a zone far above the hero says so on
     // arrival rather than letting the first blow teach it.
-    const danger = zoneStrength(zone.id, this.session.save.level);
+    const danger = zoneStrength(zone.id, this.session.save.level, this.session.difficultyScale);
     const warning = danger && danger.verdict !== "safe" && danger.verdict !== "fair"
       ? this.add
         .text(0, 26, danger.verdict === "deadly" ? "ABOVE YOU - TURN BACK" : "ABOVE YOUR LEVEL", {

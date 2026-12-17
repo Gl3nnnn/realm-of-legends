@@ -25,6 +25,26 @@ export interface ZoneStrength {
   note: string | null;
 }
 
+/**
+ * What the difficulty rules are doing to every creature right now.
+ *
+ * The levels a creature carries are its own, but Nightmare, a Torment tier and a New
+ * Game+ cycle all multiply its health and damage after that. A label that reads only
+ * the level is therefore a lie the moment a hero turns either dial up.
+ */
+export interface ZoneScaling {
+  hp: number;
+  attack: number;
+}
+
+/** How much deadlier the rules make a creature, as a fraction of its printed level. */
+export function scalingDeadliness(scaling: ZoneScaling | undefined): number {
+  if (!scaling) return 1;
+  const hp = Number.isFinite(scaling.hp) ? Math.max(0, scaling.hp) : 1;
+  const attack = Number.isFinite(scaling.attack) ? Math.max(0, scaling.attack) : 1;
+  return (hp + attack) / 2;
+}
+
 const zoneLevelBand = new Map<ZoneId, { min: number; max: number }>();
 
 for (const zone of zoneList) {
@@ -42,42 +62,60 @@ for (const zone of zoneList) {
 }
 
 /**
+ * The level band a zone places, or null when it holds nothing hostile.
+ *
+ * Exported so every place that judges a zone reads the same band. Two rules that each
+ * worked the band out for themselves were once twenty levels apart on the same zone.
+ */
+export function zoneLevelBandOf(zoneId: ZoneId): { min: number; max: number } | null {
+  return zoneLevelBand.get(zoneId) ?? null;
+}
+
+/**
  * How a zone's creatures compare with a hero of this level.
  *
  * The bands are read from the world itself rather than hand-written, so adding a
  * creature to a zone moves its band automatically.
  */
-export function zoneStrength(zoneId: ZoneId, heroLevel: number): ZoneStrength | null {
+export function zoneStrength(zoneId: ZoneId, heroLevel: number, scaling?: ZoneScaling): ZoneStrength | null {
   const band = zoneLevelBand.get(zoneId);
   if (!band) return null;
   const gap = band.min - heroLevel;
 
+  // The difficulty dials move health and damage, never the level printed on a monster,
+  // so the label has to add them back in or a Torment-10 marsh reads like a level-12 one.
+  const extraPct = Math.round((scalingDeadliness(scaling) - 1) * 100);
+  const scaledNote = extraPct >= 30 ? `The difficulty rules make them ${extraPct}% deadlier than that.` : null;
+
   if (gap <= 0) {
     const over = heroLevel - band.max;
-    return {
-      min: band.min,
-      max: band.max,
-      verdict: "safe",
-      note: over >= 5 ? `Well below you now - these creatures are levels ${band.min} to ${band.max}.` : null,
-    };
+    const note = over >= 5 ? `Well below you now - these creatures are levels ${band.min} to ${band.max}.` : null;
+    const verdict: ZoneStrength["verdict"] = extraPct >= 50 ? "hard" : "safe";
+    return { min: band.min, max: band.max, verdict, note: joinNote(note, verdict === "hard" ? scaledNote : null) };
   }
   if (gap <= 2) {
-    return { min: band.min, max: band.max, verdict: "fair", note: null };
+    const verdict: ZoneStrength["verdict"] = extraPct >= 50 ? "hard" : "fair";
+    return { min: band.min, max: band.max, verdict, note: verdict === "hard" ? scaledNote : null };
   }
   if (gap <= 6) {
     return {
       min: band.min,
       max: band.max,
       verdict: "hard",
-      note: `Even the weakest creature here is level ${band.min}, ${gap} above you.`,
+      note: joinNote(`Even the weakest creature here is level ${band.min}, ${gap} above you.`, scaledNote),
     };
   }
   return {
     min: band.min,
     max: band.max,
     verdict: "deadly",
-    note: `Levels ${band.min} to ${band.max} - come back when you are stronger.`,
+    note: joinNote(`Levels ${band.min} to ${band.max} - come back when you are stronger.`, scaledNote),
   };
+}
+
+function joinNote(first: string | null, second: string | null): string | null {
+  if (first && second) return `${first} ${second}`;
+  return first ?? second;
 }
 
 const zoneOfNpc = new Map<string, ZoneData>();

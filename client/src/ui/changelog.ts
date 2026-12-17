@@ -21,6 +21,18 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.177.0",
+    date: "January 12, 2027",
+    title: "The map reads the danger you actually face",
+    summary:
+      "Every place in the world was labelled from the level printed on its creatures, so turning up the difficulty or a Torment tier left the map, the travel list and the arrival banner all calling deadly ground fair.",
+    changes: [
+      { tag: "fixed", text: "The map, the travel list and the arrival banner now read the difficulty you are playing on, so Nightmare and the Torment tiers raise the danger they show.", },
+      { tag: "fixed", text: "A place that reads hard because of the rules now says why in words: the difficulty rules make them 68% deadlier than that." },
+      { tag: "fixed", text: "The travel list and the map no longer disagree about a zone's level: both read the same band now, and the journal's figure sits in the middle of it." },
+    ],
+  },
+  {
     version: "1.176.0",
     date: "January 11, 2027",
     title: "The wish list reaches the loot roll",

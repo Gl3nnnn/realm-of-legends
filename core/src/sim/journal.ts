@@ -1,6 +1,7 @@
 import { ACHIEVEMENTS, availableTitles, type AchievementDef } from "../data/achievements";
 import { getMonster } from "../data/monsters";
 import { xpToNext } from "../progression";
+import { zoneLevelBandOf, type ZoneScaling, scalingDeadliness } from "../worldLookup";
 import { ZONES } from "../generated/world-data";
 import type { CharacterSave, ZoneId } from "../types";
 
@@ -131,14 +132,14 @@ export function heroVerdict(save: CharacterSave): string {
  * Fast-travel destinations the hero has unlocked, named for the map, each with
  * the danger of the monsters that actually live there.
  */
-export function waypointRows(save: CharacterSave): { id: ZoneId; name: string; safe: boolean; here: boolean; tone: string; danger: ZoneDanger }[] {
+export function waypointRows(save: CharacterSave, scaling?: ZoneScaling): { id: ZoneId; name: string; safe: boolean; here: boolean; tone: string; danger: ZoneDanger }[] {
   return save.waypoints.map((id) => ({
     id,
     name: ZONES[id]?.name ?? id,
     safe: Boolean(ZONES[id]?.safe),
     here: save.zone === id,
     tone: ZONE_TONES[ZONES[id]?.ambience ?? "village"] ?? ZONE_TONES.village,
-    danger: zoneDangerFor(save, id),
+    danger: zoneDangerFor(save, id, scaling),
   }));
 }
 
@@ -164,27 +165,36 @@ export interface ZoneDanger {
 /**
  * How dangerous a zone is, read from the monsters that spawn in it rather than
  * typed in by hand, so a zone can never drift away from its own content.
+ *
+ * The band comes from the world lookup rather than being worked out again here: this
+ * rule used to average a zone's levels while the map took its highest and lowest, so
+ * the journal and the map named two different levels for the same ground.
  */
 export function zoneDanger(zoneId: ZoneId): ZoneDanger {
-  const zone = ZONES[zoneId];
-  const levels = (zone?.monsterSpawns ?? [])
-    .map((spawn) => getMonster(spawn.id)?.level ?? 0)
-    .filter((level) => level > 0);
-  if (levels.length === 0) return { level: 1, label: "Calm", verdict: "fair" };
-  const average = levels.reduce((sum, level) => sum + level, 0) / levels.length;
-  const highest = Math.max(...levels);
-  // A zone is judged by its hardest resident as much as its average, because the
-  // boss is the thing that decides whether the trip was a mistake.
-  const level = Math.round((average + highest) / 2);
+  const band = zoneLevelBandOf(zoneId);
+  if (!band) return { level: 1, label: "Calm", verdict: "fair" };
+  const level = Math.round((band.min + band.max) / 2);
   const label = level <= 4 ? "Calm" : level <= 10 ? "Settled" : level <= 18 ? "Hostile" : level <= 28 ? "Severe" : "Deadly";
   return { level, label, verdict: "fair" };
 }
 
-/** The same danger, judged against the hero's own level. */
-export function zoneDangerFor(save: CharacterSave, zoneId: ZoneId): ZoneDanger {
+/**
+ * The same danger, judged against the hero's own level and the rules in force.
+ *
+ * Nightmare and the Torment tiers multiply a creature's health and damage without
+ * touching the level printed on it, so a verdict read from the level alone calls a
+ * Torment-10 marsh "fair" for a hero who would be killed on the first swing.
+ */
+export function zoneDangerFor(save: CharacterSave, zoneId: ZoneId, scaling?: ZoneScaling): ZoneDanger {
   const danger = zoneDanger(zoneId);
   const gap = danger.level - save.level;
-  const verdict: ZoneDanger["verdict"] = gap <= -8 ? "too easy" : gap <= 3 ? "fair" : gap <= 9 ? "risky" : "deadly";
+  const extraPct = Math.round((scalingDeadliness(scaling) - 1) * 100);
+  // Health and damage both climbing is worth roughly one level for every thirty
+  // percent. Truncated rather than floored, so a kinder rule never counts as a level
+  // of danger in the hero's favour either.
+  const drag = Math.trunc(extraPct / 30);
+  const shifted = gap + drag;
+  const verdict: ZoneDanger["verdict"] = shifted <= -8 ? "too easy" : shifted <= 3 ? "fair" : shifted <= 9 ? "risky" : "deadly";
   return { ...danger, verdict };
 }
 

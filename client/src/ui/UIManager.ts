@@ -1723,7 +1723,7 @@ export class UIManager {
             // Every place in the world with the band of creatures it holds, so a door
             // can be read before it is walked through rather than after.
             places: Object.values(ZONES).map((place) => {
-              const danger = zoneStrength(place.id, heroLevel);
+              const danger = zoneStrength(place.id, heroLevel, this.session!.difficultyScale);
               return {
                 name: place.name,
                 level: danger ? `Lv ${danger.min}-${danger.max}` : "safe haven",

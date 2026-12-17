@@ -2388,7 +2388,7 @@ function cosmeticSection(session: GameSession): string {
 
 /** Fast travel: only places the hero has already stood in, so nothing is skipped. */
 function travelSection(session: GameSession): string {
-  const rows = waypointRows(session.save)
+  const rows = waypointRows(session.save, session.difficultyScale)
     .map((point) => `<button class="travel-row ${point.here ? "here" : ""}" data-action="fast-travel" data-zone="${point.id}" ${point.here ? "disabled" : ""} title="Built for level ${point.danger.level}">
         <span class="travel-gem" aria-hidden="true" style="background:${point.tone}"></span>
         <span class="travel-body">
