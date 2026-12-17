@@ -27,6 +27,7 @@ import {
   getItem,
   getRecipe,
   itemSellValue,
+  shopPriceFor,
   ITEMS,
   ITEM_LIST,
   MAX_UPGRADE,
@@ -5655,8 +5656,7 @@ export class GameSession {
       return false;
     }
     const amount = Math.max(1, Math.min(qty, def.stack));
-    const baseCost = (def.buy ?? 0) * amount;
-    const cost = Math.max(1, Math.ceil(baseCost * (1 - this.shopDiscountPercent / 100)));
+    const cost = shopPriceFor(def.buy, amount, this.shopDiscountPercent);
     if (!def.buy) return false;
     if (def.requiresLevel && this.save.level < def.requiresLevel) {
       this.emit({ type: "log", text: `${def.name} needs level ${def.requiresLevel}.`, tone: "bad" });

@@ -28,6 +28,7 @@ import {
   isEquippable,
   itemDisplayName,
   itemSellValue,
+  shopPriceFor,
   itemStats,
   loreBySubject,
   medalClock,
@@ -805,8 +806,8 @@ function shopCompareHtml(session: GameSession, itemId: string): string {
 function shopRow(session: GameSession, itemId: string, qty = 1): string {
   const def = getItem(itemId);
   const amount = Math.max(1, Math.min(qty, Math.max(1, def.stack ?? 1)));
-  const unit = Math.max(1, Math.ceil((def.buy ?? 0) * (1 - session.shopDiscountPercent / 100)));
-  const price = unit * amount;
+  const price = shopPriceFor(def.buy, amount, session.shopDiscountPercent);
+  const plainPrice = shopPriceFor(def.buy, amount, 0);
   const canAfford = session.save.gold >= price;
   const canUse = canClassUse(def, session.save.classId);
   const levelMet = !def.requiresLevel || session.save.level >= def.requiresLevel;
@@ -833,7 +834,7 @@ function shopRow(session: GameSession, itemId: string, qty = 1): string {
     </div>
     <div class="stock-buy">
       <span class="stock-price${canAfford ? "" : " short"}">${goldAmount(price)}</span>
-      ${price < (def.buy ?? 0) * amount ? `<span class="stock-was"><s>${formatNumber((def.buy ?? 0) * amount)} g</s></span>` : ""}
+      ${price < plainPrice ? `<span class="stock-was"><s>${formatNumber(plainPrice)} g</s></span>` : ""}
       <button class="btn small" data-action="buy" data-item="${esc(def.id)}" data-qty="${amount}" ${canBuy ? "" : "disabled"}>${blocked ? "Locked" : amount > 1 ? `Buy x${amount}` : "Buy"}</button>
     </div>
   </article>`;

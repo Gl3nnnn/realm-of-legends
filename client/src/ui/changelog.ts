@@ -21,6 +21,18 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.189.0",
+    date: "2026-10-31",
+    title: "The shop shelf finally charges the price it prints",
+    summary: "The village discount was applied two different ways: the shelf knocked the discount off one potion and then multiplied it by the stack, while the till knocked it off the whole bill. Buying a stack of potions at a discount charged less gold than the row said, so the number you saw was never the number you paid. Both sides now use one shared rule.",
+    changes: [
+      { tag: "fixed", text: "A shop row now quotes exactly the gold the buy button takes, for stacks and singles alike." },
+      { tag: "fixed", text: "The crossed-out original price on a discounted row is now the real plain price, so the saving shown is the saving you get." },
+      { tag: "improved", text: "One shared pricing rule now serves the shelf and the till, so they cannot drift apart again." },
+      { tag: "fixed", text: "A broken or missing discount can no longer blank the price out; it falls back to the plain price." },
+    ],
+  },
+  {
     version: "1.188.0",
     date: "2026-10-30",
     title: "The potion card now says how much a rebuilt chapel actually heals",

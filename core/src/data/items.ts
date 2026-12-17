@@ -948,6 +948,19 @@ export function itemDisplayName(stack: ItemStack): string {
   return `${prefix}${def.name}${suffixes.length ? ` ${suffixes.join(" & ")}` : ""}`;
 }
 
+/**
+ * What a shop charges for `amount` of a thing. The discount comes off the whole
+ * bill, not off one unit, so a stack of five is not charged five rounded-up
+ * singles. The screen and the till both call this, so the shelf price is the
+ * price.
+ */
+export function shopPriceFor(buy: number | undefined, amount: number, discountPercent: number): number {
+  const base = (buy ?? 0) * Math.max(1, amount);
+  if (base <= 0) return 0;
+  const pct = Number.isFinite(discountPercent) ? Math.min(100, Math.max(0, discountPercent)) : 0;
+  return Math.max(1, Math.ceil(base * (1 - pct / 100)));
+}
+
 export function itemSellValue(stack: ItemStack): number {
   const def = getItem(stack.itemId);
   return def.sell + (stack.instance?.affixes.length ?? 0) * 12 + (stack.instance?.upgrade ?? 0) * 18;
