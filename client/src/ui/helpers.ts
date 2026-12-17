@@ -129,14 +129,32 @@ const STAT_LABELS: Record<keyof StatBonus, string> = {
   sellBonus: "Gold from sales",
 };
 
+/**
+ * Stats measured in percent, and how each one stores that percent. Crit is held as a
+ * fraction (0.03 is three percent) while the gold bonus is held as whole percent (30 is
+ * thirty). Printing either one as a flat number reads as gold or damage instead of a
+ * share, so both are formatted through here.
+ */
+const PERCENT_STATS: Partial<Record<keyof StatBonus, "fraction" | "whole">> = {
+  crit: "fraction",
+  sellBonus: "whole",
+};
+
+/** One stat, written the way a player reads it: signed, and with a % where it is a share. */
+export function statValueLabel(key: keyof StatBonus, value: number, signed = true): string {
+  const scale = PERCENT_STATS[key];
+  const sign = signed && value > 0 ? "+" : "";
+  const size = Math.abs(value);
+  if (scale === "fraction") return `${sign}${Math.round(size * 100)}%`;
+  if (scale === "whole") return `${sign}${Math.round(size)}%`;
+  return `${sign}${Math.round(size)}`;
+}
+
 export function statLines(stats?: StatBonus): string[] {
   if (!stats) return [];
   return (Object.entries(stats) as [keyof StatBonus, number][])
     .filter(([, value]) => value !== 0)
-    .map(([key, value]) => {
-      const shown = key === "crit" ? `${value > 0 ? "+" : ""}${Math.round(value * 100)}%` : `${value > 0 ? "+" : ""}${Math.round(value)}`;
-      return `${STAT_LABELS[key]} ${shown}`;
-    });
+    .map(([key, value]) => `${STAT_LABELS[key]} ${statValueLabel(key, value)}`);
 }
 
 /**
@@ -265,7 +283,9 @@ export function itemDetailHtml(stack: ItemStack | null, compareTo: ItemStack | n
   const comparison = diffs.length
     ? `<div class="item-compare"><div class="muted small">Compared with ${esc(itemDisplayName(compareTo!))}</div>${diffs
         .map(({ key, value }) => {
-          const shown = key === "crit" ? `${Math.round(Math.abs(value) * 100)}%` : `${Math.round(Math.abs(value))}`;
+          // The unsigned form prints the size only, because the leading +/- already says the
+          // direction - and it still needs the % on a share, or a crit reads as flat damage.
+          const shown = statValueLabel(key, value, false);
           return `<div class="${value > 0 ? "better" : "worse"}">${value > 0 ? "+" : "-"}${shown} ${STAT_LABELS[key]}</div>`;
         })
         .join("")}</div>`

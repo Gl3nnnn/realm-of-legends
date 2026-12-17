@@ -21,6 +21,18 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.196.0",
+    date: "2026-11-23",
+    title: "A share is written as a share",
+    summary:
+      "Mira's Copper Scale grants 30% more gold on every sale, and its stat line read \"Gold from sales +30\" - thirty what? Both percent stats now carry their sign of scale, on the item card and in the comparison block.",
+    changes: [
+      { tag: "fixed", text: "The gold-from-sales bonus reads +30% instead of a flat +30, so it no longer looks like thirty gold." },
+      { tag: "fixed", text: "The compared-with panel puts the % on both shares, so a lost 5% crit no longer reads as flat damage." },
+      { tag: "fixed", text: "Flat stats keep their plain numbers, and one shared rule formats every stat so no screen can drift from another." },
+    ],
+  },
+  {
     version: "1.195.0",
     date: "2026-11-22",
     title: "The price on the card is the price you are paid",
