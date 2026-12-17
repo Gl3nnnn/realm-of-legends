@@ -21,6 +21,17 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.188.0",
+    date: "2026-10-30",
+    title: "The potion card now says how much a rebuilt chapel actually heals",
+    summary: "Each chapel level makes every potion brewed in the village 10% stronger, so a rebuilt village heals far more per sip than the bottle's own number. The card in your bag quoted the plain number anyway, so it understated every potion you owned. It now quotes the real sip.",
+    changes: [
+      { tag: "fixed", text: "A potion card now promises the health it truly restores, with a note saying how much of that comes from the chapel." },
+      { tag: "fixed", text: "The card no longer prints two different numbers for the same sip, one in the written description and one in the stat line." },
+      { tag: "fixed", text: "Without a chapel the card reads exactly as before, so nothing changed for a hero who has not rebuilt the village." },
+    ],
+  },
+  {
     version: "1.187.0",
     date: "2026-10-30",
     title: "Kill deeds finally count your kills",

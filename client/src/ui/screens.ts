@@ -733,7 +733,7 @@ export function inventoryPanelHtml(
             <strong>Selected piece</strong>
             <span class="inv-card-note">${esc(selectionNote)}</span>
           </div>
-          ${itemDetailHtml(stack, compareTo)}
+          ${itemDetailHtml(stack, compareTo, session.villageEffects.potionPct)}
           ${compareHtml}
           <div class="detail-actions">${actions}</div>
           <div class="small muted">Consumables bind to Z or X. Hover a square to see its numbers against what you wear.</div>

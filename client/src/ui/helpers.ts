@@ -246,7 +246,10 @@ function itemSourceHtml(itemId: string): string {
   return `<div class="item-source"><span class="item-source-label">Found from</span>${rows.join("")}</div>`;
 }
 
-export function itemDetailHtml(stack: ItemStack | null, compareTo: ItemStack | null = null): string {
+export function itemDetailHtml(stack: ItemStack | null, compareTo: ItemStack | null = null, brewPct = 0): string {
+  // The chapel brews every potion stronger, so a card that quotes the plain number would understate every sip.
+  const brew = 1 + Math.max(0, brewPct) / 100;
+  const brewNote = brewPct > 0 ? ` <span class="muted small">(${Math.round(brewPct)}% from the chapel)</span>` : "";
   if (!stack) return `<div class="item-detail"><p class="muted">Select an item to inspect it.</p></div>`;
   const def = getItem(stack.itemId);
   const stats = itemStats(stack);
@@ -274,6 +277,11 @@ export function itemDetailHtml(stack: ItemStack | null, compareTo: ItemStack | n
     ? `<div class="item-element" style="color:${DAMAGE_COLORS[weaponElement]}">Strikes with ${esc(ELEMENT_NAMES[weaponElement])}</div>`
     : "";
   const affixes = (stack.instance?.affixes ?? []).map((id) => `Affix: ${AFFIXES[id]?.name ?? id}`).join(" · ");
+  // The written description quotes the plain number. When the chapel is brewing stronger, that sentence would
+  // contradict the stat line right under it, so it steps aside and the stat line speaks alone.
+  const description = brewPct > 0 && (def.heal || def.restore)
+    ? def.description.replace(/\s*Restores \d+ (?:health|resource)\.?/i, "").trim()
+    : def.description;
   return `<div class="item-detail rarity-${def.rarity}">
     <div style="display:flex;gap:12px;align-items:center">
       <div class="item-icon" style="width:48px;height:48px;display:grid;place-items:center">${itemIconHtml(def.icon, 40)}</div>
@@ -282,7 +290,7 @@ export function itemDetailHtml(stack: ItemStack | null, compareTo: ItemStack | n
         <div class="muted small">${esc(def.type)} · <span class="rarity-${def.rarity}">${esc(def.rarity)}</span>${stack.qty > 1 ? ` · x${stack.qty}` : ""}${stack.instance?.upgrade ? ` · +${stack.instance.upgrade}` : ""}</div>
       </div>
     </div>
-    <p class="desc">${esc(def.description)}</p>
+    ${description ? `<p class="desc">${esc(description)}</p>` : ""}
     ${elementLine}
     ${lines.length ? `<div class="item-stat">${lines.map(esc).join("<br>")}</div>` : ""}
     ${affixes ? `<div class="small muted">${esc(affixes)}</div>` : ""}
@@ -290,8 +298,8 @@ export function itemDetailHtml(stack: ItemStack | null, compareTo: ItemStack | n
     ${set ? `<div class="small" style="color:var(--gold)">Set: ${esc(set.name)}</div>${set.bonuses.map((bonus) => `<div class="small muted">${bonus.pieces} pieces: ${esc(bonus.text)}</div>`).join("")}` : ""}
     ${comparison}
     ${itemSourceHtml(def.id)}
-    ${def.heal ? `<div class="item-stat">Restores ${def.heal} health</div>` : ""}
-    ${def.restore ? `<div class="item-stat">Restores ${def.restore} resource</div>` : ""}
+    ${def.heal ? `<div class="item-stat">Restores ${Math.floor(def.heal * brew)} health${brewNote}</div>` : ""}
+    ${def.restore ? `<div class="item-stat">Restores ${Math.floor(def.restore * brew)} resource${brewNote}</div>` : ""}
     ${def.buy ? `<div class="muted small">Value: ${def.buy} gold · Sells for ${itemSellValue(stack)}</div>` : `<div class="muted small">Sells for ${itemSellValue(stack)}</div>`}
   </div>`;
 }
