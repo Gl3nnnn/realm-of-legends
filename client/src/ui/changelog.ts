@@ -21,6 +21,17 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.187.0",
+    date: "2026-10-30",
+    title: "Kill deeds finally count your kills",
+    summary: "The Journey board asks you to slay 25 monsters in the forest, defeat the Bone Warden and so on. Those counters only moved for some kills, so a player could clear a whole zone and watch them sit at zero. Every death now pays the deed it should.",
+    changes: [
+      { tag: "fixed", text: "A monster you kill now advances the deed for that zone, whether your swing, a burn tick, a trap or a chain finished it." },
+      { tag: "fixed", text: "Boss deeds are credited on the first defeat, and a repeat defeat no longer counts twice." },
+      { tag: "fixed", text: "The rival settles properly when it falls, so its grudge never outlives the fight that ended it." },
+    ],
+  },
+  {
     version: "1.186.0",
     date: "2026-10-30",
     title: "Winning the whole gauntlet finally counts as a run",

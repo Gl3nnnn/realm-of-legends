@@ -81,12 +81,21 @@ export function killMonster(s: GameSession, monster: MonsterInstance): void {
   s.emit({ type: "death", who: "monster", defId: def.id, x: monster.x, y: monster.y, boss: def.boss });
   // Every death passes through here, so this is where a mode hears about its own kill.
   s.onModeKill(monster);
+  // Deed credit belongs here too: this is the one place every death lands, whether it came
+  // from a swing, a damage-over-time tick, a trap or a reaction chain. Crediting it in a
+  // wrapper above this instead meant only some kill paths ever advanced a kill deed.
+  s.settleRival(def.id);
+  s.recordDeed("kills", def.boss ? 0 : 1);
   s.lastCombat = s.elapsed;
   const firstBossKill = !modeKill && def.boss && !s.save.defeatedBosses.includes(def.id);
   if (firstBossKill) {
     s.save.defeatedBosses.push(def.id);
     writeDiary(s.save, "boss", `Defeated ${def.name} in ${s.zone.name}.`);
     if (def.id === "bone_warden") s.openDungeonWing();
+    // The boss deed counts the defeat that just happened, now that the push above has
+    // landed. Reading it from outside this function meant only the paths that reused a
+    // wrapper ever paid, and paying it separately would have counted the same boss twice.
+    s.recordDeed("bosses", 1);
   }
   if (def.boss && !modeKill) advanceStoryFromBoss(s);
   // Lifetime counters, and the kill streak that a clean fight builds up.

@@ -2288,12 +2288,7 @@ export class GameSession {
   }
 
   private killMonster(monster: MonsterInstance): void {
-    const def = getMonster(monster.defId);
     combat.killMonster(this, monster);
-    // The rival is not a separate monster: it is one of these, wearing a grudge.
-    this.settleRival(def.id);
-    this.recordDeed("kills", def.boss ? 0 : 1);
-    if (def.boss && this.save.defeatedBosses.includes(def.id)) this.recordDeed("bosses", 1);
   }
 
   /**
@@ -2458,7 +2453,7 @@ export class GameSession {
   }
 
   /** The rival fell: the grudge is settled, and a new one starts from a clean slate. */
-  private settleRival(monsterId: string): void {
+  settleRival(monsterId: string): void {
     const rival = this.save.rival;
     if (!rival) return;
     if (rival.species !== monsterId) return;
