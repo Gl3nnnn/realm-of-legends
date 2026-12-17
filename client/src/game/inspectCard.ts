@@ -2,67 +2,14 @@
  * The card you get for resting the pointer on a monster: what it is, how much
  * fight is left in it, and — for an elite — what its affix actually does.
  *
- * The affixes were always real rules in the fight code (a volatile elite bursts
- * when it dies, an armored one shrugs off a third of your damage) but the game
- * never said so anywhere. A player only learned them by dying to them.
+ * The words live in inspectText.ts and the affix table in inspectInfo.ts, so what
+ * the card says can be checked without a browser.
  */
 
 import Phaser from "phaser";
-import type { EliteAffix } from "@realm/core";
-
-export interface InspectInfo {
-  name: string;
-  level: number;
-  hp: number;
-  maxHp: number;
-  elite?: EliteAffix;
-  boss?: boolean;
-  enraged?: boolean;
-  /** The element this species cannot stand, and why. */
-  weakness?: { type: string; bonus: number; note: string };
-  /** Where the card should point, in screen pixels. */
-  x: number;
-  y: number;
-}
-
-/** One plain line per affix, saying what the rule does to the player. */
-export const AFFIX_NOTES: Record<EliteAffix, { label: string; note: string; color: string }> = {
-  swift: {
-    label: "Swift",
-    note: "Moves 30% faster, so it closes the gap and keeps pace with a runner.",
-    color: "#ffe27a",
-  },
-  armored: {
-    label: "Armored",
-    note: "Soaks 35% of every hit you land. Heavy blows beat a fast flurry.",
-    color: "#9ecbff",
-  },
-  venomous: {
-    label: "Venomous",
-    note: "Every swing leaves poison still biting after you back off.",
-    color: "#9fe8a0",
-  },
-  volatile: {
-    label: "Volatile",
-    note: "Bursts when it dies. Finish it from range, not at arm's length.",
-    color: "#ff9a6a",
-  },
-};
-
-/** The element colours, so the weakness line reads like the damage it answers to. */
-const ELEMENT_COLOR: Record<string, string> = {
-  fire: "#ff9a5c",
-  ice: "#8fd4ff",
-  shadow: "#b48cff",
-  holy: "#ffe9a8",
-  arcane: "#9bb8ff",
-  nature: "#9fe8a0",
-  poison: "#b9e86a",
-  wind: "#a8ecd8",
-  physical: "#cfc4a8",
-  steel: "#cfd6e0",
-  lightning: "#ffe27a",
-};
+import { AFFIX_NOTES } from "./inspectInfo";
+import type { InspectInfo } from "./inspectInfo";
+import { inspectText } from "./inspectText";
 
 const CARD_W = 226;
 const PAD = 9;
@@ -75,6 +22,7 @@ export class InspectCard {
   private readonly weakText: Phaser.GameObjects.Text;
   private readonly noteText: Phaser.GameObjects.Text;
   private lastKey = "";
+  private lastLayoutKey = "";
   private height = 0;
 
   constructor(private readonly scene: Phaser.Scene) {
@@ -109,12 +57,23 @@ export class InspectCard {
   }
 
   show(info: InspectInfo): void {
-    const affix = info.elite ? AFFIX_NOTES[info.elite] : undefined;
-    const key = `${info.name}|${info.elite ?? ""}|${info.boss ? 1 : 0}|${info.enraged ? 1 : 0}|${info.weakness?.type ?? ""}`;
+    const text = inspectText(info);
 
-    if (key !== this.lastKey) {
-      this.lastKey = key;
-      this.write(info, affix ? affix.note : "", affix?.label, affix?.color);
+    // The numbers follow the fight, the box only follows the lines it prints. A body
+    // you have been hammering since the pointer landed now counts down on the card.
+    if (text.contentKey !== this.lastKey) {
+      this.lastKey = text.contentKey;
+      this.nameText.setText(text.name);
+      this.nameText.setColor(text.affixColor);
+      this.metaText.setText(text.meta);
+      this.weakText.setText(text.weak);
+      this.weakText.setColor(text.weakColor);
+      this.weakText.setVisible(text.weak.length > 0);
+      this.noteText.setText(text.note);
+      this.noteText.setVisible(text.note.length > 0);
+    }
+    if (text.layoutKey !== this.lastLayoutKey) {
+      this.lastLayoutKey = text.layoutKey;
       this.height = this.layout();
     }
 
@@ -126,31 +85,6 @@ export class InspectCard {
 
   hide(): void {
     this.container.setVisible(false);
-  }
-
-  private write(info: InspectInfo, note: string, label?: string, color?: string): void {
-    const meta = [
-      `Level ${info.level}`,
-      `${Math.max(0, Math.ceil(info.hp))} / ${Math.ceil(info.maxHp)} HP`,
-    ];
-    if (info.boss) meta.push("Boss");
-    if (info.enraged) meta.push("Enraged");
-
-    this.nameText.setText(label ? `${info.name} · ${label}` : info.name);
-    this.nameText.setColor(color ?? "#fff4d8");
-    this.metaText.setText(meta.join("  ·  "));
-
-    const weak = info.weakness && info.weakness.bonus > 0 ? info.weakness : undefined;
-    this.weakText.setText(
-      weak
-        ? `Weak to ${weak.type} (+${Math.round(weak.bonus * 100)}%): ${weak.note}`
-        : "",
-    );
-    this.weakText.setColor(ELEMENT_COLOR[weak?.type ?? ""] ?? "#cfc4a8");
-    this.weakText.setVisible(Boolean(weak));
-
-    this.noteText.setText(note);
-    this.noteText.setVisible(note.length > 0);
   }
 
   private layout(): number {
@@ -174,3 +108,7 @@ export class InspectCard {
     return height;
   }
 }
+
+/** Re-exported so existing callers keep importing one module. */
+export { AFFIX_NOTES };
+export type { InspectInfo };

@@ -21,6 +21,17 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.184.0",
+    date: "2026-10-29",
+    title: "The hover card's health no longer freezes",
+    summary: "The card you get for resting the pointer on a creature only rewrote its text when its cache key changed, and health was left out of that key. The card kept reading a full health bar for the whole fight.",
+    changes: [
+      { tag: "fixed", text: "Health on the hover card now counts down with the fight, instead of staying at the number it had when your pointer first landed." },
+      { tag: "fixed", text: "A barely-alive body shows 1 HP rather than 0, and negative health can no longer print." },
+      { tag: "improved", text: "The card still only rewrites when something actually changed, and it is only re-measured when a line appears, so the fix costs no frames." }
+    ]
+  },
+  {
     version: "1.183.0",
     date: "2026-10-29",
     title: "A stun now stops your skills, not just your feet",
