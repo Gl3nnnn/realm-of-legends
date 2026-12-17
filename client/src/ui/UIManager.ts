@@ -37,6 +37,7 @@ import {
 } from "@realm/core";
 import type { MusicTheme, Sfx } from "../audio/sfx";
 import { downloadJson, readJsonFile, type BrokenSave, type SaveRepository } from "../persistence/db";
+import { planCloseSave } from "../persistence/closeSave";
 import { claimHero, claimedHeroIds, handOverHero, heroClaimBlock, releaseAllHeroes, releaseHero, saveClaimRule } from "../persistence/heroClaim";
 import { addMemorialEntry, readMemorial } from "../persistence/memorial";
 import { STORAGE_ADVICE, classifyStorageError, storageSummary } from "../persistence/storageMessages";
@@ -910,7 +911,9 @@ export class UIManager {
       this.reclaimOnReturn();
     });
     window.addEventListener("beforeunload", () => {
-      if (this.session && !this.session.dead) void this.repo.put(this.session.snapshot()).catch(() => undefined);
+      // Fast path to the same gate every other save passes: a tab that stood its saving
+      // down must not write its stale copy over another tab's evening on the way out.
+      this.saveOnClose();
       // A closed tab should not make its hero look busy: hand every claim back.
       releaseAllHeroes();
     });
@@ -4109,6 +4112,25 @@ export class UIManager {
     this.savesYielded = false;
     this.toast("The other tab let this hero go, so this tab is saving again.", "good");
     void this.persist();
+  }
+
+  /**
+   * The last write a tab ever makes, so it asks the same question the autosave does.
+   *
+   * Kept separate and free of `async`/`await` on purpose: this runs while the page is
+   * being torn down, when awaiting anything is a promise that may never resolve. The
+   * claim is read synchronously from localStorage, which is the whole reason the claim
+   * lives there rather than in IndexedDB.
+   */
+  private saveOnClose(): void {
+    const session = this.session;
+    if (!session || session.dead) return;
+    const plan = planCloseSave(saveClaimRule(session.snapshot()));
+    if (!plan.write) {
+      if (plan.notice) this.setHudSave("Not saved", "bad");
+      return;
+    }
+    void this.repo.put(session.snapshot()).catch(() => undefined);
   }
 
   async persist(): Promise<void> {

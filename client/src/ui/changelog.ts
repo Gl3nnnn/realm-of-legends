@@ -21,6 +21,17 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.182.0",
+    date: "2026-10-29",
+    title: "A stood-down tab can no longer overwrite your evening on the way out",
+    summary: "Closing a tab wrote the hero straight to storage without asking who held it. A tab that had already been told another tab owns this hero still wrote its stale copy on close - the one save a player never sees happen.",
+    changes: [
+      { tag: "fixed", text: "Closing the window now asks the same question the autosave asks. If another tab holds the hero, nothing is written, so that evening's play survives." },
+      { tag: "fixed", text: "The save line says why: Not saved, this hero is open in another tab, instead of a refusal the player can never see." },
+      { tag: "fixed", text: "An abandoned tab still does not block the hero: a claim that went quiet is taken over and written as before." },
+    ],
+  },
+  {
     version: "1.181.0",
     date: "2026-10-29",
     title: "The skill book now quotes the price you actually pay",
