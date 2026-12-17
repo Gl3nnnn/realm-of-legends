@@ -21,6 +21,19 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.194.0",
+    date: "2026-11-19",
+    title: "One quest, counted once",
+    summary:
+      "The Forest Keeper's Gift used to be tallied twice - once when you handed it in, once when you picked your gift. One piece of work now counts once, and the gift still pays in full.",
+    changes: [
+      { tag: "fixed", text: "A choice quest counts at the pick, the moment it is really finished; handing it in no longer counts it as well." },
+      { tag: "fixed", text: "The doubled tally could finish the village quest deed early and pay its gold before you had done the work. That no longer happens." },
+      { tag: "new", text: "Every other quest is unchanged: it still counts the moment you turn it in." },
+    ],
+  },
+
+  {
     version: "1.193.0",
     date: "2026-11-01",
     title: "The death card tells the truth about what killed you",

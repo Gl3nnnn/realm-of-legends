@@ -208,9 +208,15 @@ export function turnInQuest(session: GameSession, questId: string): boolean {
       session.pushLoot({ uid: session.nextUid("l"), itemId: reward.itemId, qty: leftover, x: session.save.x, y: session.save.y, ttl: 120 });
     }
   }
-  state.completions += 1;
-  session.save.stats.questsCompleted += 1;
-  session.recordDeed("quests", 1);
+  // A quest that makes the player pick a gift is not finished until they pick:
+  // the choice pays the reward *and* does the counting, so counting it here too
+  // would tally the same quest twice (two completions, two lifetime quests and
+  // two Journey deed steps for one piece of work).
+  if (!quest.choose) {
+    state.completions += 1;
+    session.save.stats.questsCompleted += 1;
+    session.recordDeed("quests", 1);
+  }
   writeDiary(session.save, "quest", `Turned in ${quest.name} for ${gold} gold.`);
   // A finished quest clears the pin, so the tracker always points at live work.
   if (session.save.pinnedQuest === questId) session.save.pinnedQuest = null;
@@ -243,6 +249,8 @@ export function pickQuestReward(session: GameSession, questId: string, index: nu
     session.emit({ type: "log", text: "Your purse cannot hold that much gold. Nothing was claimed - spend some gold first.", tone: "bad" });
     return false;
   }
+  // The pick is the moment this quest is really finished, so the pick owns the
+  // counting: one completion, one lifetime quest and one Journey deed step.
   state.claimedReward = index;
   state.completions += 1;
   session.save.stats.questsCompleted += 1;
