@@ -90,6 +90,8 @@ export type StatBonus = Partial<{
   maxResource: number;
   crit: number;
   moveSpeed: number;
+  /** Extra gold from every sale, as a percent. Shown on the card and paid at the till. */
+  sellBonus: number;
 }>;
 
 export type AbilityTargeting = "melee" | "direction" | "point" | "self";

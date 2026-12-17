@@ -126,6 +126,7 @@ const STAT_LABELS: Record<keyof StatBonus, string> = {
   maxResource: "Resource",
   crit: "Crit",
   moveSpeed: "Move Speed",
+  sellBonus: "Gold from sales",
 };
 
 export function statLines(stats?: StatBonus): string[] {
@@ -246,7 +247,7 @@ function itemSourceHtml(itemId: string): string {
   return `<div class="item-source"><span class="item-source-label">Found from</span>${rows.join("")}</div>`;
 }
 
-export function itemDetailHtml(stack: ItemStack | null, compareTo: ItemStack | null = null, brewPct = 0): string {
+export function itemDetailHtml(stack: ItemStack | null, compareTo: ItemStack | null = null, brewPct = 0, sellBonus = 0): string {
   // The chapel brews every potion stronger, so a card that quotes the plain number would understate every sip.
   const brew = 1 + Math.max(0, brewPct) / 100;
   const brewNote = brewPct > 0 ? ` <span class="muted small">(${Math.round(brewPct)}% from the chapel)</span>` : "";
@@ -300,7 +301,7 @@ export function itemDetailHtml(stack: ItemStack | null, compareTo: ItemStack | n
     ${itemSourceHtml(def.id)}
     ${def.heal ? `<div class="item-stat">Restores ${Math.floor(def.heal * brew)} health${brewNote}</div>` : ""}
     ${def.restore ? `<div class="item-stat">Restores ${Math.floor(def.restore * brew)} resource${brewNote}</div>` : ""}
-    ${def.buy ? `<div class="muted small">Value: ${def.buy} gold · Sells for ${itemSellValue(stack)}</div>` : `<div class="muted small">Sells for ${itemSellValue(stack)}</div>`}
+    ${def.buy ? `<div class="muted small">Value: ${def.buy} gold · Sells for ${itemSellValue(stack, sellBonus)}</div>` : `<div class="muted small">Sells for ${itemSellValue(stack, sellBonus)}</div>`}
   </div>`;
 }
 

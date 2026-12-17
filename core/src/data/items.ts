@@ -88,6 +88,7 @@ function describeStats(stats: StatBonus): string {
     maxResource: "resource",
     crit: "crit",
     moveSpeed: "speed",
+    sellBonus: "gold from sales",
   };
   return Object.entries(stats).map(([key, value]) => {
     const label = labels[key as keyof StatBonus];
@@ -159,7 +160,7 @@ const expandedGear = [
  */
 const friendKeepsakes: ItemDef[] = [
   item({ id: "keepsake_rowan", name: "Rowan's Gate Token", type: "trinket", rarity: "rare", icon: "ring", description: "An iron token from the gate watch. +6 defense, +18 health.", stack: 1, requiresLevel: 1, stats: { defense: 6, maxHp: 18 } }),
-  item({ id: "keepsake_mira", name: "Mira's Copper Scale", type: "trinket", rarity: "rare", icon: "ring", description: "A palm scale that always weighs fair. +2 attack, +30 gold on every sale.", stack: 1, requiresLevel: 1, stats: { attack: 2, moveSpeed: 2 } }),
+  item({ id: "keepsake_mira", name: "Mira's Copper Scale", type: "trinket", rarity: "rare", icon: "ring", description: "A palm scale that always weighs fair. +2 attack, +30% gold on every sale.", stack: 1, requiresLevel: 1, stats: { attack: 2, sellBonus: 30 } }),
   item({ id: "keepsake_borin", name: "Borin's Hammer Ring", type: "trinket", rarity: "rare", icon: "ring", description: "Worn thin by a hundred years of the same grip. +7 attack.", stack: 1, requiresLevel: 1, stats: { attack: 7 } }),
   item({ id: "keepsake_elara", name: "Elara's Quiet Bell", type: "trinket", rarity: "rare", icon: "ring", description: "It rings once, softly, when you are hurt. +34 health, +18 resource.", stack: 1, requiresLevel: 1, stats: { maxHp: 34, maxResource: 18 } }),
   item({ id: "keepsake_kael", name: "Kael's Lesson Cord", type: "trinket", rarity: "rare", icon: "ring", description: "A knot for each thing he never had to say twice. +4% crit, +12 resource.", stack: 1, requiresLevel: 1, stats: { crit: 0.04, maxResource: 12 } }),
@@ -961,9 +962,13 @@ export function shopPriceFor(buy: number | undefined, amount: number, discountPe
   return Math.max(1, Math.ceil(base * (1 - pct / 100)));
 }
 
-export function itemSellValue(stack: ItemStack): number {
+export function itemSellValue(stack: ItemStack, sellBonusPercent = 0): number {
   const def = getItem(stack.itemId);
-  return def.sell + (stack.instance?.affixes.length ?? 0) * 12 + (stack.instance?.upgrade ?? 0) * 18;
+  const base = def.sell + (stack.instance?.affixes.length ?? 0) * 12 + (stack.instance?.upgrade ?? 0) * 18;
+  // A keepsake can make a hero better at haggling. The card and the till both
+  // read this, so the price you are shown is the price you are paid.
+  const pct = Number.isFinite(sellBonusPercent) ? Math.max(0, sellBonusPercent) : 0;
+  return Math.round(base * (1 + pct / 100));
 }
 
 export interface GearSetDef {

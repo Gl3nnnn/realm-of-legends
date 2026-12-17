@@ -205,6 +205,7 @@ const STAT_LABELS: Record<keyof StatBonus, string> = {
   maxResource: "Resource",
   crit: "Crit",
   moveSpeed: "Move Speed",
+  sellBonus: "Gold from sales",
 };
 
 function describe(

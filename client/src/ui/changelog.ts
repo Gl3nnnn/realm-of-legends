@@ -21,6 +21,17 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.191.0",
+    date: "2026-10-31",
+    title: "Mira's scale finally pays for itself",
+    summary: "Mira's Copper Scale promised +30 gold on every sale and then handed out +2 move speed instead - there was no sell bonus anywhere in the game. The promise is real now: the scale gives 30% more gold on every sale, and the item card, the bag's worth, the bulk sell and the till all read the same rule, so the price you are shown is the price you are paid.",
+    changes: [
+      { tag: "fixed", text: "Mira's Copper Scale now does what its description says: 30% more gold on every sale." },
+      { tag: "fixed", text: "The keepsake no longer quietly hands out move speed it never mentioned." },
+      { tag: "fixed", text: "The item card, the bag total, selling one item and selling every spare material all agree on the price." },
+    ],
+  },
+  {
     version: "1.190.0",
     date: "2026-10-31",
     title: "The bounty board now quotes the purse it pays",

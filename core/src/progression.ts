@@ -9,6 +9,8 @@ export interface DerivedStats {
   defense: number;
   crit: number;
   moveSpeed: number;
+  /** Percent more gold from every sale, from gear that haggles. */
+  sellBonus: number;
 }
 
 export function xpToNext(level: number): number {
@@ -50,6 +52,7 @@ export function deriveStats(classDef: ClassDef, level: number, equipment: Equipm
     defense: Math.max(0, classDef.base.defense + classDef.growth.defense * levels + (bonus.defense ?? 0)),
     crit: Math.min(0.75, Math.max(0, classDef.base.crit + (bonus.crit ?? 0))),
     moveSpeed: Math.max(40, classDef.base.moveSpeed + (bonus.moveSpeed ?? 0)),
+    sellBonus: Math.max(0, bonus.sellBonus ?? 0),
   };
 }
 

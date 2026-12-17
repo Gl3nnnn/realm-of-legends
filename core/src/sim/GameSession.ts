@@ -1058,6 +1058,7 @@ export class GameSession {
       defense: Math.round(defense * 10) / 10,
       crit: base.crit,
       moveSpeed: Math.round(moveSpeed * 10) / 10,
+      sellBonus: base.sellBonus,
     };
   }
 
@@ -4922,7 +4923,7 @@ export class GameSession {
       if (!def || def.type !== "material") continue;
       // Gems and companion gear are not junk: they go into sockets and onto the pet.
       if (isGem(stack.itemId) || getPetGear(stack.itemId)) continue;
-      gold += itemSellValue(stack) * stack.qty;
+      gold += itemSellValue(stack, this.stats.sellBonus) * stack.qty;
       sold += stack.qty;
       indexes.push(i);
     }
@@ -4966,7 +4967,7 @@ export class GameSession {
         skipped += stack.qty;
         continue;
       }
-      gold += itemSellValue(stack) * stack.qty;
+      gold += itemSellValue(stack, this.stats.sellBonus) * stack.qty;
       sold += stack.qty;
       indexes.push(i);
     }
@@ -5568,7 +5569,7 @@ export class GameSession {
     }
     const amount = Math.max(1, Math.min(qty, stack.qty));
     const def = getItem(stack.itemId);
-    const gold = itemSellValue(stack) * amount;
+    const gold = itemSellValue(stack, this.stats.sellBonus) * amount;
     // A purse near its limit would clip the payment and destroy the item for a
     // fraction of its price, so refuse the sale outright instead.
     if (this.purseWouldClip(gold)) {
