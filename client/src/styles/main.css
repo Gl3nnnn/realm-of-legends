@@ -3673,6 +3673,12 @@ summary:focus-visible {
   white-space: nowrap;
 }
 
+/* Time left on a bought blessing, shown only at the shrine. */
+.blessing-clock {
+  color: #9fd8a0;
+  margin: 4px 0 2px;
+}
+
 /* The controls sheet: what, which key, and what it does. */
 .control-list {
   display: grid;

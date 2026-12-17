@@ -2897,9 +2897,15 @@ function blessingSection(session: GameSession): string {
   const note = status.available
     ? "One blessing each per day. The buff lasts ten minutes of play, and it survives travel."
     : status.reason;
+  // The shrine is the one place the hero can see how much of a bought blessing is left.
+  const running = Math.round(session.blessingRemaining);
+  const clock = running > 0
+    ? `<div class="small blessing-clock">A blessing is still on you: ${Math.floor(running / 60)}m ${running % 60}s left.</div>`
+    : "";
   return `<div class="blessing-section">
     <div class="section-title">Shrine blessings</div>
     <div class="small muted">${esc(note)}</div>
+    ${clock}
     <div class="blessing-list">${rows}</div>
   </div>`;
 }

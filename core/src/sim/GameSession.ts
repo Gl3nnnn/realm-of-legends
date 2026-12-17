@@ -702,9 +702,15 @@ export class GameSession {
     return true;
   }
 
-  /** Seconds of blessing left, or 0 when none is running. */
+  /**
+   * Seconds of shrine blessing left, or 0 when none is running. Only bought blessings
+   * count: a skill's few seconds are a fight buff, not a blessing, and reading them here
+   * made the shrine claim time the hero had not bought.
+   */
   get blessingRemaining(): number {
-    return this.buffs.reduce((longest, buff) => Math.max(longest, buff.remaining), 0);
+    return this.buffs
+      .filter((buff) => buff.longLasting === true && buff.remaining > 0)
+      .reduce((longest, buff) => Math.max(longest, buff.remaining), 0);
   }
 
   /**

@@ -21,6 +21,16 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.185.0",
+    date: "2026-10-29",
+    title: "The shrine now tells you how long your blessing lasts",
+    summary: "The blessing timer inside the game added up every buff on the hero, so a skill's few seconds read as blessing time. Nothing on screen used it, so a bought blessing was also invisible: you had no way to see how long it had left.",
+    changes: [
+      { tag: "fixed", text: "The blessing timer now counts only blessings you bought, not a skill's short buff." },
+      { tag: "new", text: "Visit Elara's shrine and it tells you exactly how much of a bought blessing is left, to the second." }
+    ]
+  },
+  {
     version: "1.184.0",
     date: "2026-10-29",
     title: "The hover card's health no longer freezes",
