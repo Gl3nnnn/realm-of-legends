@@ -934,14 +934,14 @@ function buyBackHtml(session: GameSession): string {
   const rows = list
     .map((entry, index) => {
       const def = getItem(entry.stack.itemId);
-      const cost = entry.unit * entry.stack.qty;
+      const cost = session.buybackCost(entry.paid, entry.stack.qty, entry.stack.qty);
       const hurry = entry.secondsLeft <= 60;
       const clock = `${Math.floor(entry.secondsLeft / 60)}:${String(entry.secondsLeft % 60).padStart(2, "0")}`;
       return `<div class="buyback-row${hurry ? " hurry" : ""}">
         <span class="buyback-icon rarity-${def.rarity}">${itemIconHtml(def.icon, 28)}</span>
         <span class="buyback-body">
           <strong>${esc(entry.stack.qty > 1 ? `${entry.stack.qty}x ${itemDisplayName(entry.stack)}` : itemDisplayName(entry.stack))}</strong>
-          <span class="small muted">${esc(def.rarity)} \u00b7 sold for ${formatNumber(entry.unit * entry.stack.qty)}g${
+          <span class="small muted">${esc(def.rarity)} \u00b7 sold for ${formatNumber(entry.paid)}g${
             entry.stack.instance?.affixes?.length ? ` \u00b7 ${entry.stack.instance.affixes.length} rolled stat${entry.stack.instance.affixes.length === 1 ? "" : "s"}` : ""
           }</span>
         </span>
@@ -954,7 +954,7 @@ function buyBackHtml(session: GameSession): string {
     <header class="shop-card-head">
       <div>
         <h4>Buy back <span class="shop-count">${list.length}</span></h4>
-        <span class="small muted">Undo a sale for five minutes, at the price it went for. The clock is the time each one has left.</span>
+        <span class="small muted">Undo a sale for five minutes, at the exact price it went for. The clock is the time each one has left.</span>
       </div>
       <div class="sell-tools">
         <button class="btn ghost small" data-action="buyback-all">Buy everything back</button>

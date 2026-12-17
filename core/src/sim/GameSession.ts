@@ -5575,17 +5575,28 @@ export class GameSession {
    * What the village bought from you recently, so a misclick on a legendary is not final.
    * Kept in memory only: it is a short undo, not a second bank.
    */
-  private soldBack: { stack: ItemStack; unit: number; at: number }[] = [];
+  private soldBack: { stack: ItemStack; paid: number; at: number }[] = [];
 
   /** How long a sale can be undone, in seconds. */
   readonly buybackWindow = 300;
 
   /** The sales still undoable, newest first. */
-  get buybackList(): { stack: ItemStack; unit: number; at: number; secondsLeft: number }[] {
+  get buybackList(): { stack: ItemStack; paid: number; at: number; secondsLeft: number }[] {
     this.trimBuyback();
     return this.soldBack
       .map((entry) => ({ ...entry, secondsLeft: Math.max(0, Math.ceil(this.buybackWindow - (this.elapsed - entry.at))) }))
       .reverse();
+  }
+
+  /**
+   * What buying `amount` of a sale's `total` units back costs. The whole stack costs exactly
+   * the gold the sale paid, and each part is priced from that same total, so a sale and its
+   * undo are always worth the same and no rounding can mint or burn gold.
+   */
+  buybackCost(paid: number, total: number, amount: number): number {
+    if (!Number.isFinite(paid) || total < 1) return 0;
+    const give = Math.max(1, Math.min(amount, total));
+    return Math.max(1, Math.round((paid * give) / total));
   }
 
   /** Forget sales past the window, and never keep more than eight of them. */
@@ -5625,7 +5636,9 @@ export class GameSession {
     const gained = this.creditGold(gold);
     if (gained > 0) {
       this.trimBuyback();
-      this.soldBack.push({ stack: sold, unit: Math.max(1, Math.round(gained / amount)), at: this.elapsed });
+      // Keep the exact gold paid rather than a rounded per-unit average: buy-back has to
+      // cost what the sale gave, or a stack sold and bought back would mint gold.
+      this.soldBack.push({ stack: sold, paid: gained, at: this.elapsed });
     }
     this.emit({ type: "log", text: `Sold ${amount}x ${def.name} for ${gained} gold.`, tone: "good" });
     this.refreshCollectQuests();
@@ -5646,7 +5659,7 @@ export class GameSession {
     }
     const realIndex = this.soldBack.length - 1 - index;
     const amount = Math.max(1, Math.min(qty ?? entry.stack.qty, entry.stack.qty));
-    const cost = entry.unit * amount;
+    const cost = this.buybackCost(entry.paid, entry.stack.qty, amount);
     const def = getItem(entry.stack.itemId);
     if (this.save.gold < cost) {
       this.emit({ type: "log", text: `You need ${cost} gold to buy ${def.name} back.`, tone: "bad" });
@@ -5659,6 +5672,7 @@ export class GameSession {
       }
       this.addItem(entry.stack.itemId, 1, entry.stack.instance);
       this.save.gold -= cost;
+      entry.paid = Math.max(0, entry.paid - cost);
       this.soldBack.splice(realIndex, 1);
     } else {
       if (!this.canAdd(entry.stack.itemId, amount)) {
@@ -5667,6 +5681,7 @@ export class GameSession {
       }
       this.addItem(entry.stack.itemId, amount);
       this.save.gold -= cost;
+      entry.paid = Math.max(0, entry.paid - cost);
       entry.stack.qty -= amount;
       if (entry.stack.qty <= 0) this.soldBack.splice(realIndex, 1);
     }
@@ -5678,10 +5693,10 @@ export class GameSession {
   buyBackAll(): number {
     this.trimBuyback();
     let bought = 0;
-    let guard = 0;
-    while (this.soldBack.length > 0 && guard < 40) {
-      guard += 1;
-      if (!this.buyBack(this.soldBack.length - 1)) break;
+    // Each pass buys a whole entry back, so the list always shrinks: no guard is needed.
+    while (this.soldBack.length > 0) {
+      const entry = this.soldBack[this.soldBack.length - 1];
+      if (!this.buyBack(this.soldBack.length - 1, entry.stack.instance ? 1 : entry.stack.qty)) break;
       bought += 1;
     }
     return bought;

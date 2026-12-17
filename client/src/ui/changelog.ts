@@ -21,6 +21,18 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.197.0",
+    date: "2026-11-24",
+    title: "Buying a sale back costs what the sale paid",
+    summary:
+      "Buying a stack back used a rounded price per unit, so a sale and its undo could leave you a coin or two better or worse off than you started.",
+    changes: [
+      { tag: "fixed", text: "Buy-back now charges exactly the gold that sale paid - seven shards sold for 9 gold cost 9 gold to get back, not 7." },
+      { tag: "fixed", text: "The row's price, the 'sold for' line and the gold taken all read the same figure, so no round trip can quietly mint or burn gold." },
+      { tag: "improved", text: "Buy everything back now settles every sale in one pass instead of stopping partway and restarting." }
+    ]
+  },
+  {
     version: "1.196.0",
     date: "2026-11-23",
     title: "A share is written as a share",
