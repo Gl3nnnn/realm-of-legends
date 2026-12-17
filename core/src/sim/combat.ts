@@ -243,7 +243,7 @@ export function hitMonster(
     }
   }
   // Hitting a burning or frozen thing with a different element wakes a reaction for a little extra.
-  const reactionBonus = s.wakeReaction(monster, damageType);
+  const reactionBonus = s.wakeReaction(monster, damageType, mitigated);
   if (reactionBonus > 0) {
     const bonus = Math.max(1, Math.round(mitigated * reactionBonus));
     monster.hp -= bonus;

@@ -4204,7 +4204,7 @@ export class GameSession {
    * one just landed. Pays a little extra damage and remembers the combo for the journal.
    * Returns the extra damage as a fraction of the hit (0 when nothing happened).
    */
-  wakeReaction(monster: MonsterInstance, incoming: DamageType): number {
+  wakeReaction(monster: MonsterInstance, incoming: DamageType, hitDamage = 0): number {
     if (this.elapsed - this.lastReactionAt < 0.08) return 0;
     const carried: DamageType[] = [];
     for (const status of monster.statuses) {
@@ -4229,13 +4229,18 @@ export class GameSession {
     const chainRadius = 96;
     const chainShare = 0.55;
     const chained: string[] = [];
-    for (const other of this.monsters) {
+    for (const other of [...this.monsters]) {
       if (other === monster || other.state === "dead" || other.invulnerable) continue;
       if (length(other.x - monster.x, other.y - monster.y) > chainRadius) continue;
-      const spill = Math.max(1, Math.round(reaction.bonus * chainShare));
+      // The spill is a share of the blow that woke the reaction, not of the reaction's
+      // own fraction: a raw bonus rounds to nothing on an ordinary hit, which left every
+      // chain in the game dealing the floor of one point.
+      const spill = Math.max(1, Math.round(hitDamage * reaction.bonus * chainShare));
       other.hp -= spill;
       chained.push(other.uid);
       this.emit({ type: "chain", id: reaction.id, name: reaction.name, x: other.x, y: other.y, amount: spill, toUid: other.uid });
+      // A body that the spill finishes falls the same way the hit's own target does, so
+      // its kill credit, loot and cull cannot go missing just because a chain landed it.
       if (other.hp <= 0) this.killMonster(other);
     }
     if (chained.length > 0) {

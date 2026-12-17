@@ -21,6 +21,17 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.179.0",
+    date: "2026-10-29",
+    title: "Elemental chains finally hit properly",
+    summary: "A reaction that carried into the crowd was dealing a single point of damage, and anything it finished stayed standing.",
+    changes: [
+      { tag: "fixed", text: "A chained reaction now carries a real share of the blow that woke it, so a steam burst beside a burning body actually hurts the crowd." },
+      { tag: "fixed", text: "A creature finished by that carry now dies the way any other kill does: it falls, it pays, and it is cleared away." },
+      { tag: "improved", text: "Heavier blows carry further, so a big hit beside a crowd is worth setting up." },
+    ],
+  },
+  {
     version: "1.178.0",
     date: "January 12, 2027",
     title: "A mark finally hurts the right target",
