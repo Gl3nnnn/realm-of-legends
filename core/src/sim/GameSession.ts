@@ -15,6 +15,7 @@ import {
   POTION_COOLDOWN,
   RESOURCE_LABELS,
   MAX_GOLD,
+  MAX_SHARDS,
   STASH_CAPACITIES,
   STASH_SIZE,
   STASH_UPGRADE_COSTS,
@@ -2875,10 +2876,9 @@ export class GameSession {
     const gold = this.gainGold(Math.round(wave.gold * weekly.gold));
     this.gainXp(Math.round(wave.xp * weekly.xp));
     const shards = Math.round((wave.shards + (wave.boss ? 3 : 0)) * (1 + this.pact.shards / 100 + this.fightSpecials.shardBonus / 100));
-    this.save.descentShards = Math.min(1_000_000, this.save.descentShards + shards);
-    this.runShards += shards;
+    const granted = this.creditShards(shards);
     this.recordDescentScore(wave.wave);
-    this.emit({ type: "log", text: `Descent wave ${wave.wave} cleared. +${gold} gold, +${shards} shards.`, tone: "good" });
+    this.emit({ type: "log", text: `Descent wave ${wave.wave} cleared. +${gold} gold, +${granted} shards.`, tone: "good" });
     if (wave.wave % 2 === 0) {
       this.descentPendingBoons = boonChoiceIds((this.descentSeed ^ Math.imul(wave.wave, 0x9e3779b1)) >>> 0);
       this.emit({ type: "log", text: "A boon is offered. Open the Journal (Q) to choose one.", tone: "quest" });
@@ -2958,18 +2958,19 @@ export class GameSession {
     const bossId = gauntletBoss(this.gauntletIndex);
     const reward = gauntletReward(this.gauntletIndex);
     if (!this.save.gauntletCleared.includes(bossId)) this.save.gauntletCleared.push(bossId);
-    this.save.descentShards = Math.min(1_000_000, this.save.descentShards + reward.shards);
+    const granted = this.creditShards(reward.shards);
     const gold = this.gainGold(reward.gold);
     this.gainXp(reward.xp);
-    this.emit({ type: "log", text: `Gauntlet round ${this.gauntletIndex + 1} cleared. +${gold} gold, +${reward.shards} shards.`, tone: "good" });
+    this.emit({ type: "log", text: `Gauntlet round ${this.gauntletIndex + 1} cleared. +${gold} gold, +${granted} shards.`, tone: "good" });
     this.gauntletIndex += 1;
     if (this.gauntletIndex >= GAUNTLET_BOSSES.length) {
+      // The trophy is paid while the run still counts, so its gold and shards land on the
+      // recap card with the rounds. Clearing the flag first quietly cut them both off.
+      const trophy = this.gainGold(3000);
+      const trophyShards = this.creditShards(50);
       this.gauntletActive = false;
       this.gauntletAlive = 0;
-      const trophy = this.gainGold(3000);
-      this.save.descentShards = Math.min(1_000_000, this.save.descentShards + 50);
-      this.runShards += 50;
-      this.emit({ type: "log", text: `The gauntlet is finished. Every name is settled: +${trophy} gold and 50 shards.`, tone: "good" });
+      this.emit({ type: "log", text: `The gauntlet is finished. Every name is settled: +${trophy} gold and ${trophyShards} shards.`, tone: "good" });
       writeDiary(this.save, "boss", "Cleared the Hollow Ring's gauntlet in one run.");
       // Winning the whole gauntlet is a finished run like any other, so it earns the same
       // medal and recap card that leaving early already did. Without this, the one clear
@@ -3996,6 +3997,22 @@ export class GameSession {
     const before = Math.max(0, amount);
     const raised = Math.floor(before * (1 + this.villageEffects.xpPct / 100) * (1 + this.bloodMoonEffects.xpBonus));
     return Number.isFinite(raised) ? Math.max(0, raised) : before;
+  }
+
+  /**
+   * Put shards into the purse: the one place that clamps to the limit and tallies the
+   * run, the way `creditGold` does for gold. Without it a run's recap card reported only
+   * whatever a single site remembered to add by hand, so a gauntlet clear that filled the
+   * purse with 146 shards showed 50 on its own card.
+   */
+  private creditShards(paid: number): number {
+    if (!Number.isFinite(paid)) return 0;
+    const gained = Math.max(0, Math.min(MAX_SHARDS - this.save.descentShards, Math.floor(paid)));
+    if (gained > 0) {
+      this.save.descentShards += gained;
+      if (this.arenaActive || this.descentActive || this.gauntletActive) this.runShards += gained;
+    }
+    return gained;
   }
 
   gainXp(amount: number): void {

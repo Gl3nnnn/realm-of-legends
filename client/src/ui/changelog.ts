@@ -21,6 +21,19 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.202.0",
+    date: "2026-10-28",
+    title: "The run card counts every shard",
+    summary:
+      "A gauntlet or Descent run card now reports the shards your purse really gained. Before this a full gauntlet clear filled the purse with 146 shards and its own card said 50, because only the last payout was ever written down.",
+    changes: [
+      { tag: "fixed", text: "Every gauntlet round's shards now land on the run card, not just the finishing trophy." },
+      { tag: "fixed", text: "The finishing trophy's 50 shards and its 3000 gold are paid while the run still counts, so they reach the card too." },
+      { tag: "fixed", text: "Round and wave logs now name the shards that actually landed, so a nearly full purse cannot promise more than it pays." },
+      { tag: "improved", text: "Shards have one shared purse rule, the way gold already did, so no payout can miss the cap or the run tally." },
+    ],
+  },
+  {
     version: "1.201.0",
     date: "2026-11-19",
     title: "The shard trade now costs what it says",
