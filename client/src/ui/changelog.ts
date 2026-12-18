@@ -21,6 +21,17 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.214.0",
+    date: "2026-10-28",
+    title: "A keepsake can no longer be bought from Gideon",
+    summary:
+      "Keepsakes are what a villager hands over at three hearts, and the items themselves say they are \"a memory, not stock\". They are ordinary trinkets, so Gideon's dice counted them as fair game: a single roll could deal out someone's keepsake without ever earning their trust, and could do it for coin. The dice now skip them, for every class and every kind of roll. Earning one still works exactly as before.",
+    changes: [
+      { tag: "fixed", text: "Gideon's gamble no longer hands out keepsakes - a keepsake is the villager's gift at three hearts, and the only way to hold one is to earn it from them." },
+      { tag: "improved", text: "One shared rule now marks every keepsake, so any future loot, craft or dice roll skips them without needing its own exception." },
+    ],
+  },
+  {
     version: "1.213.0",
     date: "2026-10-28",
     title: "The Naturalist can finally be earned",

@@ -27,6 +27,7 @@ import {
   createItemInstance,
   getItem,
   getRecipe,
+  isKeepsake,
   itemSellValue,
   shopPriceFor,
   ITEMS,
@@ -5558,12 +5559,12 @@ export class GameSession {
     }
     const slot = kind === "weapon" ? "weapon" : kind === "armor" ? this.rng.pick(["armor", "helm", "boots"] as const) : "trinket";
     const pool = ITEM_LIST
-      .filter((def) => isEquippable(def) && def.type === slot && def.rarity === rarity && canClassUse(def, this.save.classId))
+      .filter((def) => isEquippable(def) && def.type === slot && def.rarity === rarity && canClassUse(def, this.save.classId) && !isKeepsake(def))
       .map((def) => def.id);
     if (pool.length === 0) {
       // A rarity with nothing for this class falls back to anything wearable of that slot.
       const fallback = ITEM_LIST
-        .filter((def) => isEquippable(def) && def.type === slot && canClassUse(def, this.save.classId))
+        .filter((def) => isEquippable(def) && def.type === slot && canClassUse(def, this.save.classId) && !isKeepsake(def))
         .map((def) => def.id);
       return fallback.length > 0 ? this.rng.pick(fallback) : undefined;
     }

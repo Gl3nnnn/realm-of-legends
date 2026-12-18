@@ -837,6 +837,21 @@ export function isEquippable(item: ItemDef): boolean {
   return item.type === "weapon" || item.type === "armor" || item.type === "helm" || item.type === "boots" || item.type === "trinket";
 }
 
+/**
+ * Every keepsake id. A keepsake is what one villager hands over at three hearts:
+ * it is earned from that person, so nothing random may deal it out instead.
+ */
+export const KEEPSAKE_ITEM_IDS: readonly string[] = friendKeepsakes.map((def) => def.id);
+
+/**
+ * True for a friendship keepsake. These are ordinary trinkets so they wear and
+ * sell like any other, but they are never loot, never a craft and never a roll of
+ * the dice - the only way to hold one is to earn it from the person who kept it.
+ */
+export function isKeepsake(item: ItemDef): boolean {
+  return KEEPSAKE_ITEM_IDS.includes(item.id);
+}
+
 export function canClassUse(item: ItemDef, classId: ClassId): boolean {
   return !item.classes || item.classes.includes(classId);
 }
