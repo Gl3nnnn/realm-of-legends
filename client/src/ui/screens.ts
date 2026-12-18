@@ -3530,7 +3530,10 @@ export function companionSection(session: GameSession): string {
   const petName = esc(session.save.companion?.name ?? "Your companion");
   const species = petSpecies(session.save.companion?.species);
   const trait = session.petTrait;
-  const paceWord = trait.tempo <= 0.88 ? "Quick" : trait.tempo >= 1.1 ? "Slow" : "Steady";
+  // The pace word counts worn gear, so a collared companion reads Quicker on the panel as
+  // well as biting on the quicker timer the fight really uses.
+  const pace = session.petBiteInterval;
+  const paceWord = pace <= 1.4 ? "Quick" : pace >= 1.9 ? "Slow" : "Steady";
   const biteWord = trait.bite >= 1.2 ? "a heavy bite" : trait.bite <= 0.85 ? "a light bite" : "a fair bite";
   const gearRows = session.petGearRow;
   const slotCards = gearRows
@@ -3595,7 +3598,7 @@ export function companionSection(session: GameSession): string {
       </div>
       <p class="small muted">${esc(trait.text)}</p>
       <div class="effect-chip-row">
-        <span class="effect-chip"><span aria-hidden="true">\u2694</span>${paceWord}, ${biteWord}</span>
+        <span class="effect-chip"><span aria-hidden="true">\u2694</span>${paceWord}, ${biteWord} \u00B7 bites every ${pace.toFixed(1)}s</span>
         <span class="effect-chip"><span aria-hidden="true">\u269C</span>${esc(ELEMENT_NAMES[trait.element])}</span>
         ${trait.status ? `<span class="effect-chip"><span aria-hidden="true">\u25CF</span>leaves ${esc(trait.status.kind)}</span>` : ""}
       </div>

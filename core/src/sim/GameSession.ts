@@ -549,6 +549,20 @@ export class GameSession {
     return (1 + (this.petLevel - 1) * 0.08) * petStageFor(this.petLevel).power * this.villageEffects.petPower * this.petLoadout.power;
   }
 
+  /**
+   * Seconds between the companion's bites. The species sets the base pace, and worn gear
+   * buys it speed: a Warden's Collar promising +18% tempo had no reader at all, so a
+   * collared companion bit exactly as often as a bare one. The panel shows this same
+   * figure, so the pace on screen is the pace in the fight.
+   */
+  get petBiteInterval(): number {
+    const base = 1.6 * this.petTrait.tempo;
+    const hastened = base * (1 - Math.min(0.6, Math.max(0, this.petLoadout.tempo)));
+    // A floor and a ceiling keep a nonsensical species or a stacked loadout from turning
+    // the companion into a machine gun or a statue.
+    return Math.min(3, Math.max(0.6, hastened));
+  }
+
   /** The stage the companion has reached, and what it gives its hero. */
   get petStage() {
     return petStageFor(this.petLevel);
@@ -3680,8 +3694,9 @@ export class GameSession {
     this.hatchlingAttackTimer = Math.max(0, this.hatchlingAttackTimer - dt);
     const target = this.nearestMonster(this.save.x, this.save.y, 150, true);
     if (!target || this.hatchlingAttackTimer > 0) return;
-    // A species bites at its own pace, from the slow heavy breeds to the quick light ones.
-    this.hatchlingAttackTimer = 1.6 * this.petTrait.tempo;
+    // A species bites at its own pace, from the slow heavy breeds to the quick light ones,
+    // and worn gear hurries it along.
+    this.hatchlingAttackTimer = this.petBiteInterval;
     this.hatchlingHitting = true;
     // The companion grows with the hero: its level raises its damage, and its species sets what the bite is made of.
     this.hitMonster(target, (4 + this.save.level) * this.petPower * this.petTrait.bite, false, this.petTrait.element, this.petHitStatuses());

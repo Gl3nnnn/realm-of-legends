@@ -21,6 +21,18 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.210.0",
+    date: "2026-10-28",
+    title: "A collared companion bites faster",
+    summary:
+      "Companion gear advertised a tempo bonus and the fight never read it, so a Warden's Collar promising +18% made no difference to how often your companion bit.",
+    changes: [
+      { tag: "fixed", text: "Worn collar and charm tempo now shortens the real time between bites, instead of being added up and then ignored." },
+      { tag: "improved", text: "The companion panel names the pace outright - bites every 1.6s - and both the word and the number count your worn gear." },
+      { tag: "improved", text: "The pace is kept between 0.6s and 3s, so a broken save cannot turn the companion into a machine gun or a statue." },
+    ],
+  },
+  {
     version: "1.209.0",
     date: "2026-10-28",
     title: "Buy everything back actually buys everything back",
