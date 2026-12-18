@@ -1425,7 +1425,7 @@ function noticeboardSection(session: GameSession): string {
       <div class="board-where">${esc(giver)} \u00b7 <span class="board-place">${esc(place)}</span></div>
       <ul class="board-objectives">${objectives}</ul>
       <div class="board-foot">
-        <span class="board-reward">${formatNumber(quest.rewards.xp)} XP \u00b7 ${formatNumber(quest.rewards.gold)} g</span>
+        <span class="board-reward">${formatNumber(quest.rewards.xp)} XP \u00b7 ${formatNumber(session.payoutGold(quest.rewards.gold))} g</span>
         ${entry.ready
           ? `<span class="board-ready">Talk to ${esc(giver)}</span>`
           : `<span class="board-locked">${esc(entry.blockedBy)}</span>`}
@@ -1762,7 +1762,7 @@ export function gamblePanelHtml(session: GameSession, npcId: string): string {
 export function seasonSection(session: GameSession): string {
   const weekly = session.weeklyModifier;
   const daily = session.dailyStatus;
-  const rewardParts = [`${daily.reward.gold} gold`];
+  const rewardParts = [`${formatNumber(session.payoutGold(daily.reward.gold))} gold`];
   if (daily.reward.xp > 0) rewardParts.push(`${daily.reward.xp} XP`);
   if (daily.reward.itemId) rewardParts.push(getItem(daily.reward.itemId).name);
   const streakNote = daily.streak === 0 ? "no streak yet" : `streak ${daily.streak} day${daily.streak === 1 ? "" : "s"}`;
@@ -2030,7 +2030,7 @@ export function questsPanelHtml(session: GameSession, bestiarySearch = "", diary
         <div class="quest-progress" role="progressbar" aria-valuenow="${objectivesDone}" aria-valuemin="0" aria-valuemax="${quest.objectives.length}"><span style="width:${pct}%"></span></div>
         <footer class="quest-row-foot">
           <span class="quest-reward">${formatNumber(quest.rewards.xp)} XP</span>
-          <span class="quest-reward gold">${formatNumber(quest.rewards.gold)} gold</span>
+          <span class="quest-reward gold">${formatNumber(session.payoutGold(quest.rewards.gold))} gold</span>
           <span class="small muted">${esc(giver)} \u00b7 ${objectivesDone}/${quest.objectives.length} done${state.completions > 0 ? ` \u00b7 x${state.completions}` : ""}</span>
           <button class="btn ghost small" data-action="pin-quest" data-quest="${esc(state.id)}">${pinned ? "Unpin" : "Pin to tracker"}</button>
         </footer>
@@ -2109,14 +2109,16 @@ function bountySection(session: GameSession): string {
       const complete = done >= bounty.need;
       const claimed = session.save.bounties.find((entry) => entry.key === bounty.key)?.claimed ?? false;
       const pct = Math.min(100, Math.round((done / bounty.need) * 100));
-      // The purse the Collect button actually pays, streak bonus and all.
+      // The gold the Collect button really pays: streak bonus, then the purse bonuses.
       const purse = bountyPayout(bounty, session.save.bountyStreak);
+      const paid = session.payoutGold(purse.gold);
       const boostPct = Math.round((purse.bonus - 1) * 100);
       const boosted = boostPct > 0 ? ` <span class="bounty-boost" title="Streak bonus +${boostPct}%">+${boostPct}%</span>` : "";
+      const clipped = complete && !claimed && session.purseWouldClip(purse.gold);
       return `<div class="bounty-row ${complete && !claimed ? "ready" : ""} ${claimed ? "paid" : ""}">
         <div class="bounty-head">
           <span class="bounty-name">${esc(bounty.monsterName)}</span>
-          <span class="bounty-purse">${formatNumber(purse.gold)} g · ${formatNumber(purse.xp)} XP${boosted}</span>
+          <span class="bounty-purse">${formatNumber(paid)} g · ${formatNumber(purse.xp)} XP${boosted}</span>
         </div>
         <div class="small muted">${esc(bounty.zoneName)} · Level ${bounty.level}</div>
         <div class="bounty-bar"><div class="bounty-bar-fill" style="width:${pct}%"></div></div>
@@ -2125,7 +2127,9 @@ function bountySection(session: GameSession): string {
           ${claimed
             ? `<span class="bounty-paid">Paid ✓</span>`
             : complete
-              ? `<button class="btn small" data-action="claim-bounty" data-bounty="${esc(bounty.key)}">Collect</button>`
+              ? clipped
+                ? `<span class="small muted" title="Your purse would clip this payment. Spend some gold first.">Purse full</span>`
+                : `<button class="btn small" data-action="claim-bounty" data-bounty="${esc(bounty.key)}">Collect</button>`
               : `<span class="small muted">Keep hunting</span>`}
         </div>
       </div>`;
@@ -2794,7 +2798,7 @@ export function npcPanelHtml(session: GameSession, npcId: string): string {
         <div class="quest-objectives">${objectives}</div>
         <footer class="quest-row-foot">
           <span class="quest-reward">${formatNumber(quest.rewards.xp)} XP</span>
-          <span class="quest-reward gold">${formatNumber(quest.rewards.gold)} gold</span>
+          <span class="quest-reward gold">${formatNumber(session.payoutGold(quest.rewards.gold))} gold</span>
           ${action}
         </footer>
       </div>`;

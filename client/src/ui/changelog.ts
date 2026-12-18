@@ -21,6 +21,18 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.199.0",
+    date: "2026-12-17",
+    title: "Reward rows quote the gold they pay",
+    summary:
+      "The Work board, the quest list and the daily card printed a reward's base gold while the game paid the boosted figure, so a rebuilt Workshop made every row understate what a job was worth. All three now read the same rule that pays the gold, and a finished bounty whose payment would overflow the purse says so instead of offering a Collect button that refuses.",
+    changes: [
+      { tag: "fixed", text: "Work board and quest rows now print the gold a turn-in really credits, Workshop bonus included." },
+      { tag: "fixed", text: "The daily card quotes the gold the claim actually hands over." },
+      { tag: "improved", text: "A finished bounty shows Purse full instead of a Collect button that would refuse the payment." },
+    ],
+  },
+  {
     version: "1.198.0",
     date: "2026-11-24",
     title: "Each deed shows the gold it really pays",
