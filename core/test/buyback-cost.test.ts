@@ -79,7 +79,11 @@ describe("buy-back costs what the sale paid", () => {
     const paid = save.gold - before;
     expect(paid).toBeGreaterThan(0);
 
-    expect(session.buyBackAll()).toBe(2);
+    // The return value counts the items that came home, not the sales undone: 2 shards
+    // and 4 ore is six pieces back in the bag.
+    expect(session.buyBackAll()).toBe(6);
+    expect(session.countItem("bone_shard")).toBeGreaterThanOrEqual(2);
+    expect(session.countItem("iron_ore")).toBeGreaterThanOrEqual(4);
     expect(save.gold).toBe(before);
     expect(session.buybackList).toHaveLength(0);
   });

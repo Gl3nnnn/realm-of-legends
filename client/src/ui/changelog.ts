@@ -21,6 +21,18 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.209.0",
+    date: "2026-10-28",
+    title: "Buy everything back actually buys everything back",
+    summary:
+      "The undo button read its quantity from the wrong sale and stopped at the first one your purse could not cover, so a cheap herb stayed sitting in the shop while your gold drained away one ore at a time.",
+    changes: [
+      { tag: "fixed", text: "Buy everything back now restores whole stacks instead of pulling them home one piece at a time." },
+      { tag: "fixed", text: "A sale you cannot afford no longer blocks the rest: everything within reach comes back, and the rest stays on the list." },
+      { tag: "fixed", text: "The message names how many items came home and how many sales are still open, instead of counting sales as if they were items." },
+    ],
+  },
+  {
     version: "1.208.0",
     date: "2026-10-28",
     title: "The buff bar shows what is actually on you",

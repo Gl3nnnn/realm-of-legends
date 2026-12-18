@@ -2301,8 +2301,14 @@ export class UIManager {
         const index = Number(target.dataset.index);
         if (Number.isInteger(index) && session.buyBack(index)) changed = true;
       } else if (action === "buyback-all") {
+        const leftBefore = session.buybackList.length;
         const count = session.buyBackAll();
-        this.toast(count > 0 ? `Bought back ${count} sale${count === 1 ? "" : "s"}.` : "Nothing could be bought back.", count > 0 ? "good" : "info");
+        const leftAfter = session.buybackList.length;
+        const undoable = leftBefore - leftAfter;
+        const message = count > 0
+          ? `Bought back ${count} ${count === 1 ? "item" : "items"} from ${undoable} sale${undoable === 1 ? "" : "s"}.`
+          : "Nothing could be bought back.";
+        this.toast(leftAfter > 0 && count > 0 ? `${message} ${leftAfter} sale${leftAfter === 1 ? "" : "s"} still open.` : message, count > 0 ? "good" : "info");
         changed = count > 0;
       } else if (action === "sell-materials") {
         const gained = session.sellAllMaterials();

@@ -5814,17 +5814,30 @@ export class GameSession {
     return true;
   }
 
-  /** Buy every sale still inside the window back in one go. */
+  /**
+   * Buy every sale still inside the window back in one go.
+   *
+   * Each sale is read from its own row, and a sale the purse cannot cover is stepped
+   * over rather than stopping the rest - a cheap herb still comes home when the ore is
+   * out of reach. Buying an entry removes it from the list, which shifts every later
+   * index down by one, so the walk restarts from the newest sale after each success.
+   */
   buyBackAll(): number {
     this.trimBuyback();
-    let bought = 0;
-    // Each pass buys a whole entry back, so the list always shrinks: no guard is needed.
-    while (this.soldBack.length > 0) {
-      const entry = this.soldBack[this.soldBack.length - 1];
-      if (!this.buyBack(this.soldBack.length - 1, entry.stack.instance ? 1 : entry.stack.qty)) break;
-      bought += 1;
+    let items = 0;
+    let offset = 0;
+    while (offset < this.soldBack.length) {
+      // The row this attempt will try: `buyBack` counts from the newest sale.
+      const entry = this.soldBack[this.soldBack.length - 1 - offset];
+      const qty = entry ? (entry.stack.instance ? 1 : entry.stack.qty) : 0;
+      if (!this.buyBack(offset)) {
+        offset += 1;
+        continue;
+      }
+      items += qty;
+      offset = 0;
     }
-    return bought;
+    return items;
   }
 
   buy(shopId: string, itemId: string, qty = 1): boolean {
