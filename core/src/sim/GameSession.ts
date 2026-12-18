@@ -5026,6 +5026,7 @@ export class GameSession {
     }
     let gold = 0;
     let sold = 0;
+    let skipped = 0;
     const indexes: number[] = [];
     for (let i = 0; i < this.save.inventory.length; i += 1) {
       const stack = this.save.inventory[i];
@@ -5034,12 +5035,19 @@ export class GameSession {
       if (!def || def.type !== "material") continue;
       // Gems and companion gear are not junk: they go into sockets and onto the pet.
       if (isGem(stack.itemId) || getPetGear(stack.itemId)) continue;
+      // A locked stack is promised to stay, so the bulk broom steps over it. Only the
+      // single-sale path honoured the lock, so this button quietly sold locked ore.
+      if (stack.locked) {
+        skipped += stack.qty;
+        continue;
+      }
       gold += this.saleGold(stack, stack.qty);
       sold += stack.qty;
       indexes.push(i);
     }
     if (sold === 0) {
-      this.emit({ type: "log", text: "You have no spare materials to sell.", tone: "info" });
+      const kept = skipped > 0 ? ` ${skipped} locked material${skipped === 1 ? " stays" : "s stay"} with you.` : "";
+      this.emit({ type: "log", text: `You have no spare materials to sell.${kept}`, tone: "info" });
       return 0;
     }
     if (this.purseWouldClip(gold)) {
@@ -5050,7 +5058,8 @@ export class GameSession {
     // A sale pays the price the card quoted, so it goes straight into the purse rather than
     // through gainGold, which would add the purse bonuses this price already carries.
     const gained = this.creditGold(gold);
-    this.emit({ type: "log", text: `Sold ${sold} materials for ${gained} gold.`, tone: "good" });
+    const kept = skipped > 0 ? ` ${skipped} locked material${skipped === 1 ? " was" : "s were"} kept.` : "";
+    this.emit({ type: "log", text: `Sold ${sold} materials for ${gained} gold.${kept}`, tone: "good" });
     this.refreshCollectQuests();
     return gained;
   }
@@ -5623,7 +5632,14 @@ export class GameSession {
       this.emit({ type: "log", text: `Three ${getGem(gemId)?.name ?? gemId}s make one better stone. You have ${have}.`, tone: "info" });
       return null;
     }
-    this.removeItem(gemId, 3);
+    // A locked stone is one the hero set aside, so fusing must not spend it as fuel.
+    const free = this.countUnlockedItem(gemId);
+    if (free < 3) {
+      const kept = have - free;
+      this.emit({ type: "log", text: `Three unlocked ${getGem(gemId)?.name ?? gemId}s are needed. ${kept} are locked.`, tone: "bad" });
+      return null;
+    }
+    this.removeUnlockedItem(gemId, 3);
     if (this.addItem(target, 1) > 0) {
       // The bag is full, so the three stones go back exactly where they came from.
       this.addItem(gemId, 3);
@@ -5633,6 +5649,34 @@ export class GameSession {
     this.save.stats.gemsFused += 1;
     this.emit({ type: "log", text: `Three ${getGem(gemId)?.name ?? gemId}s became one ${getGem(target)?.name ?? target}.`, tone: "good" });
     return target;
+  }
+
+  /** How many of an item sit in the bag on stacks the hero has not locked. */
+  countUnlockedItem(itemId: string): number {
+    return this.save.inventory.reduce(
+      (sum, stack) => (stack && stack.itemId === itemId && !stack.locked ? sum + stack.qty : sum),
+      0,
+    );
+  }
+
+  /**
+   * Take an item only from stacks that are not locked, leaving every kept piece alone.
+   * The plain `removeItem` takes whatever it finds, which is fine for spending materials
+   * but wrong wherever a lock is a promise.
+   */
+  removeUnlockedItem(itemId: string, qty: number): boolean {
+    if (this.countUnlockedItem(itemId) < qty) return false;
+    let remaining = qty;
+    for (let i = this.save.inventory.length - 1; i >= 0 && remaining > 0; i -= 1) {
+      const stack = this.save.inventory[i];
+      if (!stack || stack.itemId !== itemId || stack.locked) continue;
+      const take = Math.min(remaining, stack.qty);
+      stack.qty -= take;
+      remaining -= take;
+      if (stack.qty <= 0) this.save.inventory[i] = null;
+    }
+    this.refreshCollectQuests();
+    return true;
   }
 
   unequip(slot: keyof CharacterSave["equipment"]): boolean {

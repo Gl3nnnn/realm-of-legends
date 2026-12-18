@@ -21,6 +21,18 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.207.0",
+    date: "2026-10-28",
+    title: "A locked stack stays locked",
+    summary:
+      "Locking a bag slot promised the item would stay put, but two buttons ignored it: selling every spare material, and fusing gems.",
+    changes: [
+      { tag: "fixed", text: "Sell all materials now steps over locked stacks and says how many it kept." },
+      { tag: "fixed", text: "Fusing gems only spends unlocked stones, and names the locked ones it left alone." },
+      { tag: "improved", text: "The bag's worth line already told you what was locked. Now the buttons believe it too." },
+    ],
+  },
+  {
     version: "1.206.0",
     date: "2026-10-28",
     title: "A run is timed by the floors you cleared",
