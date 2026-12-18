@@ -21,6 +21,18 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.212.0",
+    date: "2026-10-28",
+    title: "The village's two deeds can finally be finished",
+    summary:
+      "Eldoria Village is a safe zone: its only creature is the training dummy, which has 100,000 health and never comes back, and it holds a single chest that opens once. Two Journey deeds asked for ten village kills and three village chests, so neither could ever be earned by anyone.",
+    changes: [
+      { tag: "fixed", text: "Keep the Road Clear now asks you to clear 3 waves in the Hollow Ring, which sits behind the village gate." },
+      { tag: "fixed", text: "Nothing Left Locked now asks you to open the one chest beside the village road, instead of three chests the village never had." },
+      { tag: "improved", text: "A test now walks every deed against the real zone data, so a deed can never again ask for more than its zone supplies." },
+    ],
+  },
+  {
     version: "1.211.0",
     date: "2026-10-28",
     title: "Frenzy makes a companion quick, as its card says",

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GameSession, createCharacter } from "../src/index";
+import { DEEDS, GameSession, createCharacter } from "../src/index";
 
 const MAX_GOLD = 9_999_999;
 
@@ -8,6 +8,18 @@ function villageSession(): GameSession {
   save.zone = "village";
   save.hp = 100;
   return new GameSession(save);
+}
+
+/**
+ * Finish a named deed by driving the counter it really reads, one short of its target first.
+ * These tests are about the purse, not about which counter a deed happens to use, so they ask
+ * the deed table instead of hard-coding a kind that could be retargeted later.
+ */
+function driveNearFinish(session: GameSession, deedId: string): void {
+  const deed = DEEDS.find((entry) => entry.id === deedId);
+  expect(deed, `the deed table should hold ${deedId}`).toBeDefined();
+  session.save.deedProgress[deedId] = deed!.target - 1;
+  session.recordDeed(deed!.kind, 1);
 }
 
 function logTexts(session: GameSession): string[] {
@@ -20,8 +32,7 @@ describe("deed gold pays through the purse", () => {
     const session = villageSession();
     const goldBefore = session.save.gold;
     const earnedBefore = session.save.stats.goldEarned;
-    session.save.deedProgress["village_first_blood"] = 9;
-    session.recordDeed("kills", 1);
+    driveNearFinish(session, "village_first_blood");
     expect(session.save.deeds).toContain("village_first_blood");
     // The deed pays 25 gold; a fresh village session has no payout bonuses.
     expect(session.save.gold).toBe(goldBefore + 25);
@@ -33,8 +44,7 @@ describe("deed gold pays through the purse", () => {
     const session = villageSession();
     session.save.gold = MAX_GOLD;
     const earnedBefore = session.save.stats.goldEarned;
-    session.save.deedProgress["village_first_blood"] = 9;
-    session.recordDeed("kills", 1);
+    driveNearFinish(session, "village_first_blood");
     expect(session.save.deeds).toContain("village_first_blood");
     expect(session.save.journeyPoints).toBeGreaterThan(0);
     expect(session.save.gold).toBe(MAX_GOLD);

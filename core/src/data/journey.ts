@@ -28,13 +28,17 @@ export interface DeedDef {
 }
 
 export const DEEDS: DeedDef[] = [
+  // The village is a safe zone. Its only creature is the training dummy, which has 100,000
+  // health and no respawn, and it holds a single chest that opens once. A deed asking for ten
+  // village kills or three village chests could never be finished by anyone, so these two ask
+  // for the work the village really offers: its one chest, and the Ring behind its gate.
   {
     id: "village_first_blood",
     zone: "village",
     name: "Keep the Road Clear",
-    task: "Slay 10 monsters in the village.",
-    kind: "kills",
-    target: 10,
+    task: "Clear 3 waves in the Hollow Ring.",
+    kind: "arena",
+    target: 3,
     points: 40,
     gold: 25,
   },
@@ -42,9 +46,9 @@ export const DEEDS: DeedDef[] = [
     id: "village_tidy",
     zone: "village",
     name: "Nothing Left Locked",
-    task: "Open 3 chests in the village.",
+    task: "Open the chest beside the village road.",
     kind: "chests",
-    target: 3,
+    target: 1,
     points: 50,
     gold: 30,
   },
