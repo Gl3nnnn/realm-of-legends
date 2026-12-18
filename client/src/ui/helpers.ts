@@ -6,6 +6,7 @@ import {
   ITEMS,
   MONSTERS,
   RECIPES,
+  recipePartsHint,
   SHOPS,
   ZONES,
   abilityIcon,
@@ -251,7 +252,7 @@ function itemSourceHtml(itemId: string): string {
 
   if (recipe) {
     const materials = recipe.materials.map((entry) => `${entry.qty} ${getItem(entry.itemId)?.name ?? entry.itemId}`).join(" + ");
-    rows.push(`<span class="item-source-row src-craft">Forge recipe: ${esc(materials)} · parts sold in ${esc(recipe.zone)}</span>`);
+    rows.push(`<span class="item-source-row src-craft">Forge recipe: ${esc(materials)} · ${esc(recipePartsHint(recipe))}</span>`);
     const vendors = new Set<string>();
     for (const material of recipe.materials) {
       const soldBy = vendorFor(material.itemId);

@@ -14,6 +14,7 @@ import {
   NPCS,
   QUESTS,
   RECIPES,
+  recipePartsHint,
   SHOPS,
   SIDE_QUEST_WHISPERS,
   STASH_CAPACITIES,
@@ -1068,7 +1069,7 @@ function forgeRecipesHtml(session: GameSession): string {
       <div class="stock-icon">${itemIconHtml(result.icon, 26)}</div>
       <div class="bench-body">
         <div class="stock-name rarity-${result.rarity}">${esc(recipe.name)} <span class="tag r-${result.rarity}">${esc(result.rarity)}</span></div>
-        <span class="bench-slot">Parts sold in ${esc(recipe.zone)}</span>
+        <span class="bench-slot">${esc(recipePartsHint(recipe))}</span>
         <div class="cost-chips">${chips}<span class="cost-chip${goldOk ? " ok" : " short"}">${formatNumber(recipe.gold)} g</span></div>
       </div>
       <div class="stock-buy">

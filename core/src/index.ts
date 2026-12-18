@@ -5,6 +5,7 @@ export * from "./progression";
 export * from "./data/classes";
 export * from "./data/achievements";
 export * from "./data/items";
+export * from "./data/recipe-hints";
 export * from "./data/weaponElements";
 export * from "./data/gems";
 export * from "./data/medals";

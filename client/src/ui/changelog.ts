@@ -21,6 +21,19 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.215.0",
+    date: "2026-10-28",
+    title: "The forge stops sending you to the wrong zone",
+    summary:
+      "The craft bench printed \"Parts sold in Frostfell Ruins\" or \"Parts sold in Ashen Marsh\" for eleven of its seventeen recipes, but every part of those is sold at Mira's counter in the village and drops nowhere. The line was reading a field that means where the key material is found, not where you buy it, so anyone with coin in hand walked the marsh looking for goods two steps from the gate. The bench now works the answer out from the real tables and names the counter that stocks the parts.",
+    changes: [
+      { tag: "fixed", text: "Recipes whose parts are sold now name the counter that sells them instead of pointing at a zone where nothing drops them." },
+      { tag: "fixed", text: "Warden's Plate named \"Frozen Throne\", a zone that does not exist; it now names the Hollow Throne." },
+      { tag: "improved", text: "A recipe that really does get a part from the wild still names that zone, so the hint is never vague where a zone is the truth." },
+      { tag: "improved", text: "The journal's item search uses the same hint, so both places answer \"where do I get this\" the same way." },
+    ],
+  },
+  {
     version: "1.214.0",
     date: "2026-10-28",
     title: "A keepsake can no longer be bought from Gideon",
