@@ -2541,8 +2541,8 @@ export class GameSession {
   /** Leave the ring and take nothing that is still standing with you. */
   leaveArena(): boolean {
     if (!this.arenaActive) return false;
-    this.recordMedal("ring", this.arenaWaveNumber, this.ringClock);
-    this.finishRun("ring", this.arenaWaveNumber, this.ringClock);
+    const newBest = this.recordMedal("ring", this.arenaWaveNumber, this.ringClock);
+    this.finishRun("ring", this.arenaWaveNumber, this.ringClock, newBest);
     this.arenaActive = false;
     this.arenaWaveNumber = 0;
     this.arenaAlive = 0;
@@ -2827,8 +2827,8 @@ export class GameSession {
   /** Leave the Descent; the run ends, but its shards and best wave stay earned. */
   leaveDescent(): boolean {
     if (!this.descentActive) return false;
-    this.recordMedal("descent", this.descentWaveNumber, this.descentClock);
-    this.finishRun("descent", this.descentWaveNumber, this.descentClock);
+    const newBest = this.recordMedal("descent", this.descentWaveNumber, this.descentClock);
+    this.finishRun("descent", this.descentWaveNumber, this.descentClock, newBest);
     this.descentActive = false;
     this.descentWaveNumber = 0;
     this.descentAlive = 0;
@@ -2926,8 +2926,8 @@ export class GameSession {
   /** Leave the gauntlet; the bosses it already paid for stay paid. */
   leaveGauntlet(): boolean {
     if (!this.gauntletActive) return false;
-    this.recordMedal("gauntlet", this.gauntletIndex, this.gauntletClock);
-    this.finishRun("gauntlet", this.gauntletIndex, this.gauntletClock);
+    const newBest = this.recordMedal("gauntlet", this.gauntletIndex, this.gauntletClock);
+    this.finishRun("gauntlet", this.gauntletIndex, this.gauntletClock, newBest);
     this.gauntletActive = false;
     this.gauntletIndex = 0;
     this.gauntletAlive = 0;
@@ -2978,8 +2978,8 @@ export class GameSession {
       // Winning the whole gauntlet is a finished run like any other, so it earns the same
       // medal and recap card that leaving early already did. Without this, the one clear
       // that deserves a card most was the only one that never got one.
-      this.recordMedal("gauntlet", this.gauntletIndex, this.gauntletClock);
-      this.finishRun("gauntlet", this.gauntletIndex, this.gauntletClock);
+      const newBest = this.recordMedal("gauntlet", this.gauntletIndex, this.gauntletClock);
+      this.finishRun("gauntlet", this.gauntletIndex, this.gauntletClock, newBest);
       this.gauntletIndex = 0;
       this.gauntletAlive = 0;
       this.gauntletClock = 0;
@@ -5272,11 +5272,11 @@ export class GameSession {
   }
 
   /** Put a run's clock on the board, and say so when it earns a medal or a faster one. */
-  private recordMedal(mode: MedalMode, depth: number, seconds: number): void {
-    if (depth < 1 || !Number.isFinite(seconds) || seconds <= 0) return;
+  private recordMedal(mode: MedalMode, depth: number, seconds: number): boolean {
+    if (depth < 1 || !Number.isFinite(seconds) || seconds <= 0) return false;
     const key = medalKey(mode, depth);
     const previous = this.save.medals[key];
-    if (previous !== undefined && seconds >= previous) return;
+    if (previous !== undefined && seconds >= previous) return false;
     const before = previous === undefined ? null : medalFor(mode, depth, previous);
     const after = medalFor(mode, depth, seconds);
     this.save.medals[key] = Math.round(seconds * 10) / 10;
@@ -5284,6 +5284,7 @@ export class GameSession {
       const where = mode === "ring" ? "The Hollow Ring" : mode === "descent" ? "The Descent" : "The Gauntlet";
       this.emit({ type: "log", text: `${MEDAL_LABELS[after]} medal: ${where}, depth ${depth} in ${medalClock(seconds)}.`, tone: "good" });
     }
+    return true;
   }
 
   private liveMedal(mode: MedalMode, depth: number, seconds: number): { mode: MedalMode; label: string; depth: number; seconds: number; clock: string; tier: MedalTier | null; gold: number } {
@@ -5324,14 +5325,12 @@ export class GameSession {
    * The card a run leaves behind. It is written to the save, so the player can reopen
    * it after a reload, and it is emitted once so the UI can pop it right away.
    */
-  private finishRun(mode: "ring" | "descent" | "gauntlet", depth: number, seconds: number): void {
+  private finishRun(mode: "ring" | "descent" | "gauntlet", depth: number, seconds: number, isNewBest = false): void {
     if (depth < 1) {
       this.resetRunCounters();
       return;
     }
     const tier = medalFor(mode, depth, seconds);
-    const bestKey = medalKey(mode, depth);
-    const bestBefore = this.save.medals[bestKey];
     const record = {
       mode,
       depth,
@@ -5358,7 +5357,6 @@ export class GameSession {
       kills: record.kills,
       bestWave: record.bestWave,
     });
-    const isNewBest = bestBefore === undefined || record.seconds < bestBefore;
     if (isNewBest) {
       // A new fastest time is worth its own line in the log, not just a card.
       const where = mode === "ring" ? "the Ring" : mode === "descent" ? "the Descent" : "the gauntlet";

@@ -3,6 +3,7 @@ import {
   GameSession,
   INVENTORY_SIZE,
   MAX_GOLD,
+  MONSTER_TELLS,
   RECIPES,
   Rng,
   ZONES,
@@ -659,45 +660,61 @@ describe("combat", () => {
     const session = forestSession();
     session.zone.blocked.fill(false);
     const wolf = session.monsters.find((monster) => monster.defId === "wolf")!;
-    for (const monster of session.monsters) {
-      if (monster !== wolf) monster.state = "dead";
+    // This test is about an ordinary swing - the kind that spawns an "enemy" spot rather than a
+    // "tell" - being dodged before its venom lands. A wolf only swings heavily a third of the time,
+    // so the wind-up is switched off here to make the roll deterministic.
+    const tellChanceBefore = MONSTER_TELLS.wolf.chance;
+    MONSTER_TELLS.wolf.chance = 0;
+    try {
+      for (const monster of session.monsters) {
+        if (monster !== wolf) monster.state = "dead";
+      }
+      wolf.x = session.save.x + 18;
+      wolf.y = session.save.y;
+      wolf.spawnX = wolf.x;
+      wolf.spawnY = wolf.y;
+      wolf.elite = "venomous";
+      wolf.state = "attack";
+      wolf.attackTimer = 0;
+      const hp = session.save.hp;
+
+      session.step(0.05, IDLE);
+      expect(session.save.hp).toBe(hp);
+      expect(session.telegraphs.some((telegraph) => telegraph.sourceUid === wolf.uid && telegraph.kind === "enemy")).toBe(true);
+
+      session.dodge(1, 0);
+      for (let i = 0; i < 5; i += 1) session.step(0.1, IDLE);
+      expect(session.save.hp).toBe(hp);
+      expect(session.statuses.some((status) => status.kind === "poison")).toBe(false);
+    } finally {
+      MONSTER_TELLS.wolf.chance = tellChanceBefore;
     }
-    wolf.x = session.save.x + 18;
-    wolf.y = session.save.y;
-    wolf.spawnX = wolf.x;
-    wolf.spawnY = wolf.y;
-    wolf.elite = "venomous";
-    wolf.state = "attack";
-    wolf.attackTimer = 0;
-    const hp = session.save.hp;
-
-    session.step(0.05, IDLE);
-    expect(session.save.hp).toBe(hp);
-    expect(session.telegraphs.some((telegraph) => telegraph.sourceUid === wolf.uid && telegraph.kind === "enemy")).toBe(true);
-
-    session.dodge(1, 0);
-    for (let i = 0; i < 5; i += 1) session.step(0.1, IDLE);
-    expect(session.save.hp).toBe(hp);
-    expect(session.statuses.some((status) => status.kind === "poison")).toBe(false);
   });
 
   it("applies a venomous elite's poison after a melee strike lands", () => {
     const session = forestSession();
     const wolf = session.monsters.find((monster) => monster.defId === "wolf")!;
-    for (const monster of session.monsters) {
-      if (monster !== wolf) monster.state = "dead";
+    // This test is about an ordinary swing carrying venom, so the wind-up is switched off for it.
+    const tellChanceBefore = MONSTER_TELLS.wolf.chance;
+    MONSTER_TELLS.wolf.chance = 0;
+    try {
+      for (const monster of session.monsters) {
+        if (monster !== wolf) monster.state = "dead";
+      }
+      wolf.x = session.save.x + 18;
+      wolf.y = session.save.y;
+      wolf.spawnX = wolf.x;
+      wolf.spawnY = wolf.y;
+      wolf.elite = "venomous";
+      wolf.state = "attack";
+      wolf.attackTimer = 0;
+
+      for (let i = 0; i < 5; i += 1) session.step(0.1, IDLE);
+
+      expect(session.statuses.some((status) => status.kind === "poison")).toBe(true);
+    } finally {
+      MONSTER_TELLS.wolf.chance = tellChanceBefore;
     }
-    wolf.x = session.save.x + 18;
-    wolf.y = session.save.y;
-    wolf.spawnX = wolf.x;
-    wolf.spawnY = wolf.y;
-    wolf.elite = "venomous";
-    wolf.state = "attack";
-    wolf.attackTimer = 0;
-
-    for (let i = 0; i < 5; i += 1) session.step(0.1, IDLE);
-
-    expect(session.statuses.some((status) => status.kind === "poison")).toBe(true);
   });
 
   it("lands a telegraphed melee strike when the player stays in its warning", () => {

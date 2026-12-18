@@ -21,6 +21,18 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.205.0",
+    date: "2026-10-28",
+    title: "A faster run is finally called a record",
+    summary:
+      "Every run writes its clock onto the medal board, and a new fastest time is meant to get its own line in the log. It never did. The medal was written to the save before the recap looked that same slot up as 'the previous best', so each run was compared against itself and always looked like a tie. A first clear and a faster second clear both went unannounced.",
+    changes: [
+      { tag: "fixed", text: "A first clear and any faster later clear now log 'Fastest clear of the Ring at depth N' with the real clock." },
+      { tag: "fixed", text: "A slower run still leaves the record alone, and the fastest time is still stored exactly as before." },
+      { tag: "fixed", text: "The Ring, the Descent and the gauntlet all share the one rule, so a record in any of them is announced." },
+    ],
+  },
+  {
     version: "1.204.0",
     date: "2026-10-28",
     title: "Elites announce their heavy attack again",
