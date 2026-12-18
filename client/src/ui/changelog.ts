@@ -21,6 +21,18 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.206.0",
+    date: "2026-10-28",
+    title: "A run is timed by the floors you cleared",
+    summary:
+      "The Ring and the Descent put the first wave on the floor the moment a run begins, and the wave counter names that wave. Medals and the run recap were timed against that counter, so a hero who stepped in and straight back out was credited with clearing a floor they never fought: four seconds of standing still earned a gold medal at depth 1, with nothing killed.",
+    changes: [
+      { tag: "fixed", text: "A run now counts only the waves it cleared, so a run with no kills records no medal and no recap card." },
+      { tag: "improved", text: "The medal preview on the medal board shows no tier until a floor is actually cleared." },
+      { tag: "fixed", text: "A real record can no longer be overwritten by a run that never fought." },
+    ],
+  },
+  {
     version: "1.205.0",
     date: "2026-10-28",
     title: "A faster run is finally called a record",

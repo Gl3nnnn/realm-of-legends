@@ -290,6 +290,13 @@ export class GameSession {
   private descentClock = 0;
   private gauntletClock = 0;
   /**
+   * Waves the run in progress has actually cleared. The wave number counts the floor standing
+   * on the ground, so it is one ahead of the work done and must never time a medal: a hero who
+   * stepped in and straight back out would otherwise post a gold medal at depth one.
+   */
+  private ringCleared = 0;
+  private descentCleared = 0;
+  /**
    * Junk filter: when on, gear that is not worth keeping turns into ore the moment it is picked up.
    * It reads and writes the save directly, so turning it off survives a reload instead of
    * quietly switching back on and converting drops the player asked to keep.
@@ -2529,6 +2536,7 @@ export class GameSession {
     }
     this.arenaActive = true;
     this.arenaWaveNumber = 0;
+    this.ringCleared = 0;
     this.ringClock = 0;
     this.arenaAlive = 0;
     this.arenaAnnounced = -1;
@@ -2541,11 +2549,13 @@ export class GameSession {
   /** Leave the ring and take nothing that is still standing with you. */
   leaveArena(): boolean {
     if (!this.arenaActive) return false;
-    const newBest = this.recordMedal("ring", this.arenaWaveNumber, this.ringClock);
-    this.finishRun("ring", this.arenaWaveNumber, this.ringClock, newBest);
+    // The depth a ring run is timed at is the floors it cleared, not the one still standing.
+    const newBest = this.recordMedal("ring", this.ringCleared, this.ringClock);
+    this.finishRun("ring", this.ringCleared, this.ringClock, newBest);
     this.arenaActive = false;
     this.arenaWaveNumber = 0;
     this.arenaAlive = 0;
+    this.ringCleared = 0;
     this.ringClock = 0;
     this.monsters = this.monsters.filter((monster) => !monster.uid.startsWith("arena_"));
     this.emit({ type: "log", text: "You step out of the ring. It will be waiting when you come back.", tone: "info" });
@@ -2589,6 +2599,7 @@ export class GameSession {
     const gained = this.gainGold(wave.gold);
     this.gainXp(wave.xp);
     this.recordDeed("arena", 1);
+    this.ringCleared = this.arenaWaveNumber;
     if (this.arenaWaveNumber > this.save.arenaBest) {
       this.save.arenaBest = this.arenaWaveNumber;
       if (this.arenaWaveNumber % 5 === 0) {
@@ -2808,6 +2819,7 @@ export class GameSession {
     }
     this.descentActive = true;
     this.descentWaveNumber = 0;
+    this.descentCleared = 0;
     this.descentClock = 0;
     this.descentAlive = 0;
     this.resetRunCounters();
@@ -2827,11 +2839,12 @@ export class GameSession {
   /** Leave the Descent; the run ends, but its shards and best wave stay earned. */
   leaveDescent(): boolean {
     if (!this.descentActive) return false;
-    const newBest = this.recordMedal("descent", this.descentWaveNumber, this.descentClock);
-    this.finishRun("descent", this.descentWaveNumber, this.descentClock, newBest);
+    const newBest = this.recordMedal("descent", this.descentCleared, this.descentClock);
+    this.finishRun("descent", this.descentCleared, this.descentClock, newBest);
     this.descentActive = false;
     this.descentWaveNumber = 0;
     this.descentAlive = 0;
+    this.descentCleared = 0;
     this.descentClock = 0;
     this.descentBoonIds = [];
     this.descentPendingBoons = [];
@@ -2880,6 +2893,7 @@ export class GameSession {
     this.gainXp(Math.round(wave.xp * weekly.xp));
     const shards = Math.round((wave.shards + (wave.boss ? 3 : 0)) * (1 + this.pact.shards / 100 + this.fightSpecials.shardBonus / 100));
     const granted = this.creditShards(shards);
+    this.descentCleared = wave.wave;
     this.recordDescentScore(wave.wave);
     this.emit({ type: "log", text: `Descent wave ${wave.wave} cleared. +${gold} gold, +${granted} shards.`, tone: "good" });
     if (wave.wave % 2 === 0) {
@@ -5295,7 +5309,8 @@ export class GameSession {
       depth,
       seconds,
       clock: medalClock(seconds),
-      tier: medalFor(mode, Math.max(1, depth), seconds),
+      // Nothing cleared yet means nothing to time, so the preview offers no medal at all.
+      tier: depth < 1 ? null : medalFor(mode, depth, seconds),
       gold: medalTargets(mode, Math.max(1, depth)).gold,
     };
   }
@@ -5307,8 +5322,8 @@ export class GameSession {
     live: { mode: MedalMode; label: string; depth: number; seconds: number; clock: string; tier: MedalTier | null; gold: number }[];
   } {
     const live: { mode: MedalMode; label: string; depth: number; seconds: number; clock: string; tier: MedalTier | null; gold: number }[] = [];
-    if (this.arenaActive) live.push(this.liveMedal("ring", this.arenaWaveNumber, this.ringClock));
-    if (this.descentActive) live.push(this.liveMedal("descent", this.descentWaveNumber, this.descentClock));
+    if (this.arenaActive) live.push(this.liveMedal("ring", this.ringCleared, this.ringClock));
+    if (this.descentActive) live.push(this.liveMedal("descent", this.descentCleared, this.descentClock));
     if (this.gauntletActive) live.push(this.liveMedal("gauntlet", this.gauntletIndex, this.gauntletClock));
     return { rows: medalRows(this.save.medals), counts: medalCounts(this.save.medals), live };
   }

@@ -12,7 +12,8 @@ import { GameSession, createCharacter } from "../src/index.js";
 function runRing(save: ReturnType<typeof createCharacter>, wave: number, clock: number): string[] {
   const session = new GameSession(save) as any;
   session.enterArena();
-  session.arenaWaveNumber = wave;
+  // The depth a run is timed at is the floors it cleared, so that is what a finished run holds.
+  session.ringCleared = wave;
   session.ringClock = clock;
   session.drainEvents();
   session.leaveArena();
@@ -57,7 +58,7 @@ describe("a run's fastest-clear line", () => {
       const session = new GameSession(save) as any;
       const enter = mode === "descent" ? "enterDescent" : "enterGauntlet";
       const leave = mode === "descent" ? "leaveDescent" : "leaveGauntlet";
-      const waveField = mode === "descent" ? "descentWaveNumber" : "gauntletIndex";
+      const waveField = mode === "descent" ? "descentCleared" : "gauntletIndex";
       const clockField = mode === "descent" ? "descentClock" : "gauntletClock";
 
       session[enter]();
