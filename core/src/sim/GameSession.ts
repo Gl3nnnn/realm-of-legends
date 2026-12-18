@@ -3002,17 +3002,33 @@ export class GameSession {
       this.emit({ type: "log", text: "No shards to trade yet. Descend a little deeper.", tone: "info" });
       return false;
     }
-    const shards = this.save.descentShards;
-    const gold = this.gainGold(shards * 20);
-    // A purse near its limit pays only part of the trade. Spend only the shards
-    // that gold actually bought, so the rest stay with the hero instead of vanishing.
-    const spent = Math.min(shards, Math.ceil(gold / 20));
-    this.save.descentShards = shards - spent;
-    if (gold <= 0) {
+    const room = MAX_GOLD - this.save.gold;
+    if (room <= 0) {
       this.emit({ type: "log", text: "Your gold is already at its limit, so no shards were traded.", tone: "bad" });
       return false;
     }
-    const kept = shards - spent;
+    // A purse near its limit pays only part of the trade. Trade only the shards
+    // whose gold actually fits, so the rest stay with the hero instead of vanishing.
+    let spent = this.save.descentShards;
+    if (this.shardGold(spent) > room) {
+      let lo = 0;
+      let hi = this.save.descentShards;
+      while (lo < hi) {
+        const mid = Math.ceil((lo + hi) / 2);
+        if (this.shardGold(mid) <= room) lo = mid;
+        else hi = mid - 1;
+      }
+      spent = lo;
+    }
+    const gold = this.shardGold(spent);
+    if (spent <= 0 || gold <= 0) {
+      this.emit({ type: "log", text: "Your purse cannot hold even one shard's worth. Spend some gold first.", tone: "bad" });
+      return false;
+    }
+    this.save.descentShards -= spent;
+    // The gold already carries the purse bonuses, so it goes straight in.
+    this.creditGold(gold);
+    const kept = this.save.descentShards;
     const keptNote = kept > 0 ? ` The other ${kept} shards stay with you.` : "";
     this.emit({ type: "log", text: `Traded ${spent} shards for ${gold} gold.${keptNote}`, tone: "good" });
     return true;
@@ -3934,6 +3950,15 @@ export class GameSession {
   /** True when paying out `amount` would overflow the purse and clip the gain. Claim paths check this before consuming themselves, so a finished reward waits instead of being spent for a clipped payment. */
   purseWouldClip(amount: number): boolean {
     return this.goldPayout(amount) > MAX_GOLD - this.save.gold;
+  }
+
+  /**
+   * The gold a stack of descent shards is really worth. The Descent panel and the
+   * trade itself both read this, so the price on the button cannot disagree with
+   * the purse afterwards.
+   */
+  shardGold(shards: number): number {
+    return Number.isFinite(shards) ? this.goldPayout(Math.max(0, Math.floor(shards)) * 20) : 0;
   }
 
   gainGold(amount: number): number {

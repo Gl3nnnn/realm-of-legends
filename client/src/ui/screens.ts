@@ -1822,7 +1822,7 @@ export function descentSection(session: GameSession): string {
     <div class="seed-error" data-descent-seed-error role="alert" hidden></div></div>`}
     <div class="descent-tools">
       <button class="btn ghost small" data-action="share-seed" data-seed="${descent.seed}">Copy seed</button>
-      <button class="btn ghost small" data-action="cash-shards" ${descent.shards > 0 ? "" : "disabled"}>Trade ${descent.shards} shards for ${descent.shards * 20} gold</button>
+      <button class="btn ghost small" data-action="cash-shards" ${descent.shards > 0 ? "" : "disabled"}>Trade ${descent.shards} shards for ${session.shardGold(descent.shards)} gold</button>
     </div>
     ${runs ? `<div class="run-list"><div class="small muted">Local best runs</div>${runs}</div>` : ""}
     ${descentShopSection(session)}

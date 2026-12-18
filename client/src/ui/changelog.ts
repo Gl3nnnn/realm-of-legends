@@ -21,6 +21,17 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.201.0",
+    date: "2026-11-19",
+    title: "The shard trade now costs what it says",
+    summary:
+      "The Descent's trade button promised twenty gold a shard and the purse counted the Workshop on top, so the price you read was never the price you were paid - and a near-full purse used up shards it could not pay for.",
+    changes: [
+      { tag: "fixed", text: "The trade button quotes the gold your village and your own luck really add, so the number on the button matches the purse afterwards." },
+      { tag: "fixed", text: "A purse near its limit now trades only the shards it can pay for and keeps the rest, instead of taking them all for a clipped payout." },
+    ],
+  },
+  {
     version: "1.200.0",
     date: "2026-12-17",
     title: "Reward rows quote the experience they pay",
