@@ -21,6 +21,18 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.203.0",
+    date: "2026-10-28",
+    title: "Rewards say the experience you really earn",
+    summary:
+      "The line under a claim now quotes the experience your bar really gained. Every payment already went through the village Archive and a Blood Moon, so a level-5 Archive meant a quest paying 180 points told you it paid 150.",
+    changes: [
+      { tag: "fixed", text: "An achievement reward line now names the experience that actually lands, not the base figure." },
+      { tag: "fixed", text: "A quest turn-in line now does the same, so the number you read matches the bar that moves." },
+      { tag: "improved", text: "With no village bonus the plain figure still shows, so nothing looks inflated." },
+    ],
+  },
+  {
     version: "1.202.0",
     date: "2026-10-28",
     title: "The run card counts every shard",

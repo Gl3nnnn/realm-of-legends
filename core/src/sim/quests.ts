@@ -228,7 +228,9 @@ export function turnInQuest(session: GameSession, questId: string): boolean {
     state.completed = true;
   }
   session.emit({ type: "quest", questId, text: `Quest turned in: ${quest.name}.` });
-  session.emit({ type: "log", text: `Turned in ${quest.name}. Earned ${gold} gold and ${quest.rewards.xp} XP.`, tone: "good" });
+  // The line quotes the experience that actually lands. `gainXp` raises the base figure
+  // by the village Archive and a Blood Moon, so printing `rewards.xp` understates it.
+  session.emit({ type: "log", text: `Turned in ${quest.name}. Earned ${gold} gold and ${session.payoutXp(quest.rewards.xp)} XP.`, tone: "good" });
   return true;
 }
 

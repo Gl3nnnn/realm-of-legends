@@ -3169,11 +3169,14 @@ export class GameSession {
       return false;
     }
     this.save.achievementClaims.push(id);
+    // The log quotes what lands, not the base figure: `gainXp` already applies the
+    // village Archive and a Blood Moon, so the raised number is only for the message.
+    const xp = this.payoutXp(reward.xp);
     const gained = this.gainGold(reward.gold);
     if (reward.xp > 0) this.gainXp(reward.xp);
     const def = getItem(reward.itemId);
     this.grantReward(reward.itemId, 1);
-    this.emit({ type: "log", text: `Collected the reward for ${getAchievement(id)?.name ?? "the deed"}: ${gained} gold, ${reward.xp} xp and a ${def.name}.`, tone: "good" });
+    this.emit({ type: "log", text: `Collected the reward for ${getAchievement(id)?.name ?? "the deed"}: ${gained} gold, ${xp} xp and a ${def.name}.`, tone: "good" });
     return true;
   }
 
