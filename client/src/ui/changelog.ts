@@ -21,6 +21,18 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.213.0",
+    date: "2026-10-28",
+    title: "The Naturalist can finally be earned",
+    summary:
+      "The realm holds 19 species and the Naturalist achievement asked you to meet 20, so its progress bar could never fill. It now counts every species the realm actually holds, and reads that number from the creature table instead of being written down.",
+    changes: [
+      { tag: "fixed", text: "Naturalist now reads \"Meet every species in the realm\" and targets the real count, so meeting them all earns it." },
+      { tag: "improved", text: "The species and reaction goals now take their targets from the real data tables, so adding a creature can never strand a goal above the ceiling again." },
+      { tag: "improved", text: "A test compares every achievement's fixed target against the tables it counts, so an unreachable goal fails the build instead of shipping." },
+    ],
+  },
+  {
     version: "1.212.0",
     date: "2026-10-28",
     title: "The village's two deeds can finally be finished",

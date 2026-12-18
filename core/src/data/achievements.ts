@@ -1,4 +1,11 @@
 import type { CharacterSave } from "../types";
+import { MONSTER_LIST } from "./monsters";
+
+/**
+ * How many species the realm actually holds. Read from the creature table rather than
+ * written down, so a goal can never ask for more than a hero is able to meet.
+ */
+const SPECIES_COUNT = MONSTER_LIST.length;
 
 /**
  * Kept achievements. Each one is a small promise the player can read in the journal,
@@ -182,11 +189,11 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     id: "naturalist",
     name: "Naturalist",
-    hint: "Meet twenty different species.",
+    hint: "Meet every species in the realm.",
     icon: "📖",
     title: "the Naturalist",
-    check: (save) => new Set(save.metMonsters).size >= 20,
-    progress: (save) => ({ current: new Set(save.metMonsters).size, target: 20 }),
+    check: (save) => new Set(save.metMonsters).size >= SPECIES_COUNT,
+    progress: (save) => ({ current: new Set(save.metMonsters).size, target: SPECIES_COUNT }),
   },
   {
     id: "teller",
