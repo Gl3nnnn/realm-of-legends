@@ -132,6 +132,8 @@ export interface PetSkillDef {
   bonus?: { attack: number; defense: number; maxHp: number };
   /** Damage multiplier on the companion's own bites. */
   power?: number;
+  /** Share of the bite timer this skill removes, the same units worn gear uses. */
+  tempo?: number;
 }
 
 export const PET_SKILLS: PetSkillDef[] = [
@@ -181,7 +183,10 @@ export const PET_SKILLS: PetSkillDef[] = [
     name: "Frenzy",
     requiresPetLevel: 20,
     description: "It bites almost twice as often.",
+    // The card promised pace and only ever gave damage: tempo was a gear-only field, so the
+    // promise had no reader. 0.45 shortens the bite timer to 55%, about 1.8 bites per one.
     power: 1.1,
+    tempo: 0.45,
   },
 ];
 
@@ -223,6 +228,7 @@ export function petLoadoutBonus(gear: PetGearState, skillId: string | null | und
     total.defense += skill.bonus?.defense ?? 0;
     total.maxHp += skill.bonus?.maxHp ?? 0;
     total.power += skill.power ?? 0;
+    total.tempo += skill.tempo ?? 0;
   }
   return total;
 }

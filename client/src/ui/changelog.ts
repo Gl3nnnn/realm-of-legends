@@ -21,6 +21,18 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.211.0",
+    date: "2026-10-28",
+    title: "Frenzy makes a companion quick, as its card says",
+    summary:
+      "The level-20 companion skill promised it would bite almost twice as often, and only ever added damage: the pace field was read from worn gear alone, so teaching Frenzy changed nothing about how often your companion bit.",
+    changes: [
+      { tag: "fixed", text: "Frenzy now shortens the real bite timer, so a companion taught it bites about 1.8 times to every single bite before." },
+      { tag: "fixed", text: "A taught skill can carry a pace, the same way a collar or charm does, so any future skill that promises speed actually gets it." },
+      { tag: "improved", text: "Skills that promise no speed leave the pace untouched, and the bite timer still stops at a 0.6s floor and a 3s ceiling." },
+    ],
+  },
+  {
     version: "1.210.0",
     date: "2026-10-28",
     title: "A collared companion bites faster",
