@@ -45,6 +45,7 @@ import { downloadShareCard } from "./shareCard";
 import { composePhoto, deliverPhoto } from "./photo";
 import { addShot, clearShots, deliverShot, loadShots, makeThumb, removeShot, shotWhen } from "./photoGallery";
 import { classColor, classPortrait, charIconHtml, esc, formatNumber, questObjectiveText, bountyLabel } from "./helpers";
+import { buffBarModel } from "./buffBar";
 import { LATEST_UPDATE, hasUnreadUpdates, markUpdatesSeen, unreadUpdateCount, updateBoardHtml } from "./changelog";
 import { damageColor, primaryDamageType } from "../game/vfx";
 import { t } from "./text";
@@ -3298,13 +3299,21 @@ export class UIManager {
 
   private updateBuffs(): void {
     if (!this.session) return;
-    const buffs = this.session.buffs.slice(0, 6);
-    const signature = buffs
+    const buffs = this.session.buffs;
+    const model = buffBarModel(buffs, 6);
+    const signature = model.shown
       .map((buff) => `${buff.name}:${buff.stat}:${Math.round(buff.percent)}:${Math.ceil(buff.remaining)}`)
-      .join("|");
+      .join("|") + `|+${model.hidden}`;
     if (signature === this.buffSignature) return;
     this.buffSignature = signature;
-    this.dom.buffBar.innerHTML = buffs
+    const more = model.hidden > 0
+      ? `<span class="buff-chip buff-chip-more" title="${model.hidden} more buff${model.hidden === 1 ? "" : "s"} running">` +
+        `<i class="buff-icon">\u2726</i>` +
+        `<b class="buff-amount">+${model.hidden}</b>` +
+        `<span class="buff-name">more</span>` +
+        `</span>`
+      : "";
+    this.dom.buffBar.innerHTML = model.shown
       .map((buff) => {
         const stat = BUFF_STATS[buff.stat] ?? { label: buff.stat, icon: "\u2726" };
         const rounded = Math.round(buff.percent);
@@ -3319,7 +3328,7 @@ export class UIManager {
           `</span>`
         );
       })
-      .join("");
+      .join("") + more;
   }
 
   /**

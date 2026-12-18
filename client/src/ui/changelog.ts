@@ -21,6 +21,18 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.208.0",
+    date: "2026-10-28",
+    title: "The buff bar shows what is actually on you",
+    summary:
+      "The buff bar had room for six chips and filled them from the front of the list. A shrine blessing lasts ten minutes, so four blessings left a skill's seconds-long buff with nowhere to appear - it was running, and nothing on screen said so.",
+    changes: [
+      { tag: "fixed", text: "The bar now fills with the buffs that matter first: what is about to run out comes before a ten-minute blessing." },
+      { tag: "fixed", text: "Anything that still does not fit is counted in a quiet '+N more' chip, instead of vanishing." },
+      { tag: "improved", text: "Two buffs ticking down together keep the order they were cast in, so the bar stops shuffling mid-fight." },
+    ],
+  },
+  {
     version: "1.207.0",
     date: "2026-10-28",
     title: "A locked stack stays locked",

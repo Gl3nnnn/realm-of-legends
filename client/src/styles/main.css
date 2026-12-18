@@ -1280,6 +1280,8 @@ input[type="text"]:focus {
 .buff-chip-moveSpeed { border-left-color: #6fe0c0; }
 .buff-chip-maxHp { border-left-color: #ff6f8e; }
 
+.buff-chip-more { border-left-color: #9aa4b8; opacity: 0.75; }
+
 .buff-icon {
   font-style: normal;
   font-size: 9px;
