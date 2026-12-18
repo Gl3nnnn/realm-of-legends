@@ -656,7 +656,7 @@ export class GameSession {
     this.save.bountyStreak += 1;
     this.save.stats.bountyGold = (this.save.stats.bountyGold ?? 0) + gold;
     const streakNote = payout.bonus > 1 ? ` (streak bonus +${Math.round((payout.bonus - 1) * 100)}%)` : "";
-    this.emit({ type: "log", text: `Bounty paid: ${gold} gold and ${payout.xp} XP${streakNote}.`, tone: "good" });
+    this.emit({ type: "log", text: `Bounty paid: ${gold} gold and ${this.payoutXp(payout.xp)} XP${streakNote}.`, tone: "good" });
     return true;
   }
 
@@ -2653,7 +2653,7 @@ export class GameSession {
     const itemNote = reward.itemId ? ` and ${getItem(reward.itemId).name}` : "";
     this.emit({
       type: "log",
-      text: `Daily reward: ${gold} gold${reward.xp > 0 ? `, ${reward.xp} XP` : ""}${itemNote}. Streak: ${status.nextStreak} day${status.nextStreak === 1 ? "" : "s"}.`,
+      text: `Daily reward: ${gold} gold${reward.xp > 0 ? `, ${this.payoutXp(reward.xp)} XP` : ""}${itemNote}. Streak: ${status.nextStreak} day${status.nextStreak === 1 ? "" : "s"}.`,
       tone: "good",
     });
     return true;
@@ -3960,12 +3960,23 @@ export class GameSession {
     return gained;
   }
 
+  /**
+   * The experience a payout of `amount` really brings in. The Archive makes every hour
+   * spent in the world worth a little more, and the Blood Moon makes a red night worth
+   * more than a quiet one. A screen that prints an XP reward reads this, so the number
+   * promised and the number paid come from one rule.
+   */
+  payoutXp(amount: number): number {
+    if (!Number.isFinite(amount)) return 0;
+    const before = Math.max(0, amount);
+    const raised = Math.floor(before * (1 + this.villageEffects.xpPct / 100) * (1 + this.bloodMoonEffects.xpBonus));
+    return Number.isFinite(raised) ? Math.max(0, raised) : before;
+  }
+
   gainXp(amount: number): void {
     if (this.save.level >= LEVEL_CAP && this.save.awakening >= AWAKENING_MAX) return;
     if (amount <= 0) return;
-    // The Archive makes every hour spent in the world worth a little more.
-    // The Blood Moon makes a red night worth more than a quiet one.
-    const raised = Math.floor(amount * (1 + this.villageEffects.xpPct / 100) * (1 + this.bloodMoonEffects.xpBonus));
+    const raised = this.payoutXp(amount);
     this.save.xp += raised;
     if (this.arenaActive || this.descentActive || this.gauntletActive) this.runXp += raised;
     this.emit({ type: "xp", amount: raised });

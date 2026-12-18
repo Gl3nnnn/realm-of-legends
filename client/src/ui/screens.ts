@@ -1425,7 +1425,7 @@ function noticeboardSection(session: GameSession): string {
       <div class="board-where">${esc(giver)} \u00b7 <span class="board-place">${esc(place)}</span></div>
       <ul class="board-objectives">${objectives}</ul>
       <div class="board-foot">
-        <span class="board-reward">${formatNumber(quest.rewards.xp)} XP \u00b7 ${formatNumber(session.payoutGold(quest.rewards.gold))} g</span>
+        <span class="board-reward">${formatNumber(session.payoutXp(quest.rewards.xp))} XP \u00b7 ${formatNumber(session.payoutGold(quest.rewards.gold))} g</span>
         ${entry.ready
           ? `<span class="board-ready">Talk to ${esc(giver)}</span>`
           : `<span class="board-locked">${esc(entry.blockedBy)}</span>`}
@@ -1763,7 +1763,7 @@ export function seasonSection(session: GameSession): string {
   const weekly = session.weeklyModifier;
   const daily = session.dailyStatus;
   const rewardParts = [`${formatNumber(session.payoutGold(daily.reward.gold))} gold`];
-  if (daily.reward.xp > 0) rewardParts.push(`${daily.reward.xp} XP`);
+  if (daily.reward.xp > 0) rewardParts.push(`${session.payoutXp(daily.reward.xp)} XP`);
   if (daily.reward.itemId) rewardParts.push(getItem(daily.reward.itemId).name);
   const streakNote = daily.streak === 0 ? "no streak yet" : `streak ${daily.streak} day${daily.streak === 1 ? "" : "s"}`;
   return `<div class="journal-section" id="journal-season">
@@ -2029,7 +2029,7 @@ export function questsPanelHtml(session: GameSession, bestiarySearch = "", diary
         <div class="quest-objectives">${objectives}</div>
         <div class="quest-progress" role="progressbar" aria-valuenow="${objectivesDone}" aria-valuemin="0" aria-valuemax="${quest.objectives.length}"><span style="width:${pct}%"></span></div>
         <footer class="quest-row-foot">
-          <span class="quest-reward">${formatNumber(quest.rewards.xp)} XP</span>
+          <span class="quest-reward">${formatNumber(session.payoutXp(quest.rewards.xp))} XP</span>
           <span class="quest-reward gold">${formatNumber(session.payoutGold(quest.rewards.gold))} gold</span>
           <span class="small muted">${esc(giver)} \u00b7 ${objectivesDone}/${quest.objectives.length} done${state.completions > 0 ? ` \u00b7 x${state.completions}` : ""}</span>
           <button class="btn ghost small" data-action="pin-quest" data-quest="${esc(state.id)}">${pinned ? "Unpin" : "Pin to tracker"}</button>
@@ -2118,7 +2118,7 @@ function bountySection(session: GameSession): string {
       return `<div class="bounty-row ${complete && !claimed ? "ready" : ""} ${claimed ? "paid" : ""}">
         <div class="bounty-head">
           <span class="bounty-name">${esc(bounty.monsterName)}</span>
-          <span class="bounty-purse">${formatNumber(paid)} g · ${formatNumber(purse.xp)} XP${boosted}</span>
+          <span class="bounty-purse">${formatNumber(paid)} g · ${formatNumber(session.payoutXp(purse.xp))} XP${boosted}</span>
         </div>
         <div class="small muted">${esc(bounty.zoneName)} · Level ${bounty.level}</div>
         <div class="bounty-bar"><div class="bounty-bar-fill" style="width:${pct}%"></div></div>
@@ -2778,7 +2778,7 @@ export function npcPanelHtml(session: GameSession, npcId: string): string {
         action = `<div class="gift-list">${quest.choose
           .map((option, i) => {
             const items = (option.items ?? []).map((it) => `${it.qty}x ${it.itemId.replace(/_/g, " ")}`);
-            const parts = [`${option.xp} XP`, `${option.gold} gold`, ...items];
+            const parts = [`${session.payoutXp(option.xp)} XP`, `${session.payoutGold(option.gold)} gold`, ...items];
             const icon = option.icon ?? "";
             return `<button class="btn small" data-action="pick-reward" data-quest="${entry.questId}" data-index="${i}">${icon} ${esc(parts.join(" · "))}</button>`;
           })
@@ -2797,7 +2797,7 @@ export function npcPanelHtml(session: GameSession, npcId: string): string {
         <p class="qdesc">${esc(quest.description)}</p>
         <div class="quest-objectives">${objectives}</div>
         <footer class="quest-row-foot">
-          <span class="quest-reward">${formatNumber(quest.rewards.xp)} XP</span>
+          <span class="quest-reward">${formatNumber(session.payoutXp(quest.rewards.xp))} XP</span>
           <span class="quest-reward gold">${formatNumber(session.payoutGold(quest.rewards.gold))} gold</span>
           ${action}
         </footer>

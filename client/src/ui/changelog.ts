@@ -21,6 +21,18 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.200.0",
+    date: "2026-12-17",
+    title: "Reward rows quote the experience they pay",
+    summary:
+      "The Archive makes every reward worth more experience, and a Blood Moon adds more on top - but the Work board, the quest rows, the daily card and the reward-choice buttons all printed the base figure, so a hero with a built Archive was promised less than the claim credited. Every one of them now reads the same rule that pays the experience, and so do the daily and bounty logs.",
+    changes: [
+      { tag: "fixed", text: "Work board, quest rows, daily card and reward choices now print the experience a claim really credits." },
+      { tag: "fixed", text: "The daily and bounty log lines report the experience the purse actually gained, not the base reward." },
+      { tag: "improved", text: "A level-5 Archive raises a 150 XP job to 180 XP, and the board now says so before you accept it." },
+    ],
+  },
+  {
     version: "1.199.0",
     date: "2026-12-17",
     title: "Reward rows quote the gold they pay",
