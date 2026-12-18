@@ -2087,8 +2087,11 @@ export class GameSession {
             this.spawnTelegraph(monster.x, monster.y, def.attackRange, raw, 0.75, "line", Math.atan2(player.y - monster.y, player.x - monster.x), def.name, "enemy", monster.uid);
           } else {
             // Every ordinary fighting family has one heavy attack, and it is always announced first.
-            // Elites keep their own affix swing, so a venomous or volatile elite still hits the way it did.
-            const tell = monster.elite ? undefined : monsterTell(def.id);
+            // An elite used to be exempt, on the belief that it had "its own affix swing". It has
+            // none: volatile bursts on death, venomous poisons a normal hit, swift and armored only
+            // move and guard. So an elite simply lost its wind-up, and the meanest creature in a
+            // zone — the one worth dodging most — was the only one that struck out of nowhere.
+            const tell = monsterTell(def.id);
             if (tell && this.rng.chance(tell.chance)) {
               monster.attackTimer = def.attackCooldown + tell.delay;
               // A cone or a line radiates outward from the attacker, so its shape has to start at the

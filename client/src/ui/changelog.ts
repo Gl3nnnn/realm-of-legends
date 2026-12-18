@@ -21,6 +21,17 @@ export interface GameUpdate {
 
 export const GAME_UPDATES: GameUpdate[] = [
   {
+    version: "1.204.0",
+    date: "2026-10-28",
+    title: "Elites announce their heavy attack again",
+    summary:
+      "An elite is the meanest creature in a zone, so it was the worst one to leave silent. The attack branch skipped the wind-up whenever a creature was an elite, on the belief that each affix brought its own swing. None of them does: volatile bursts on death, venomous poisons an ordinary hit, swift and armored only change speed and guard.",
+    changes: [
+      { tag: "fixed", text: "An elite now winds up before its heavy attack, so the shape can be dodged like any other creature's." },
+      { tag: "fixed", text: "The wind-up is announced in the log, naming the creature and the attack, so the meanest body in a pack is no longer the only silent one." },
+    ],
+  },
+  {
     version: "1.203.0",
     date: "2026-10-28",
     title: "Rewards say the experience you really earn",
